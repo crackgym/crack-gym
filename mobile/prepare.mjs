@@ -21,4 +21,7 @@ for (const [cdn, mod] of LIBS) {
 html = html.replace(/<link rel="manifest"[^>]*>\n?/, "");   // 앱에는 웹앱 설치 정보가 필요 없음
 writeFileSync(www + "index.html", html);
 cpSync(root + "docs/icons", www + "icons", { recursive: true });
+// 안내서·용어집·약관도 앱 안에 넣어서, 앱 안 창(DocViewer)으로 열고 뒤로가기로 돌아옴
+cpSync(root + "docs/guide", www + "guide", { recursive: true });
+cpSync(root + "docs/legal", www + "legal", { recursive: true });
 console.log("www ok", (html.length / 1024) | 0, "KB");

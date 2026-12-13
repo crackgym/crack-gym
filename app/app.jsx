@@ -54,6 +54,8 @@ const EQUIPMENT = ["바벨", "덤벨", "플레이트", "케틀벨", "클럽벨",
 // 운동 종류: 헬스 / 필라테스 (도구 목록이 다름)
 const CATS = [["gym", "헬스"], ["pilates", "필라테스"]];
 const PILATES_EQ = ["체어", "바렐", "리포머", "캐딜락", "매트"];
+// 유산소 종목 (헬스·필라테스처럼 고르기). 목록에 없으면 직접 입력
+const CARDIO_TYPES = ["달리기", "걷기", "경보 (빠르게 걷기)", "인클라인 걷기", "계단 오르기", "스텝밀", "자전거", "실내 사이클", "줄넘기", "로잉머신", "일립티컬", "수영", "등산"];
 const FAV_MAX = 5;
 const eqFor = (cat) => (cat === "pilates" ? PILATES_EQ : EQUIPMENT);
 // 기본 운동 (서버의 운동 목록 표에도 같은 id로 들어 있음). p = 주 부위, s = 보조 부위, eq = 도구
@@ -107,6 +109,19 @@ const GOALS = {
   bulk: { name: "벌크업", kcal: 0.15, protKg: 1.8, protLbm: 2.2, hr: "hypertrophy" },
   maintain: { name: "유지·건강", kcal: 0, protKg: 1.6, protLbm: 2.0, hr: "health" },
   endurance: { name: "지구력 향상", kcal: 0, protKg: 1.6, protLbm: 2.0, hr: "polarized" },
+};
+// 목적·식단 방식 한 줄 풀이 (고르는 칸 아래에 보임)
+const GOAL_DESC = {
+  diet: "하루 소비 열량보다 약 20% 적게 먹고, 근력운동으로 근육을 지키면서 체지방을 줄여요.",
+  lean: "린매스업: 소비 열량보다 약 5%만 더 먹어서 체지방은 거의 늘리지 않고 근육을 천천히 늘려요.",
+  bulk: "벌크업: 소비 열량보다 약 15% 더 먹어서 근육을 빠르게 늘려요. 체지방도 어느 정도 함께 늘어요.",
+  maintain: "지금 체중을 유지하면서 건강과 체력을 챙겨요.",
+  endurance: "체중은 유지하면서 오래 달리기 같은 유산소 능력을 키워요.",
+};
+const STYLE_DESC = {
+  balanced: "탄수화물·단백질·지방을 고르게 먹는 일반적인 식단이에요.",
+  keto: "탄수화물을 아주 적게, 지방을 많이 먹어 몸이 지방을 주 연료로 쓰게 하는 식단이에요.",
+  carnivore: "카니보어: 고기·생선·달걀 같은 동물성 식품만 먹고 채소·곡물(탄수화물)은 거의 먹지 않는 식단이에요.",
 };
 const ZONES = [
   { z: 1, lo: 0.5, hi: 0.6, name: "회복", use: "워밍업·쿨다운·회복일", feel: "RPE 1–2 · 대화 자유로움", fuel: "지방 위주" },
@@ -379,6 +394,34 @@ const STORE_APP = typeof window !== "undefined" && !!(window.Capacitor && window
 const WEB_BASE = "https://narcissus2m-ui.github.io/crack-gym/";
 const webUrl = (p) => (STORE_APP ? WEB_BASE + p : p);
 const UPGRADE_HINT = STORE_APP ? "" : " 사람 아이콘 › 내 구독에서 등급을 올려 주세요.";
+/* 뒤로가기 (안드로이드 뒤로 버튼): 열린 창·하위 화면을 위에서부터 하나씩 닫음. 다 닫혔으면 App이 이전 탭으로 */
+const BACK = [];
+function useBack(fn, on = true) {
+  const ref = useRef(fn); ref.current = fn;
+  useEffect(() => {
+    if (!on) return;
+    const h = () => ref.current(); BACK.push(h);
+    return () => { const i = BACK.lastIndexOf(h); if (i >= 0) BACK.splice(i, 1); };
+  }, [on]);
+}
+/* 안내서·용어집·약관을 앱 안 창으로 열기 (스토어 앱은 앱에 같이 넣은 파일, 웹은 같은 사이트 파일). 창 밖으로 나가지 않아 뒤로가기로 돌아옴 */
+const openDoc = (path) => { try { window.dispatchEvent(new CustomEvent("tempt-doc", { detail: path })); } catch (e) {} };
+function DocLink({ path, inApp = STORE_APP, children, ...rest }) {
+  return <a href={webUrl(path)} target="_blank" rel="noopener" {...rest} onClick={inApp ? (e) => { e.preventDefault(); e.stopPropagation(); openDoc(path); } : undefined}>{children}</a>;
+}
+function DocViewer({ path, onClose }) {
+  useBack(onClose);
+  const title = path.startsWith("guide/glossary") ? "용어집" : path.startsWith("guide/") ? "안내서" : (LEGAL.find(([k]) => path.startsWith("legal/" + k)) || [0, "안내"])[1];
+  return (
+    <div className="sheet docview" role="dialog" aria-modal="true" id="docview">
+      <div className="sheet-h"><b>{title}</b><button className="btn ghost small" id="doc-close" onClick={onClose}>닫기</button></div>
+      <iframe title={title} src={path} onLoad={(e) => { try {
+        const d = e.target.contentDocument; d.documentElement.setAttribute("data-theme", "dark");
+        d.addEventListener("click", (ev) => { const a = ev.target.closest && ev.target.closest("a"); if (a && /^\.\.\/?$/.test(a.getAttribute("href") || "")) { ev.preventDefault(); onClose(); } }); // 약관의 ‘앱으로’ 링크 = 창 닫기
+      } catch (x) {} }} />
+    </div>
+  );
+}
 /* 푸시 알림 (스토어 앱만): Firebase 메시징으로 기기 토큰을 받아 서버 push_tokens에 저장. 알림이 생기면 서버(push 함수)가 보냄 */
 const PUSH_KEY = KEY + ".push";
 let fcmPlugin = null;
@@ -490,7 +533,9 @@ const mediaPaths = (db) => {
 };
 const exRow = (e) => ({ id: e.id, name: e.name || "", category: exCat(e), muscles: e.p || [], muscles2: e.s || [], equipment: e.eq || "", note: e.note || "", media: e.media || [] });
 const fromExRow = (r) => ({ id: r.id, name: r.name, cat: r.category || "gym", p: r.muscles || [], s: r.muscles2 || [], eq: r.equipment || "", note: r.note || "", media: r.media || [], by: r.created_by || null, base: !r.created_by });
-const TABLES = [["members", memberRow], ["measurements", measRow], ["sessions", sessRow], ["exercises", exRow]];
+const mealRow = (x) => ({ id: x.id, member_id: x.memberId, date: x.date, slot: x.slot, name: x.name || "", amount: +x.amount || 1, unit: x.unit || "", kcal: +x.kcal || 0, carb: +x.carb || 0, protein: +x.protein || 0, fat: +x.fat || 0, food_id: x.foodId || null });
+const fromMealRow = (r) => ({ id: r.id, memberId: r.member_id, date: String(r.date).slice(0, 10), slot: r.slot, name: r.name || "", amount: +r.amount || 1, unit: r.unit || "", kcal: +r.kcal || 0, carb: +r.carb || 0, protein: +r.protein || 0, fat: +r.fat || 0, foodId: r.food_id || null, ...recMeta(r) });
+const TABLES = [["members", memberRow], ["measurements", measRow], ["sessions", sessRow], ["exercises", exRow], ["meals", mealRow]];
 // 일정·패키지·요청·과제 (서버 함수와 직접 저장, 계산은 앱)
 const fromPkgRow = (r) => ({ id: r.id, trainerId: r.trainer_id, memberId: r.member_id, total: r.total, perDays: r.per_days, startsOn: String(r.starts_on).slice(0, 10), expiresOn: String(r.expires_on).slice(0, 10), note: r.note || "", createdAt: r.created_at });
 const fromSchRow = (r) => ({ id: r.id, trainerId: r.trainer_id, memberId: r.member_id, kind: r.kind, at: new Date(r.starts_at), minutes: r.minutes, status: r.status, packageId: r.package_id, plan: r.plan || [], note: r.note || "", cancelReason: r.cancel_reason || "" });
@@ -516,6 +561,7 @@ async function loadServer(sb, user) {
     fetchAll(sb, "packages"), fetchAll(sb, "schedules", ["starts_at", "id"]), fetchAll(sb, "requests"), fetchAll(sb, "assignments"),
     sb.from("notifications").select("*").order("id", { ascending: false }).limit(100).then(ok),
   ]);
+  let meals = []; try { meals = await fetchAll(sb, "meals"); } catch (e) { meals = []; } // 식단 표가 아직 없는 서버(schema.sql 재실행 전)면 빈 목록
   const meta = user.user_metadata || {};
   const p0 = profs.find((p) => p.id === user.id) || { id: user.id, display_name: meta.display_name || "", role: meta.role === "trainer" ? "trainer" : "member" };
   const master = !!p0.is_master;
@@ -530,7 +576,7 @@ async function loadServer(sb, user) {
   return {
     profile, staff, people, master, notes,
     db: { server: true, sample: false, activeId: (members.find((m) => m.id === saved) || members.find((m) => m.mine) || members[0] || {}).id || null,
-      members, measurements: meas.map(fromMeasRow).filter((x) => mids.has(x.memberId)), sessions: sess.map(fromSessRow).filter((x) => mids.has(x.memberId)), exercises: exs.map(fromExRow),
+      members, measurements: meas.map(fromMeasRow).filter((x) => mids.has(x.memberId)), sessions: sess.map(fromSessRow).filter((x) => mids.has(x.memberId)), exercises: exs.map(fromExRow), meals: meals.map(fromMealRow).filter((x) => mids.has(x.memberId)),
       packages: pkgs.map(fromPkgRow), schedules: schs.map(fromSchRow), requests: reqs.map(fromReqRow), assignments: asg.map(fromAsRow) },
   };
 }
@@ -555,7 +601,7 @@ async function pushDiff(sb, diff, me) {
   const owner = me.role === "member" ? { user_id: me.id } : { trainer_id: me.id };
   if (M.add.length) created = ok(await sb.from("members").upsert(M.add.map((r) => ({ ...r, ...owner })), { onConflict: "id", ignoreDuplicates: true }).select("id,invite_code,user_id,trainer_id")) || [];
   for (const r of M.change) ok(await sb.from("members").update({ name: r.name, data: r.data, updated_at: now() }).eq("id", r.id));
-  for (const t of ["exercises", "measurements", "sessions"]) {
+  for (const t of ["exercises", "measurements", "sessions", "meals"]) {
     const D = diff[t];
     if (D.del.length) ok(await sb.from(t).delete().in("id", D.del));
     const up = D.add.concat(D.change).map((r) => (t !== "measurements" ? { ...r, updated_at: now() } : r));
@@ -771,6 +817,7 @@ function ServerSettings({ cfg, onSave }) {
 function atobSafe(s) { try { return atob((s || "").replace(/-/g, "+").replace(/_/g, "/")); } catch (e) { return ""; } }
 
 function AccountSheet({ onClose, cfg, saveCfg, srv, sync, flush, local, goLogin, logout, deleted, localData, importLocal }) {
+  useBack(onClose);
   const [showCfg, setShowCfg] = useState(!cfg);
   return (
     <div className="sheet" role="dialog" aria-modal="true">
@@ -790,11 +837,12 @@ function AccountSheet({ onClose, cfg, saveCfg, srv, sync, flush, local, goLogin,
         </Card>}
         {srv && <Card title="사용법 안내서">
           <div className="row wrap" id="acct-guide">
-            {srv.profile.role === "member" || STORE_APP ? <a className="btn small" href={webUrl("guide/member.html")} target="_blank" rel="noopener">회원용 안내서 열기</a> : <>
-              <a className="btn small" href="guide/trainer.html" target="_blank" rel="noopener">강사용 안내서 열기</a>
-              <a className="btn ghost small" href="guide/member.html" target="_blank" rel="noopener">회원용 안내서</a></>}
+            {srv.profile.role === "member" || STORE_APP ? <DocLink className="btn small" path="guide/member.html">회원용 안내서 열기</DocLink> : <>
+              <DocLink className="btn small" path="guide/trainer.html">강사용 안내서 열기</DocLink>
+              <DocLink className="btn ghost small" path="guide/member.html">회원용 안내서</DocLink></>}
           </div>
-          <div className="row wrap" style={{ marginTop: 8 }}><a id="acct-glossary" className="btn ghost small" href={webUrl("guide/glossary.html")} target="_blank" rel="noopener">용어집 · RIR, 1RM, 기초대사량 등</a></div>
+          <div className="row wrap" style={{ marginTop: 8 }}><button className="btn ghost small" id="acct-tour" onClick={() => { onClose(); window.dispatchEvent(new CustomEvent("tempt-tour")); }}>앱 사용법 다시 보기</button></div>
+          <div className="row wrap" style={{ marginTop: 8 }}><DocLink id="acct-glossary" className="btn ghost small" path="guide/glossary.html">용어집 · RIR, 1RM, 기초대사량 등</DocLink></div>
           <p className="small muted">{srv.profile.role === "member" ? "가입, 강사 연결, 일정·과제, 기록 보기·남기기를 순서대로 설명해요." : "회원 등록·초대 코드, 수업 개설, 일정, 과제, 운동 기록을 설명해요. 회원에게 보여 줄 회원용 안내서도 있어요."} 앱에서 점선 밑줄이 있는 용어는 누르면 짧은 설명이 떠요.</p>
         </Card>}
         {srv && srv.profile.role === "trainer" && <TrainerPlanCard />}
@@ -909,6 +957,18 @@ const TERMS = {
   finish: { t: "예상 소진일", d: "남은 세션을 다 쓸 것으로 보이는 날이에요. 잡아 둔 수업으로 먼저 채우고, 모자라면 마지막 수업 뒤로 소진 속도대로 이어서 계산해요." },
   renew: { t: "재등록 예정", d: "예상 소진일과 소진 기한 중 빠른 날이 이번 달이면 ‘이번 달’, 다음 달이면 ‘다음 달’이에요. 세션을 다 썼거나 기한이 지났으면 ‘지금 필요’예요." },
   consult: { t: "상담 요청서", d: "원하는 지역·서비스를 적어 조건이 맞는 강사들에게 한꺼번에 보내는 요청이에요. 강사 등급마다 1주에 받을 수 있는 수가 정해져 있어요(베이직 5건, 스탠다드 10건, 프로 무제한)." },
+  mu_chest: { t: "가슴 (대흉근)", d: "가슴 앞쪽을 덮는 넓은 근육이에요. 팔을 앞으로 미는 동작(벤치프레스·푸시업)에 써요." },
+  mu_back: { t: "등 (광배근·승모근 등)", d: "겨드랑이 아래부터 허리 위까지 몸 뒤쪽을 덮는 근육이에요. 당기는 동작(풀업·랫풀다운·로우)에 써요." },
+  mu_shoulders: { t: "어깨 (삼각근)", d: "어깨를 둥글게 감싼 근육이에요. 팔을 앞·옆·뒤로 들어 올릴 때 써요(오버헤드프레스·레터럴 레이즈)." },
+  mu_biceps: { t: "이두 (위팔 두갈래근)", d: "위팔 앞쪽, 흔히 ‘알통’이라 부르는 근육이에요. 팔꿈치를 굽힐 때 써요(바벨 컬·로우·풀업 보조)." },
+  mu_triceps: { t: "삼두 (위팔 세갈래근)", d: "위팔 뒤쪽 근육으로, 팔 굵기의 절반 이상을 차지해요. 팔꿈치를 펼 때 써요(푸시다운·딥스·벤치프레스 보조)." },
+  mu_quads: { t: "대퇴사두 (허벅지 앞쪽)", d: "허벅지 앞쪽의 네 갈래 근육이에요. 무릎을 펼 때 써요(스쿼트·런지·레그 익스텐션)." },
+  mu_hamstrings: { t: "햄스트링 (허벅지 뒤쪽)", d: "허벅지 뒤쪽 근육이에요. 무릎을 굽히고 상체를 세울 때 써요(데드리프트·레그 컬)." },
+  mu_glutes: { t: "둔근 (엉덩이 근육)", d: "엉덩이 근육이에요. 다리를 뒤로 밀고 골반을 세울 때 써요(힙 쓰러스트·스쿼트·데드리프트)." },
+  mu_calves: { t: "종아리 (비복근·가자미근)", d: "무릎 아래 다리 뒤쪽 근육이에요. 발끝으로 설 때 써요(카프 레이즈·걷기·달리기)." },
+  mu_abs: { t: "복근 (복직근·복사근)", d: "배 앞쪽과 옆쪽 근육이에요. 몸통을 굽히고 버틸 때 써요(크런치·플랭크)." },
+  lean: { t: "린매스업", d: "체지방은 거의 늘리지 않으면서 근육을 천천히 늘리는 방법이에요. 하루 소비 열량보다 조금(약 5%)만 더 먹고 근력운동을 꾸준히 해요." },
+  bulk: { t: "벌크업", d: "근육을 빨리 늘리려고 하루 소비 열량보다 넉넉히(약 15%) 더 먹는 방법이에요. 근육과 함께 체지방도 어느 정도 늘어요." },
   ketoflu: { t: "키토 플루", d: "키토제닉 식단 초기에 생기는 두통·피로·무기력 같은 증상이에요. 물과 전해질을 챙기면 줄어요." },
 };
 /* 문자열 속 용어 자동 표시: 긴 것부터, 문자열마다 용어당 첫 번째만 */
@@ -919,7 +979,8 @@ const TERM_TOKENS = [
   ["에너지 가용성", "ea"], ["안정시 심박", "rhr"], ["여유심박", "hrr"], ["최대심박수", "hrmax"], ["최대심박", "hrmax"], ["활동계수", "act"],
   ["골격근량", "smm"], ["골격근", "smm"], ["체지방률", "bf"], ["체지방", "bf"], ["제지방량", "lbm"], ["제지방", "lbm"], ["젖산역치", "lt"], ["미토콘드리아", "mito"],
   ["인터벌", "interval"], ["해당과정", "glyco"], ["키토 플루", "ketoflu"], ["키토제닉", "keto"], ["카니보어", "carni"], ["탄단지", "macro"],
-  ["상담 요청서", "consult"], ["상담 요청", "consult"], ["볼륨", "volume"], ["심박 존", "zone"], ["인바디", "inbody"], ["근비대", "hyper"], ["근지구력", "hyper"], ["다관절", "joint"], ["단관절", "joint"],
+  ["린매스업", "lean"], ["벌크업", "bulk"], ["대퇴사두", "mu_quads"], ["햄스트링", "mu_hamstrings"],
+    ["상담 요청서", "consult"], ["상담 요청", "consult"], ["볼륨", "volume"], ["심박 존", "zone"], ["인바디", "inbody"], ["근비대", "hyper"], ["근지구력", "hyper"], ["다관절", "joint"], ["단관절", "joint"],
 ];
 const TERM_RE = new RegExp("(^|[^A-Za-z0-9])(" + TERM_TOKENS.map(([w]) => w.replace(/[-]/g, "\\-")).join("|") + ")(?![A-Za-z])", "g");
 const TERM_OF = Object.fromEntries(TERM_TOKENS);
@@ -936,6 +997,20 @@ function tx(s) {
   if (last < s.length) out.push(s.slice(last));
   return out;
 }
+/* 신체도 (앞·뒤). 직접 그린 도형, 부위 키는 MUSCLES와 같음. fill: {부위: 색}, on: 고른 부위, onPick: 누르면 */
+const BODY = { base: "<circle cx=\"60\" cy=\"18\" r=\"12\"/><rect x=\"53\" y=\"28\" width=\"14\" height=\"12\" rx=\"4\"/><path d=\"M30 44 Q60 34 90 44 L92 70 Q88 96 84 118 L80 138 Q60 146 40 138 L36 118 Q32 96 28 70 Z\"/><path d=\"M27 48 Q18 52 19 70 L17 100 Q15 118 17 134 L25 134 Q28 116 30 100 L36 70 Z\"/><path d=\"M93 48 Q102 52 101 70 L103 100 Q105 118 103 134 L95 134 Q92 116 90 100 L84 70 Z\"/><path d=\"M40 134 Q60 142 80 134 L82 150 Q80 190 76 212 L74 252 L64 252 Q62 210 60 160 Q58 210 56 252 L46 252 L44 212 Q40 190 38 150 Z\"/>", lines: { f: "<path d=\"M60 77 V117 M52 88 H68 M52 99 H68 M52 109 H68\"/>", b: "<path d=\"M60 44 V110\"/>" },
+  f: {"shoulders":"<ellipse cx=\"31\" cy=\"52\" rx=\"9\" ry=\"10\"/><ellipse cx=\"89\" cy=\"52\" rx=\"9\" ry=\"10\"/>","chest":"<path d=\"M59 47 Q46 45 38 52 Q37 66 44 71 Q53 73 59 69 Z\"/><path d=\"M61 47 Q74 45 82 52 Q83 66 76 71 Q67 73 61 69 Z\"/>","biceps":"<ellipse cx=\"26\" cy=\"78\" rx=\"6\" ry=\"14\" transform=\"rotate(8 26 78)\"/><ellipse cx=\"94\" cy=\"78\" rx=\"6\" ry=\"14\" transform=\"rotate(-8 94 78)\"/>","abs":"<rect x=\"51\" y=\"75\" width=\"18\" height=\"44\" rx=\"6\"/><path d=\"M45 78 Q49 96 49 118 L44 114 Q41 96 42 80 Z\"/><path d=\"M75 78 Q71 96 71 118 L76 114 Q79 96 78 80 Z\"/>","quads":"<path d=\"M42 146 Q51 142 58 150 Q59 176 55 200 Q49 206 45 200 Q39 176 42 146 Z\"/><path d=\"M78 146 Q69 142 62 150 Q61 176 65 200 Q71 206 75 200 Q81 176 78 146 Z\"/>","calves":"<path d=\"M46 214 Q50 208 54 214 Q55 230 53 244 L48 244 Q45 228 46 214 Z\"/><path d=\"M74 214 Q70 208 66 214 Q65 230 67 244 L72 244 Q75 228 74 214 Z\"/>"},
+  b: {"back":"<path d=\"M44 42 Q60 36 76 42 L72 56 Q60 60 48 56 Z\"/><path d=\"M40 58 Q60 64 80 58 Q83 80 74 104 Q66 112 60 112 Q54 112 46 104 Q37 80 40 58 Z\"/>","shoulders":"<ellipse cx=\"31\" cy=\"52\" rx=\"9\" ry=\"10\"/><ellipse cx=\"89\" cy=\"52\" rx=\"9\" ry=\"10\"/>","triceps":"<ellipse cx=\"25\" cy=\"79\" rx=\"6\" ry=\"14\" transform=\"rotate(8 25 79)\"/><ellipse cx=\"95\" cy=\"79\" rx=\"6\" ry=\"14\" transform=\"rotate(-8 95 79)\"/>","glutes":"<path d=\"M41 128 Q50 120 59 126 L59 146 Q50 152 42 146 Q38 136 41 128 Z\"/><path d=\"M79 128 Q70 120 61 126 L61 146 Q70 152 78 146 Q82 136 79 128 Z\"/>","hamstrings":"<path d=\"M43 154 Q51 150 58 156 Q58 180 55 200 Q49 204 46 200 Q41 178 43 154 Z\"/><path d=\"M77 154 Q69 150 62 156 Q62 180 65 200 Q71 204 74 200 Q79 178 77 154 Z\"/>","calves":"<path d=\"M46 212 Q51 206 55 212 Q57 228 54 240 L48 240 Q44 226 46 212 Z\"/><path d=\"M74 212 Q69 206 65 212 Q63 228 66 240 L72 240 Q76 226 74 212 Z\"/>"} };
+function BodyMap({ fill = {}, on, onPick, small, id }) {
+  const fig = (side, dx) => <g transform={"translate(" + dx + " 0)"}>
+    <g className="bm-base" dangerouslySetInnerHTML={{ __html: BODY.base }} />
+    {Object.entries(BODY[side]).map(([k, h]) => <g key={k} data-mu={k} className={"bm-mu" + (on === k ? " on" : "") + (onPick ? " tap" : "")} style={fill[k] ? { fill: fill[k] } : undefined}
+      onClick={onPick ? (e) => { e.stopPropagation(); onPick(k); } : undefined} dangerouslySetInnerHTML={{ __html: h }} />)}
+    <g className="bm-line" dangerouslySetInnerHTML={{ __html: BODY.lines[side] }} />
+    <text x="60" y="259" className="bm-t">{side === "f" ? "앞" : "뒤"}</text>
+  </g>;
+  return <svg className={"bodymap" + (small ? " sm" : "")} id={id} viewBox="0 0 250 262" role="img" aria-label="신체 부위 그림">{fig("f", 0)}{fig("b", 130)}</svg>;
+}
 let termSeq = 0;
 function Term({ k, children }) {
   const info = TERMS[k]; const id = useRef(++termSeq).current; const ref = useRef(null), pop = useRef(null);
@@ -949,13 +1024,14 @@ function Term({ k, children }) {
     window.addEventListener("scroll", close, true); window.addEventListener("resize", close);
     return () => { window.removeEventListener("term-open", other); document.removeEventListener("pointerdown", outside, true); window.removeEventListener("scroll", close, true); window.removeEventListener("resize", close); };
   }, [pos]);
+  useBack(() => setPos(null), !!pos);
   if (!info) return children;
   const toggle = (e) => {
     e.stopPropagation(); e.preventDefault();
     if (pos) { setPos(null); return; }
     const r = ref.current.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight, w = Math.min(300, vw - 24);
     const left = Math.max(12, Math.min(vw - w - 12, r.left + r.width / 2 - w / 2));
-    const below = r.bottom + 190 < vh || r.top < 200;
+    const need = k.startsWith("mu_") ? 330 : 190, below = r.bottom + need < vh || r.top < need + 10;
     setPos({ left, w, top: below ? r.bottom + 8 : null, bottom: below ? null : vh - r.top + 8 });
     window.dispatchEvent(new CustomEvent("term-open", { detail: id }));
   };
@@ -965,8 +1041,8 @@ function Term({ k, children }) {
     {pos && ReactDOM.createPortal(
       <div ref={pop} className="termpop" role="dialog" aria-label={info.t} onClick={(e) => e.stopPropagation()}
         style={{ left: pos.left, width: pos.w, top: pos.top ?? "auto", bottom: pos.bottom ?? "auto" }}>
-        <b>{info.t}</b><p>{info.d}</p>
-        <a href={"guide/glossary.html#" + k} target="_blank" rel="noopener">자세한 설명 보기 ›</a>
+        <b>{info.t}</b>{k.startsWith("mu_") && MUSCLES[k.slice(3)] && <BodyMap small on={k.slice(3)} fill={{ [k.slice(3)]: "var(--gold)" }} />}<p>{info.d}</p>
+        <a href={webUrl("guide/glossary.html#" + k)} onClick={(e) => { e.preventDefault(); setPos(null); openDoc("guide/glossary.html#" + k); }}>자세한 설명 보기 ›</a>
       </div>, document.body)}
   </>);
 }
@@ -1012,6 +1088,7 @@ const ZCOL = ["var(--z1)", "var(--z2)", "var(--z3)", "var(--z4)", "var(--z5)"];
 /* ───────── 홈 ───────── */
 function Home({ d, go }) {
   const { m, body, energy, zones, recovery, weekly, sessions, zoneMin } = d;
+  const { db } = useStore();
   const ready = Object.keys(MUSCLES).filter((k) => !recovery[k] || recovery[k].pct >= 1);
   const resting = Object.keys(MUSCLES).filter((k) => recovery[k] && recovery[k].pct < 1);
   const tpl = HR_TEMPLATES[GOALS[m.goal].hr];
@@ -1033,6 +1110,7 @@ function Home({ d, go }) {
           {energy ? <>
             <p className="big">{fmt(energy.target)}<small> kcal</small></p>
             <div className="macro-row"><span>단 {fmt(energy.protein)}g</span><span>탄 {fmt(energy.carb)}g</span><span>지 {fmt(energy.fat)}g</span></div>
+            {(() => { const t = mealSum(mealsOn(db, d.m.id, todayISO())); const p = pctOf(t.kcal, energy.target); return <div id="home-meal" style={{ marginTop: 8 }}><p className="small"><span className="nw">오늘 먹은 것 {fmt(t.kcal)}kcal</span> · <b>{p}%</b></p><Bar pct={Math.min(1, p / 100)} color={p > 110 ? "var(--z5)" : p >= 90 ? "var(--ok)" : "var(--gold)"} /></div>; })()}
           </> : <p className="muted">신체 정보를 입력하면 계산됩니다.</p>}
         </Card>
         <Card title="최근 인바디" onClick={() => go("member")} right={body && <span className="muted small">{body.date}</span>}>
@@ -1108,6 +1186,7 @@ function SaveBar() {
 
 /* ───────── 회원 · 신체 기록 ───────── */
 function MemberTab({ d, onBack }) {
+  useBack(onBack || (() => {}), !!onBack);
   const { update, srv } = useStore();
   const { m, meas, body } = d;
   const role = srv?.profile.role;
@@ -1137,10 +1216,10 @@ function MemberTab({ d, onBack }) {
           <Field label="성별"><Seg value={m.sex} options={[["M", "남"], ["F", "여"]]} onChange={(v) => up("sex", v)} small /></Field>
           <Field label="생년월일" hint={d.age != null ? `만 ${d.age}세` : ""}><input id="m-birth" type="date" value={m.birth} onChange={(e) => up("birth", e.target.value)} /></Field>
           <Field label="연락처"><input id="m-phone" value={m.phone || ""} onChange={(e) => up("phone", e.target.value)} /></Field>
-          <Field label="운동 목적">
+          <Field label="운동 목적" hint={GOAL_DESC[m.goal]}>
             <select id="m-goal" value={m.goal} onChange={(e) => up("goal", e.target.value)}>{Object.entries(GOALS).map(([k, g]) => <option key={k} value={k}>{g.name}</option>)}</select>
           </Field>
-          <Field label="안정시 심박 (bpm)" hint="아침 기상 직후 1분 측정"><input id="m-rhr" type="number" inputMode="numeric" value={m.restingHR || ""} onChange={(e) => up("restingHR", e.target.value ? +e.target.value : "")} /></Field>
+          <Field label="안정시 심박 (bpm, 선택)" hint="아침에 눈뜨자마자 누운 채로 1분 동안 맥박 수, 또는 워치의 ‘안정시 심박’. 모르면 비워 두세요."><input id="m-rhr" type="number" inputMode="numeric" value={m.restingHR || ""} onChange={(e) => up("restingHR", e.target.value ? +e.target.value : "")} /></Field>
           {role === "member" && (m.trainerIds || []).length ? <div className="field"><span>강사 메모 (부상·특이사항)</span><p className="note" id="m-memo-ro">{m.memo || "없음"}</p><em>강사가 적는 칸이에요. 바꿀 내용은 강사에게 말해 주세요.</em></div>
             : <Field label="메모 (부상·특이사항)" ><textarea id="m-memo" rows="2" value={m.memo || ""} onChange={(e) => up("memo", e.target.value)} /></Field>}
         </div>
@@ -1286,7 +1365,7 @@ const dropFiles = (srv, paths) => { if (srv && paths.length) srv.sb.storage.from
 const setsText = (en) => entryCat(en) === "pilates" ? en.sets.map((x) => `${x.w !== "" && x.w != null ? x.w + " · " : ""}${x.r}회`).join(", ") : en.sets.map((x) => `${x.w}×${x.r}${x.rir != null && x.rir !== "" ? `@${x.rir}` : ""}`).join(", ");
 const sessWho = (staff, s) => ((s.trainerIds || []).length ? staffNames(staff, s.trainerIds) + " 강사와 수업" : "개인 운동");
 function EntryLine({ en, d }) {
-  if (en.kind === "cardio") { const z = zoneForHR(d.zones, en.avgHR); return <p className="small">{en.mode} {en.minutes}분 · 평균 {en.avgHR}bpm{z && <> · <span className="zt" style={{ background: ZCOL[z - 1] }}>Z{z}</span></>}</p>; }
+  if (en.kind === "cardio") { const z = zoneForHR(d.zones, en.avgHR); return <p className="small">{en.mode} {en.minutes}분{en.avgHR ? ` · 평균 ${en.avgHR}bpm` : ""}{z && <> · <span className="zt" style={{ background: ZCOL[z - 1] }}>Z{z}</span></>}</p>; }
   return <p className="small"><b>{exName(en)}</b>{EX[en.exId]?.eq && <span className="muted"> · {EX[en.exId].eq}</span>} {setsText(en)}</p>;
 }
 const isStaff = (srv) => !srv || srv.profile.role !== "member";
@@ -1613,7 +1692,8 @@ function LogView({ d, preset, clearPreset, editId, clearEdit }) {
   }, [db.exercises, pcat]);
   // 헬스/필라테스를 바꾸면 그 종류의 첫 운동을 고름
   useEffect(() => { if (mode === "cardio") return; if (exId !== "__new" && exCat(EX[exId]) === pcat) return; setExId(groups[0]?.[1][0]?.id || "__new"); }, [pcat]);
-  const [cardio, setCardio] = useState({ mode: "러닝", minutes: 30, avgHR: "" });
+  const [cardio, setCardio] = useState({ mode: "달리기", minutes: 30, avgHR: "" });
+  const [cardioOwn, setCardioOwn] = useState(false); // 목록에 없는 종목 직접 입력
   // 직접 입력한 운동은 운동 목록에도 추가해서 다음부터 바로 고를 수 있게
   const addEx = () => {
     let ex;
@@ -1631,7 +1711,7 @@ function LogView({ d, preset, clearPreset, editId, clearEdit }) {
     // 이름·부위 사본도 저장 → 나중에 목록에서 지워도 지난 기록은 그대로
     setDraft((x) => ({ ...x, entries: [...x.entries, { id: uid(), kind: "strength", cat: exCat(ex), exId: ex.id, name: ex.name, mus: ex.p || [], sets: [exCat(ex) === "pilates" ? { w: "", r: 10, rir: 3 } : { w: b ? roundTo(b.w, 2.5) : ex.eq === "맨몸" ? 0 : 20, r: 10, rir: 2 }], media: [] }] }));
   };
-  const addCardio = () => { if (!cardio.avgHR) return; setDraft((x) => ({ ...x, entries: [...x.entries, { id: uid(), kind: "cardio", ...cardio, minutes: +cardio.minutes, avgHR: +cardio.avgHR, media: [] }] })); };
+  const addCardio = () => { const mode = cardio.mode.trim(); if (!mode || !(+cardio.minutes > 0)) return; setDraft((x) => ({ ...x, entries: [...x.entries, { id: uid(), kind: "cardio", ...cardio, mode, minutes: +cardio.minutes, avgHR: +cardio.avgHR || null, media: [] }] })); };
   const setEntry = (id, fn) => setDraft((x) => ({ ...x, entries: x.entries.map((e) => (e.id === id ? fn(e) : e)) }));
   const dropEntry = (en) => { if (!editing) dropFiles(srv, (en.media || []).map((m) => m.path)); setDraft((x) => ({ ...x, entries: x.entries.filter((e) => e.id !== en.id) })); };
   const toggleT = (id) => setDraft((x) => ({ ...x, trainerIds: x.trainerIds.includes(id) ? x.trainerIds.filter((t) => t !== id) : [...x.trainerIds, id] }));
@@ -1681,15 +1761,17 @@ function LogView({ d, preset, clearPreset, editId, clearEdit }) {
           </div>}
         </div> : <div style={{ marginTop: 10 }}>
           <div className="form cols">
-            <Field label="종류"><input id="c-mode" value={cardio.mode} onChange={(e) => setCardio({ ...cardio, mode: e.target.value })} /></Field>
+            <Field label="종목"><select id="c-type" value={cardioOwn ? "__own" : cardio.mode} onChange={(e) => { const v = e.target.value; if (v === "__own") { setCardioOwn(true); setCardio({ ...cardio, mode: "" }); } else { setCardioOwn(false); setCardio({ ...cardio, mode: v }); } }}>
+              {CARDIO_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}<option value="__own">+ 직접 입력…</option></select></Field>
+            {cardioOwn && <Field label="종목 이름"><input id="c-mode" placeholder="예: 에어로빅" value={cardio.mode} onChange={(e) => setCardio({ ...cardio, mode: e.target.value })} /></Field>}
             <Field label="시간 (분)"><input id="c-min" type="number" inputMode="numeric" value={cardio.minutes} onChange={(e) => setCardio({ ...cardio, minutes: e.target.value })} /></Field>
-            <Field label="평균 심박" hint={cz ? `→ Zone ${cz} 로 자동 분류` : "심박 탭의 존 기준 적용"}><input id="c-hr" type="number" inputMode="numeric" value={cardio.avgHR} onChange={(e) => setCardio({ ...cardio, avgHR: e.target.value })} /></Field>
+            <Field label="평균 심박 (선택)" hint={cz ? `→ Zone ${cz} 로 자동 분류` : "운동 끝나고 워치·밴드·러닝머신 화면에 나온 ‘평균 심박’을 적어요. 모르면 비워 두세요(심박 존 분류만 빠져요)."}><input id="c-hr" type="number" inputMode="numeric" placeholder="예: 135" value={cardio.avgHR} onChange={(e) => setCardio({ ...cardio, avgHR: e.target.value })} /></Field>
           </div>
-          <button className="btn" onClick={addCardio} disabled={!cardio.avgHR}>유산소 추가</button>
+          <button className="btn" onClick={addCardio} disabled={!cardio.mode.trim() || !(+cardio.minutes > 0)}>유산소 추가</button>
         </div>}
 
         {draft.entries.map((en) => en.kind === "cardio" ? (
-          <div key={en.id} className="entry"><div className="entry-h"><b>{en.mode}</b><span className="muted small">{en.minutes}분 · {en.avgHR}bpm · Z{zoneForHR(d.zones, en.avgHR) || "?"}</span>
+          <div key={en.id} className="entry"><div className="entry-h"><b>{en.mode}</b><span className="muted small">{en.minutes}분{en.avgHR ? ` · ${en.avgHR}bpm · Z${zoneForHR(d.zones, en.avgHR) || "?"}` : " · 심박 없음"}</span>
             <button className="x" aria-label="종목 빼기" onClick={() => dropEntry(en)}>×</button></div>{mediaRow(en)}</div>
         ) : (
           <div key={en.id} className="entry">
@@ -1836,6 +1918,13 @@ function HeartTab({ d, go }) {
   const days = ["월", "화", "수", "목", "금", "토", "일"];
   return (
     <div className="stack">
+      <Card title="심박이 처음이라면" tone="feature">
+        <ol className="list small" id="hr-start">
+          <li><b>아무것도 바꾸지 않아도 돼요.</b> 나이만 있으면 아래 설정(권장값)으로 운동 강도 구간이 자동으로 정해져요.</li>
+          <li><b>안정시 심박</b>(선택): 아침에 눈뜨자마자 누운 채로 1분 동안 맥박을 세거나, 워치·밴드의 ‘안정시 심박’을 내 정보에 적으면 더 정확해져요.</li>
+          <li><b>유산소 기록</b>: 운동이 끝나면 워치·러닝머신 화면의 ‘평균 심박’을 운동 › 유산소에 적어요. 그러면 몇 번째 구간(Zone)에서 운동했는지 자동으로 나눠 줘요. 심박을 모르면 비워도 기록돼요.</li>
+        </ol>
+      </Card>
       <Card title="최대심박수 설정" right={<Cite ids={["tanaka", "gellish", "fox", "karvonen"]} />}>
         <div className="srcgrid"><Source label="나이" value={ageText(d.age)} sub="회원 정보" onClick={() => go("member")} /><Source label="안정시 심박" value={m.restingHR ? `${m.restingHR} bpm` : "—"} sub="회원 정보" onClick={() => go("member")} /></div>
         <Field label="공식">
@@ -1890,25 +1979,152 @@ function HeartTab({ d, go }) {
 }
 
 /* ───────── 영양 ───────── */
+/* ───────── 식단 ───────── */
+// 음식 목록: [id, 이름, 1회 제공량, kcal, 탄수화물g, 단백질g, 지방g]. 1회 제공량 기준 대표값(제품·조리법마다 다름 → 고른 뒤 숫자를 고칠 수 있음)
+const FOODS = [
+  // 밥·곡류·빵
+  ["rice", "흰쌀밥", "1공기 210g", 315, 69, 6, 0.6], ["brown", "현미밥", "1공기 210g", 310, 66, 6.5, 2], ["multi", "잡곡밥", "1공기 210g", 310, 67, 7, 1.5],
+  ["rice_half", "흰쌀밥 반 공기", "105g", 158, 35, 3, 0.3], ["oat", "오트밀", "40g", 150, 27, 5, 2.8], ["sweetpot", "고구마", "1개 150g", 190, 45, 2, 0.2],
+  ["potato", "감자 (삶은)", "1개 150g", 110, 25, 3, 0.2], ["corn", "옥수수", "1개 150g", 165, 33, 5, 2], ["bread", "식빵", "1장 35g", 95, 17, 3, 1.5],
+  ["wbread", "통밀빵", "1장 35g", 85, 15, 4, 1.2], ["bagel", "베이글", "1개 100g", 260, 51, 10, 1.5], ["rcake", "가래떡", "100g", 230, 51, 4, 0.4],
+  ["granola", "그래놀라", "40g", 180, 27, 4, 6.5], ["cereal", "시리얼", "30g", 115, 26, 2, 0.5],
+  // 고기·생선·달걀·콩
+  ["chick", "닭가슴살 (삶은)", "100g", 165, 0, 31, 3.6], ["chickpk", "훈제 닭가슴살", "1팩 100g", 120, 2, 22, 2.5], ["thigh", "닭다리살 (구운)", "100g", 210, 0, 26, 11],
+  ["egg", "달걀", "1개 50g", 72, 0.4, 6.3, 4.8], ["white", "달걀 흰자", "1개 33g", 17, 0.2, 3.6, 0.1], ["eggroll", "계란말이", "2조각 80g", 130, 2, 9, 9],
+  ["beefr", "소고기 우둔 (살코기)", "100g", 140, 0, 22, 5], ["beefs", "소고기 등심", "100g", 250, 0, 19, 19], ["porkt", "돼지 안심", "100g", 120, 0, 22, 3],
+  ["porkb", "삼겹살", "100g", 330, 0, 17, 29], ["porkn", "돼지 목살", "100g", 240, 0, 18, 18], ["salmon", "연어", "100g", 208, 0, 20, 13],
+  ["mack", "고등어구이", "1토막 100g", 230, 0, 21, 16], ["tuna", "참치캔 (기름 뺀)", "1캔 100g", 130, 0, 25, 3], ["shrimp", "새우", "100g", 100, 0, 21, 1.5],
+  ["tofu", "두부", "1/2모 150g", 120, 3, 12, 7], ["edam", "삶은 콩 (풋콩)", "100g", 120, 9, 11, 5],
+  // 유제품·보충제·견과
+  ["milk", "우유", "1컵 200ml", 130, 10, 6.4, 7.4], ["lmilk", "저지방 우유", "1컵 200ml", 90, 10, 6.6, 2.4], ["soy", "두유", "1팩 190ml", 110, 8, 6, 5],
+  ["greek", "그릭요거트 (무가당)", "100g", 95, 4, 9, 5], ["yog", "떠먹는 요거트", "1개 85g", 85, 13, 3, 2.5], ["cheese", "슬라이스 치즈", "1장 20g", 60, 1, 3.6, 4.6],
+  ["whey", "단백질 쉐이크 (유청)", "1스쿱 30g", 120, 3, 24, 1.5], ["pbar", "프로틴바", "1개 60g", 220, 22, 20, 7], ["almond", "아몬드", "10알 12g", 70, 2.6, 2.5, 6],
+  ["nuts", "하루견과", "1봉 25g", 150, 6, 5, 12], ["pbutter", "땅콩버터", "1큰술 16g", 95, 3, 4, 8],
+  // 과일·채소
+  ["banana", "바나나", "1개 120g", 105, 27, 1.3, 0.4], ["apple", "사과", "1개 200g", 105, 28, 0.5, 0.3], ["blue", "블루베리", "100g", 57, 14, 0.7, 0.3],
+  ["straw", "딸기", "100g", 32, 7.7, 0.7, 0.3], ["mand", "귤", "1개 100g", 40, 10, 0.6, 0.1], ["tomato", "방울토마토", "10개 150g", 27, 6, 1.3, 0.3],
+  ["grape", "포도", "100g", 65, 17, 0.6, 0.2], ["avocado", "아보카도", "1/2개 70g", 115, 6, 1.4, 10.5], ["salad", "채소 샐러드 (드레싱 포함)", "1그릇", 150, 10, 3, 11],
+  ["csalad", "닭가슴살 샐러드", "1그릇", 250, 10, 27, 11], ["broc", "브로콜리 (데친)", "100g", 35, 7, 2.4, 0.4], ["kimchi", "배추김치", "1접시 50g", 15, 3, 1, 0.3],
+  ["namul", "나물 반찬", "1접시 70g", 50, 5, 2, 3],
+  // 한식·외식
+  ["kjjigae", "김치찌개", "1그릇", 250, 10, 15, 16], ["djjigae", "된장찌개", "1그릇", 150, 12, 10, 7], ["miyeok", "미역국", "1그릇", 110, 5, 8, 6],
+  ["bibim", "비빔밥", "1그릇", 550, 85, 20, 14], ["kimbap", "김밥", "1줄", 480, 75, 14, 12], ["ramen", "라면", "1봉", 500, 79, 10, 16],
+  ["jjajang", "짜장면", "1그릇", 800, 120, 20, 25], ["jjamp", "짬뽕", "1그릇", 690, 100, 28, 18], ["jeyuk", "제육볶음", "1인분 200g", 450, 18, 30, 28],
+  ["bulgogi", "불고기", "1인분 200g", 400, 20, 30, 20], ["tteokb", "떡볶이", "1인분 200g", 300, 60, 7, 3.5], ["fchick", "후라이드 치킨", "1조각 100g", 290, 11, 18, 19],
+  ["pizza", "피자", "1조각", 280, 30, 12, 12], ["burger", "햄버거", "1개", 500, 45, 25, 24], ["sand", "샌드위치", "1개", 350, 40, 15, 14],
+  ["donkatsu", "돈가스", "1인분", 700, 60, 30, 37], ["curry", "카레라이스", "1그릇", 650, 100, 15, 20], ["fried", "볶음밥", "1그릇", 600, 85, 15, 22],
+  ["soba", "냉면 (물)", "1그릇", 500, 95, 15, 5], ["kalgook", "칼국수", "1그릇", 550, 90, 20, 10], ["samgye", "삼계탕", "1그릇", 800, 30, 75, 42],
+  ["sundae", "순대", "1인분 150g", 370, 45, 15, 14],
+  // 간식·음료
+  ["americano", "아메리카노", "1잔", 10, 2, 0.5, 0], ["latte", "카페라떼", "1잔 355ml", 180, 14, 10, 9], ["juice", "오렌지주스", "1컵 200ml", 90, 21, 1.4, 0.2],
+  ["sports", "스포츠음료", "500ml", 125, 31, 0, 0], ["cola", "콜라", "1캔 355ml", 150, 39, 0, 0], ["beer", "맥주", "1캔 355ml", 150, 13, 1.6, 0],
+  ["soju", "소주", "1병 360ml", 400, 0, 0, 0], ["choco", "초콜릿", "1개 40g", 220, 24, 3, 13], ["chips", "감자칩", "1봉 60g", 320, 32, 3.5, 20],
+  ["icecream", "아이스크림 (콘)", "1개", 250, 30, 4, 13], ["cookie", "쿠키", "2개 30g", 150, 20, 2, 7], ["ricecake", "쌀과자", "3개 15g", 60, 13, 1, 0.5],
+].map(([id, name, unit, kcal, carb, protein, fat]) => ({ id, name, unit, kcal, carb, protein, fat }));
+const SLOTS = [["breakfast", "아침"], ["lunch", "점심"], ["dinner", "저녁"], ["snack", "간식"]];
+const AMOUNTS = [0.5, 1, 1.5, 2, 3];
+const mealSum = (list) => list.reduce((a, x) => ({ kcal: a.kcal + x.kcal, carb: a.carb + x.carb, protein: a.protein + x.protein, fat: a.fat + x.fat }), { kcal: 0, carb: 0, protein: 0, fat: 0 });
+const mealsOn = (db, mid, day) => (db.meals || []).filter((x) => x.memberId === mid && x.date === day);
+const pctOf = (v, goal) => (goal > 0 ? Math.round((v / goal) * 100) : 0);
+// 목표 대비 막대: 100%까지 금색, 넘으면 주황으로
+function GoalBar({ label, v, goal, unit, id }) {
+  const p = pctOf(v, goal);
+  if (!goal) return <div className="gbar" data-g={id}><div className="row between"><b>{label}</b><span className="num small"><b>{fmt(v)}</b>{unit}</span></div></div>;
+  return <div className="gbar" data-g={id}>
+    <div className="row between"><b>{label}</b><span className="num small"><b>{fmt(v)}</b> / {fmt(goal)}{unit} · <b className={p > 110 ? "warn" : ""}>{p}%</b></span></div>
+    <Bar pct={Math.min(1, p / 100)} color={p > 110 ? "var(--z5)" : p >= 90 ? "var(--ok)" : "var(--gold)"} />
+  </div>;
+}
+// 오늘 먹은 것: 목표(영양 탭 계산) 대비 실시간 %. 회원 본인만 적고, 강사는 보기만
+function MealLog({ d, e }) {
+  const { db, update, srv } = useStore();
+  const m = d.m;
+  const canEdit = !srv || (srv.profile.role === "member" && m.mine);
+  const [day, setDay] = useState(todayISO());
+  const [slot, setSlot] = useState(() => { const h = new Date().getHours(); return h < 10 ? "breakfast" : h < 15 ? "lunch" : h < 21 ? "dinner" : "snack"; });
+  const [q, setQ] = useState("");
+  const [f, setF] = useState(null); // 추가할 음식 (고른 뒤 숫자 고치기)
+  const [save, setSave] = useState(false);
+  const list = mealsOn(db, m.id, day);
+  const sum = mealSum(list);
+  const myFoods = m.myFoods || [];
+  const all = [...myFoods.map((x) => ({ ...x, mine: true })), ...FOODS];
+  const hits = q.trim() ? all.filter((x) => x.name.replace(/\s/g, "").includes(q.replace(/\s/g, ""))).slice(0, 8) : [];
+  const pick = (x) => { setF({ foodId: x.mine ? null : x.id, name: x.name, unit: x.unit, base: x, amount: 1, kcal: x.kcal, carb: x.carb, protein: x.protein, fat: x.fat }); setQ(""); setSave(false); };
+  const own = () => { setF({ foodId: null, name: q.trim(), unit: "", base: null, amount: 1, kcal: "", carb: "", protein: "", fat: "" }); setQ(""); setSave(true); };
+  const setAmt = (a) => setF((x) => (x.base ? { ...x, amount: a, kcal: r1(x.base.kcal * a), carb: r1(x.base.carb * a), protein: r1(x.base.protein * a), fat: r1(x.base.fat * a) } : { ...x, amount: a }));
+  const add = () => {
+    if (!f || !f.name.trim() || !(+f.kcal >= 0)) return;
+    const row = { id: "f" + uid(), memberId: m.id, date: day, slot, name: f.name.trim(), amount: +f.amount || 1, unit: f.unit || "", kcal: +f.kcal || 0, carb: +f.carb || 0, protein: +f.protein || 0, fat: +f.fat || 0, foodId: f.foodId };
+    update((x) => {
+      x.meals = [...(x.meals || []), row];
+      if (save && !f.base) x.members = x.members.map((mm) => (mm.id !== m.id ? mm : { ...mm, myFoods: [{ id: "my" + uid(), name: row.name, unit: row.unit || "1회", kcal: row.kcal / row.amount, carb: row.carb / row.amount, protein: row.protein / row.amount, fat: row.fat / row.amount }, ...(mm.myFoods || []).filter((y) => y.name !== row.name)].slice(0, 30) }));
+    });
+    setF(null);
+  };
+  const del = (id) => update((x) => { x.meals = (x.meals || []).filter((y) => y.id !== id); });
+  // 최근 7일(오늘 제외, 기록 있는 날만) 평균 열량 달성률
+  const days7 = Array.from({ length: 7 }, (_, i) => addDays(todayISO(), -1 - i)).map((dd) => mealSum(mealsOn(db, m.id, dd))).filter((x) => x.kcal > 0);
+  const avg7 = days7.length && e ? pctOf(days7.reduce((a, x) => a + x.kcal, 0) / days7.length, e.target) : null;
+  const num = (k, label) => <Field label={label}><input id={"fd-" + k} type="number" inputMode="decimal" value={f[k]} onChange={(ev) => setF({ ...f, [k]: ev.target.value, base: null })} /></Field>;
+  return (
+    <Card title={day === todayISO() ? "오늘 먹은 것" : `${mdText(day)} 먹은 것`} right={<div className="row nowrap"><button className="btn ghost small" aria-label="이전 날" onClick={() => setDay(addDays(day, -1))}>‹</button>{day !== todayISO() && <button className="btn ghost small" onClick={() => setDay(todayISO())}>오늘</button>}<button className="btn ghost small" aria-label="다음 날" disabled={day >= todayISO()} onClick={() => setDay(addDays(day, 1))}>›</button></div>} tone="feature">
+      <div id="meal-goal" className="stack tight">
+        <GoalBar id="kcal" label="열량" v={sum.kcal} goal={e && e.target} unit="kcal" />
+        <GoalBar id="carb" label="탄수화물" v={sum.carb} goal={e && e.carb} unit="g" />
+        <GoalBar id="protein" label="단백질" v={sum.protein} goal={e && e.protein} unit="g" />
+        <GoalBar id="fat" label="지방" v={sum.fat} goal={e && e.fat} unit="g" />
+        {!e && <p className="small muted">키·체중을 입력하면 목표 대비 몇 %인지 보여 줘요.</p>}
+      </div>
+      {avg7 != null && <p className="small muted" id="meal-avg7">최근 7일 평균(기록한 {days7.length}일) 목표 열량의 <b>{avg7}%</b> 먹었어요.</p>}
+      <div className="meal-list" id="meal-list">
+        {SLOTS.map(([k, l]) => { const L = list.filter((x) => x.slot === k); if (!L.length) return null; const t = mealSum(L);
+          return <div key={k} className="meal-slot"><div className="row between"><b>{l}</b><span className="small muted num">{fmt(t.kcal)}kcal</span></div>
+            {L.map((x) => <div key={x.id} className="meal-it" data-meal={x.name}><span className="grow">{x.name}<small className="muted"> {x.amount !== 1 ? `${x.amount}×` : ""}{x.unit}</small></span><span className="num small">{fmt(x.kcal)}kcal · 탄{fmt(x.carb)} 단{fmt(x.protein)} 지{fmt(x.fat)}</span>{canEdit && <button className="x" aria-label="빼기" onClick={() => del(x.id)}>×</button>}</div>)}
+          </div>; })}
+        {!list.length && <p className="small muted">{canEdit ? "아직 적은 음식이 없어요. 아래에서 먹은 음식을 찾아 추가하세요." : "이 날 회원이 적은 식단이 없어요."}</p>}
+      </div>
+      {canEdit ? <div className="meal-add" id="meal-add">
+        <Seg value={slot} options={SLOTS} onChange={setSlot} small />
+        {!f ? <>
+          <input id="food-q" placeholder="음식 찾기 (예: 닭가슴살, 김밥)" value={q} onChange={(ev) => setQ(ev.target.value)} />
+          {q.trim() && <div className="food-hits" id="food-hits">
+            {hits.map((x) => <button key={(x.mine ? "m" : "") + x.id} type="button" className="food-hit" onClick={() => pick(x)}><span className="grow">{x.mine ? "★ " : ""}{x.name} <small className="muted">{x.unit}</small></span><span className="num small">{fmt(x.kcal)}kcal</span></button>)}
+            <button type="button" className="food-hit own" id="food-own" onClick={own}>+ ‘{q.trim()}’ 직접 입력 (포장지 숫자 보고)</button>
+          </div>}
+          <p className="small muted">음식 목록의 값은 1회 제공량 기준 대표값이에요. 제품마다 다르니 포장지가 있으면 숫자를 고쳐 적어요.</p>
+        </> : <div className="stack tight" id="food-form">
+          <div className="row between"><b>{f.base ? f.name : "직접 입력"}</b><button className="btn ghost small" onClick={() => setF(null)}>취소</button></div>
+          {!f.base && <Field label="음식 이름"><input id="fd-name" value={f.name} onChange={(ev) => setF({ ...f, name: ev.target.value })} /></Field>}
+          {f.base && <Field label={`먹은 양 (1회 = ${f.unit})`}><Seg value={f.amount} options={AMOUNTS.map((a) => [a, a === 1 ? "1회" : a + "배"])} onChange={setAmt} small /></Field>}
+          <div className="form cols4">{num("kcal", "열량 kcal")}{num("carb", "탄수화물 g")}{num("protein", "단백질 g")}{num("fat", "지방 g")}</div>
+          {!f.base && <label className="row small"><input type="checkbox" checked={save} onChange={(ev) => setSave(ev.target.checked)} /> 내 음식에 저장 (다음에 검색하면 ★로 나와요)</label>}
+          <button className="btn" id="food-add" onClick={add} disabled={!f.name.trim() || f.kcal === ""}>{SLOTS.find(([k]) => k === slot)[1]}에 추가</button>
+        </div>}
+      </div> : <p className="small muted" id="meal-ro">식단은 회원이 직접 적어요. 강사는 보기만 할 수 있어요.</p>}
+    </Card>
+  );
+}
 function NutritionTab({ d, go }) {
   const { update } = useStore();
   const { m, body, energy } = d;
   const up = (k, v) => update((x) => { x.members = x.members.map((mm) => (mm.id === m.id ? { ...mm, [k]: v } : mm)); });
-  if (!body || !energy) return <Card title="영양 가이드"><p className="muted">회원 탭에서 키·체중을 입력하면 계산됩니다.</p><button className="btn" onClick={() => go("member")}>신체 정보 입력</button></Card>;
+  if (!body || !energy) return <div className="stack"><MealLog d={d} e={null} /><Card title="영양 가이드"><p className="muted">회원 탭에서 키·체중을 입력하면 계산됩니다.</p><button className="btn" onClick={() => go("member")}>신체 정보 입력</button></Card></div>;
   const e = energy, kc = [e.protein * 4, e.carb * 4, e.fat * 9], tot = kc[0] + kc[1] + kc[2];
   const meals = m.meals || 4;
   return (
     <div className="stack">
+      <MealLog d={d} e={e} />
       <Card title="계산에 쓰인 데이터">
         <div className="srcgrid">
           <Source label={body.date ? `체중 · ${body.date.slice(5).replace("-", "/")}` : "체중"} value={`${body.weightKg}kg`} sub={`${sexShort(m.sex)} · ${ageText(d.age)} · ${body.heightCm}cm`} onClick={() => go("member")} />
           <Source label="제지방량" value={body.lbm ? `${fmt(body.lbm, 1)}kg` : "—"} sub={`체지방 ${body.bodyFatPct ?? "—"}%`} onClick={() => go("member")} />
           <Source label="운동 빈도" value={d.autoAct.label} sub={`최근 14일 ${d.recent14}회`} onClick={() => go("workout")} />
         </div>
-        <Field label="운동 목적 (회원 정보와 동일)">
+        <Field label="운동 목적 (회원 정보와 동일)" hint={GOAL_DESC[m.goal]}>
           <Seg value={m.goal} options={Object.entries(GOALS).map(([k, g]) => [k, g.name])} onChange={(v) => up("goal", v)} small />
         </Field>
-        <Field label="식단 방식" hint="회원별로 저장 · 아래 탄단지와 홈 화면에 바로 반영">
+        <Field label="식단 방식" hint={(STYLE_DESC[energy.style] || "") + " 회원별로 저장되고 아래 탄단지와 홈 화면에 바로 반영돼요."}>
           <Seg value={energy.style} options={Object.entries(DIET_STYLES).map(([k, s]) => [k, s.name])} onChange={(v) => up("dietStyle", v)} small />
         </Field>
         <Field label="활동계수">
@@ -1985,18 +2201,23 @@ function RecoveryTab({ d }) {
     <div className="stack">
       <Card title="부위별 회복" right={<Cite ids={["acsm", "macdougall"]} />}>
         <p className="small muted">{tx("기본 회복 시간: 큰 근육(가슴·등·하체) 72h, 어깨 60h, 작은 근육(팔·종아리·복근) 48h. 해당 세션에서 8세트 이상이면 +12h, 실패 근접(RIR 0–1)이면 +12h.")}</p>
+        <p className="small muted">같은 부위는 48시간 이상 쉬고 다시 운동하라는 ACSM 권고(성인 남녀 공통)에, 큰 근육일수록 더 오래 쉬도록 시간을 늘려 잡았어요. 운동을 막 시작했거나 근육통이 남아 있으면 하루 더 쉬어도 괜찮아요.</p>
+        <RecoveryMap recovery={recovery} />
         <div className="rgrid">
           {Object.entries(MUSCLES).map(([k, mu]) => {
             const r = recovery[k]; const pct = r ? r.pct : 1; const st = pct >= 1 ? "ok" : pct >= 0.7 ? "mid" : "low";
             return (
               <div key={k} className={"rcell " + st}>
-                <div className="row between"><b>{mu.name}</b><span className="num small">{Math.round(pct * 100)}%</span></div>
+                <div className="row between"><b><Term k={"mu_" + k}>{mu.name}</Term></b><span className="num small">{Math.round(pct * 100)}%</span></div>
                 <Bar pct={pct} color={st === "ok" ? "var(--ok)" : st === "mid" ? "var(--z3)" : "var(--z5)"} />
                 <p className="small muted rsub">{r ? (pct >= 1 ? <><span>준비됨</span><span>마지막 {r.last.slice(5).replace("-", "/")}</span></> : <><span>{fmtT(r.readyAt)} 이후</span><span>회복 {r.need}시간</span></>) : "최근 기록 없음"}</p>
               </div>
             );
           })}
         </div>
+        <details className="mudesc" id="mu-desc"><summary>부위 이름이 낯설다면 · 어디에 있는 근육인지 보기</summary>
+          <ul className="list small">{Object.keys(MUSCLES).map((k) => <li key={k}><b>{TERMS["mu_" + k].t}</b> {TERMS["mu_" + k].d}</li>)}</ul>
+        </details>
       </Card>
 
       <Card title="최근 7일 부위별 볼륨" right={<Cite ids={["schoenVol", "schoenFreq"]} />}>
@@ -2005,7 +2226,7 @@ function RecoveryTab({ d }) {
           <thead><tr><th>부위</th><th>세트</th><th style={{ width: "40%" }}>10–20세트 기준</th><th>빈도</th></tr></thead>
           <tbody>{Object.entries(weekly).map(([k, v]) => {
             const st = v.sets < 10 ? "low" : v.sets > 20 ? "high" : "ok";
-            return <tr key={k}><td>{MUSCLES[k].name}</td><td className="num"><b>{fmt(v.sets, 1)}</b></td><td><Bar pct={v.sets / 20} color={st === "ok" ? "var(--ok)" : st === "low" ? "var(--z3)" : "var(--z5)"} /></td><td className={v.days.size < 2 ? "muted" : ""}>{v.days.size}회</td></tr>;
+            return <tr key={k}><td><Term k={"mu_" + k}>{MUSCLES[k].name}</Term></td><td className="num"><b>{fmt(v.sets, 1)}</b></td><td><Bar pct={v.sets / 20} color={st === "ok" ? "var(--ok)" : st === "low" ? "var(--z3)" : "var(--z5)"} /></td><td className={v.days.size < 2 ? "muted" : ""}>{v.days.size}회</td></tr>;
           })}</tbody>
         </table></div>
       </Card>
@@ -2019,21 +2240,38 @@ function RecoveryTab({ d }) {
             <tr><td><span className="band s3">근지구력</span></td><td>13–20RM+<small>67% 이하</small></td><td><b>30–90초</b></td></tr>
           </tbody>
         </table></div>
-        <p className="small muted" style={{ marginTop: 8 }}>훈련된 남성에서 3분 휴식이 1분 휴식보다 근력·근비대 모두 더 큰 향상을 보였습니다.</p>
+        <p className="small muted" style={{ marginTop: 8 }}>근력운동을 꾸준히 해 온 젊은 남성 21명을 8주 동안 비교한 연구에서, 세트 사이 3분 휴식이 1분 휴식보다 근력·근비대 모두 더 크게 늘었어요.</p>
+        <p className="small muted">여성이나 운동을 막 시작한 사람만 따로 본 연구는 아니지만, ACSM 가이드라인은 성별과 관계없이 무거운 다관절 운동은 2–3분 이상, 초보자의 가벼운 운동이나 단관절 운동은 1–2분 휴식을 권해요. 숨이 고르고 다음 세트를 같은 자세로 할 수 있을 때가 기준이에요.</p>
       </Card>
     </div>
   );
 }
 
+/* 회복 신체도: 부위 색 = 회복 상태. 누르면 그 부위 이름·위치·회복 */
+const recCol = (pct) => (pct >= 1 ? "var(--ok)" : pct >= 0.7 ? "var(--z3)" : "var(--z5)");
+function RecoveryMap({ recovery }) {
+  const [pick, setPick] = useState(null);
+  const fill = Object.fromEntries(Object.keys(MUSCLES).map((k) => [k, recCol(recovery[k] ? recovery[k].pct : 1)]));
+  const r = pick && recovery[pick], t = pick && TERMS["mu_" + pick];
+  return <div className="recmap" id="rec-map">
+    <BodyMap fill={fill} on={pick} onPick={(k) => setPick(pick === k ? null : k)} />
+    <p className="small muted recmap-leg"><i style={{ background: "var(--ok)" }} />준비됨 <i style={{ background: "var(--z3)" }} />거의 회복 <i style={{ background: "var(--z5)" }} />회복 중 · 부위를 누르면 설명</p>
+    {pick && <div className="recmap-pick" id="rec-pick"><b>{t.t}</b> <span className="num">{Math.round((r ? r.pct : 1) * 100)}%</span><p className="small">{t.d}</p></div>}
+  </div>;
+}
+
 /* ───────── 근거 · 구조 시트 ───────── */
 function Sheet({ ids, onClose }) {
-  const [view, setView] = useState(ids ? "refs" : "arch");
+  useBack(onClose);
+  const { srv } = useStore();
+  const dev = !!(srv && srv.master); // 데이터 구조는 마스터(개발·관리)만
+  const [view, setView] = useState(ids || !dev ? "refs" : "arch");
   const list = ids || Object.keys(REFS);
   return (
     <div className="sheet" role="dialog" aria-modal="true">
-      <div className="sheet-h"><Seg value={view} options={[["refs", ids ? "이 계산의 근거" : "전체 근거"], ["arch", "데이터 구조"]]} onChange={setView} small /><button className="btn ghost small" onClick={onClose}>닫기</button></div>
+      <div className="sheet-h">{dev ? <Seg value={view} options={[["refs", ids ? "이 계산의 근거" : "전체 근거"], ["arch", "데이터 구조"]]} onChange={setView} small /> : <b>{ids ? "이 계산의 근거 문헌" : "근거 문헌"}</b>}<button className="btn ghost small" onClick={onClose}>닫기</button></div>
       <div className="sheet-b">
-        {view === "refs" ? <ol className="refs">{list.map((k) => <li key={k}>{REFS[k]}</li>)}</ol> : <Arch />}
+        {!dev || view === "refs" ? <>{!dev && <p className="small muted" style={{ marginBottom: 10 }}>앱의 계산이 어떤 연구·가이드라인을 따랐는지 보여 주는 목록이에요. 읽지 않아도 앱을 쓰는 데 문제없어요.</p>}<ol className="refs">{list.map((k) => <li key={k}>{REFS[k]}</li>)}</ol></> : <Arch />}
       </div>
     </div>
   );
@@ -2415,6 +2653,7 @@ function PkgLine({ st }) {
 
 /* 공용 창 */
 function Modal({ title, onClose, children, id, wide }) {
+  useBack(onClose);
   useEffect(() => { const f = (e) => e.key === "Escape" && onClose(); window.addEventListener("keydown", f); return () => window.removeEventListener("keydown", f); }, []);
   return (
     <div className="modal-bg" onClick={onClose}>
@@ -2596,6 +2835,7 @@ function RequestBook({ date, time, trainerId, onClose }) {
 
 /* 월간 일괄 일정 잡기: 날짜 누르기 → 시간 고르기 반복 → 한꺼번에 등록 */
 function BulkSchedule({ memberId, onClose }) {
+  useBack(onClose);
   const { db, srv } = useStore();
   const m = db.members.find((x) => x.id === memberId);
   const [ym, setYm] = useState(todayISO().slice(0, 7));
@@ -2740,6 +2980,7 @@ function AssignTab() {
 }
 // 과제 주기(강사) · 자율학습 만들기(회원 본인, 회원 고르는 칸 없음)
 function AssignForm({ init, self, memberId, onClose }) {
+  useBack(onClose);
   const { db, srv } = useStore();
   const e0 = init.edit;
   const members = self ? [] : sortMembers(db.members.filter((m) => !m.mine && (m.trainerIds || []).includes(srv.user.id)));
@@ -2853,6 +3094,7 @@ function MyTrainers({ onChat }) {
   );
 }
 function TrainerProfile({ t, me, onBack, onChat }) {
+  useBack(onBack);
   const { db, srv } = useStore();
   const tp = t.p.tprofile || {};
   const st = pairStats(db, t.id, me.id);
@@ -3003,6 +3245,7 @@ function FindTrainers({ onChat }) {
   );
 }
 function PublicTrainer({ t, onBack, onChat }) {
+  useBack(onBack);
   const { srv } = useStore();
   const [busy, setBusy] = useState(false);
   const sec = (label, v, id) => v ? <div className="tp-sec" id={id}><span>{label}</span><p>{v}</p></div> : null;
@@ -3073,6 +3316,7 @@ function ChatList({ onOpen, empty }) {
 }
 const chatWhen = (d) => (dayOf(d) === todayISO() ? hm(d) : mdText(dayOf(d)));
 function ChatRoom({ rid, onBack }) {
+  useBack(onBack);
   const { srv, db } = useStore();
   const me = srv.user.id, isTrainer = srv.profile.role === "trainer";
   const [msgs, setMsgs] = useState([]), [room, setRoom] = useState(null), [text, setText] = useState(""), [busy, setBusy] = useState(false), [inv, setInv] = useState(false);
@@ -3205,6 +3449,7 @@ function TrainerProfileForm() {
 
 /* ───────── 알림 ───────── */
 function NotifySheet({ notes, onClose, onGo }) {
+  useBack(onClose);
   const { srv } = useStore();
   useEffect(() => { if (notes.some((n) => !n.read)) srv.sb.rpc("read_notifications", { upto: notes[0]?.id || null }).then(() => srv.markRead()); }, []);
   const when = (t) => { const d = new Date(t); return `${mdText(dayOf(d))} ${hm(d)}`; };
@@ -3322,7 +3567,7 @@ const billingOn = () => !!tossKey();
 // 판매자 정보: 사업자등록·통신판매업 신고 뒤 채워 주세요 (빈칸이면 "등록 중"으로 보여요). 약관 페이지(docs/legal)도 같이
 const BIZ = { name: "", owner: "", regNo: "", mailOrder: "", addr: "", tel: "", email: "" };
 const LEGAL = [["terms", "이용약관"], ["refund", "환불 정책"], ["privacy", "개인정보처리방침"]];
-const LegalLinks = ({ id, keys }) => <span className="legal" id={id}>{LEGAL.filter(([k]) => !keys || keys.includes(k)).map(([k, l], i) => <React.Fragment key={k}>{i > 0 && " · "}<a href={webUrl(`legal/${k}.html`)} target="_blank" rel="noopener" className="nw">{l}</a></React.Fragment>)}</span>;
+const LegalLinks = ({ id, keys }) => <span className="legal" id={id}>{LEGAL.filter(([k]) => !keys || keys.includes(k)).map(([k, l], i) => <React.Fragment key={k}>{i > 0 && " · "}<DocLink path={`legal/${k}.html`} className="nw">{l}</DocLink></React.Fragment>)}</span>;
 function BizInfo() {
   const v = (x) => x || "등록 중";
   return <p className="small muted bizinfo" id="biz-info">
@@ -3567,6 +3812,53 @@ const MASTER_TAB = ["master", "마스터"];
 const SUBTABS = { schedule: [["schedule", "캘린더"], ["assign", "과제"]], member: [["member", "내 정보"], ["trainers", "내 강사"]], memberT: [["member", "회원"], ["usage", "소진률"], ["inbox", "문의"]] };
 const PARENT = { assign: "schedule", trainers: "member", usage: "member", inbox: "member" };
 const ANA = [["heart", "심박"], ["recovery", "회복"]];
+/* 처음 쓰는 사람용 사용법 (첫 로그인 때 한 번 물어봄). 탭을 하나씩 열어 보여 주고, 하든 안 하든 마지막에 안내서 위치를 알려 줌 */
+const TOUR_KEY = KEY + ".tour";
+const tourDone = (id) => { const v = lsGet(TOUR_KEY) || ""; return v === "*" || v.split(",").includes(id); };
+const tourMark = (id) => { const v = lsGet(TOUR_KEY) || ""; if (v !== "*" && !v.split(",").includes(id)) lsSet(TOUR_KEY, (v ? v + "," : "") + id); };
+const TOUR_STEPS = {
+  member: [
+    ["home", "홈", "오늘 수업·과제와 부위별 회복 상태, 최근 인바디를 한눈에 봐요."],
+    ["schedule", "일정", "강사가 잡은 수업을 캘린더로 보고, 빈 시간에 수업을 요청하거나 취소를 요청해요. ‘과제’에서는 강사가 준 운동을 하고 도장을 받아요."],
+    ["workout", "운동", "‘기록하기’에서 헬스·필라테스·유산소를 적어요. 세트마다 무게·횟수와 RIR(몇 번 더 할 수 있었는지)을 적으면 1RM과 회복이 자동으로 계산돼요."],
+    ["nutrition", "영양", "목표(다이어트·린매스업 등)에 맞는 하루 열량과 탄수화물·단백질·지방 양을 알려 줘요."],
+    ["stats", "분석", "심박 존과 부위별 회복을 봐요. 회복은 신체 그림에 색으로 표시되고, 부위를 누르면 어디 근육인지 알려 줘요."],
+    ["member", "내 정보", "키·체중 같은 인바디 기록과 내 강사(연결·채팅·강사 찾기)를 관리해요."],
+  ],
+  trainer: [
+    ["home", "홈", "오늘 수업, 재등록이 다가온 회원, 회원 기록 요약을 한눈에 봐요."],
+    ["schedule", "일정", "수업·보강을 잡고(빈 칸 누르기, 한 달 일괄 잡기), 회원 요청을 처리해요. ‘과제’에서 회원에게 운동 과제를 줘요."],
+    ["member", "회원", "회원을 추가하면 초대 코드가 생겨요. 수업 개설, 소진률·재등록 예정, 문의·채팅도 여기서 봐요."],
+    ["workout", "운동", "고른 회원의 운동을 기록해요. 세트마다 무게·횟수·RIR을 적으면 1RM과 회복이 자동으로 계산돼요."],
+    ["nutrition", "영양", "회원 목표에 맞는 하루 열량과 탄단지를 계산해요."],
+    ["stats", "분석", "회원의 심박 존과 부위별 회복(신체 그림)을 봐요."],
+  ],
+};
+function Tour({ role, go, onDone }) {
+  const steps = TOUR_STEPS[role === "member" ? "member" : "trainer"];
+  const [i, setI] = useState(-1); // -1 물어보기, 0..n-1 탭 설명, n 안내서 위치
+  const n = steps.length;
+  useEffect(() => { if (i >= 0 && i < n) go(steps[i][0], "list"); if (i === n) go("home"); }, [i]);
+  useBack(() => (i > 0 && i < n ? setI(i - 1) : i === n ? onDone() : setI(n)));
+  const guide = role === "member" ? "회원용 안내서" : "강사용 안내서";
+  return (
+    <div className={"tour" + (i < 0 ? " ask" : "")} id="tour" role="dialog" aria-label="앱 사용법">
+      {i < 0 ? <>
+        <b>Crack GYM에 오신 걸 환영해요</b>
+        <p className="small">처음이라면 화면을 하나씩 짧게 둘러볼까요? 1분이면 끝나요.</p>
+        <div className="row"><button className="btn" id="tour-yes" onClick={() => setI(0)}>둘러보기</button><button className="btn ghost" id="tour-no" onClick={() => setI(n)}>괜찮아요</button></div>
+      </> : i < n ? <>
+        <div className="row between"><b>{steps[i][1]}</b><span className="small muted">{i + 1} / {n}</span></div>
+        <p className="small">{tx(steps[i][2])}</p>
+        <div className="row nowrap"><button className="btn ghost small" id="tour-skip" onClick={() => setI(n)}>그만 보기</button><span className="grow" />{i > 0 && <button className="btn ghost small" onClick={() => setI(i - 1)}>이전</button>}<button className="btn small" id="tour-next" onClick={() => setI(i + 1)}>다음</button></div>
+      </> : <>
+        <b>사용법이 궁금할 땐 여기서</b>
+        <p className="small" id="tour-guide">오른쪽 위 <span className="tour-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d={ICONS.member} /></svg></span> 사람 아이콘을 누르면 아래쪽에 <b>{guide}</b>와 <b>용어집</b>이 있어요. 이 둘러보기도 거기서 다시 볼 수 있어요. 화면에서 밑줄 친 용어는 누르면 바로 설명이 나와요.</p>
+        <div className="row"><button className="btn" id="tour-done" onClick={onDone}>시작하기</button></div>
+      </>}
+    </div>
+  );
+}
 const ICONS = {
   home: "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
   member: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-8 9a8 8 0 0 1 16 0",
@@ -3708,11 +4000,42 @@ function App() {
   const d = useMemo(() => derive(db, db.activeId), [db]);
   const [mview, setMview] = useState("list"); // 회원 탭: 목록 → 정보
   const role = mode === "server" ? profile.role : null;
+  // 탭 이동 기록 (뒤로가기로 이전 탭·화면으로). 뒤로가기 중의 이동은 기록하지 않음
+  const navHist = useRef([]), navNow = useRef(null), backing = useRef(false), lastBack = useRef(0);
   const go = (t, view = "detail") => {
+    const was = navNow.current;
     if (ANA.some(([k]) => k === t)) { setAna(t); t = "stats"; }
     if (t === "member") setMview(view);
     setTab(t); const el = document.querySelector(".main"); if (el) el.scrollTop = 0;
+    if (was && !backing.current && (was.tab !== t || (t === "member" && was.mview !== view))) { const h = navHist.current; h.push(was); if (h.length > 30) h.shift(); }
   };
+  // 뒤로가기 한 번: 열린 창 → 하위 화면 → 이전 탭 → 홈. 더 갈 곳이 없으면 false
+  const back = () => {
+    backing.current = true;
+    try {
+      if (BACK.length) { BACK[BACK.length - 1](); return true; }
+      const p = navHist.current.pop();
+      if (p) { setAna(p.ana); setMview(p.mview); setTab(p.tab); const el = document.querySelector(".main"); if (el) el.scrollTop = 0; return true; }
+      if (navNow.current && navNow.current.tab !== "home") { setTab("home"); return true; }
+      return false;
+    } finally { backing.current = false; }
+  };
+  const backRef = useRef(back); backRef.current = back;
+  useEffect(() => { // 안드로이드 뒤로 버튼 (스토어 앱). 맨 처음 화면에서는 한 번 더 누르면 앱 닫힘
+    const A = STORE_APP && window.Capacitor.registerPlugin ? window.Capacitor.registerPlugin("App") : null;
+    if (!A || typeof A.addListener !== "function") return;
+    let hd; try { hd = A.addListener("backButton", () => {
+      if (backRef.current()) return;
+      if (Date.now() - lastBack.current < 2000) { A.exitApp(); return; }
+      lastBack.current = Date.now(); alertMsg("한 번 더 누르면 앱이 닫혀요.");
+    }); } catch (e) { return; }
+    return () => { Promise.resolve(hd).then((h) => h && h.remove && h.remove()).catch(() => {}); };
+  }, []);
+  const [tour, setTour] = useState(false);
+  useEffect(() => { const f = () => setTour(true); window.addEventListener("tempt-tour", f); return () => window.removeEventListener("tempt-tour", f); }, []);
+  // 안내서·용어집 창
+  const [doc, setDoc] = useState(null);
+  useEffect(() => { const f = (e) => setDoc(e.detail); window.addEventListener("tempt-doc", f); return () => window.removeEventListener("tempt-doc", f); }, []);
   // 다른 화면에서 온 이동 요청 (회원 화면 → 일정 잡기·과제 주기, 일정 → 운동 기록 쓰기)
   useEffect(() => {
     const f = (e) => {
@@ -3774,10 +4097,12 @@ function App() {
   const subOk = (k) => PARENT[k] && tabs.some(([t]) => t === PARENT[k]) && (k !== "trainers" || role === "member") && ((k !== "usage" && k !== "inbox") || (mode === "server" && role === "trainer"));
   const cur = tabs.some(([k]) => k === tab) || subOk(tab) ? tab : "home";
   const navOn = PARENT[cur] && subOk(cur) ? PARENT[cur] : cur;
+  navNow.current = { tab: cur, mview, ana };
   const subSeg = (parent) => <Seg value={cur} options={SUBTABS[parent === "member" && role !== "member" ? "memberT" : parent]} onChange={(k) => go(k, "list")} />;
   const unread = notes.filter((n) => !n.read).length;
   useBillingReturn(srv, alertMsg);
   const locked = !!srv && role === "trainer" && !srv.master && !subState(profile.sub_until).on;
+  const tourOn = !locked && (tour || (!!srv && !tourDone(userId)));
   const quota = srv && role === "trainer" && !srv.master ? quotaOf(db, userId, profile.plan, false) : null;
   const openNote = (n) => {
     setBell(false);
@@ -3800,6 +4125,7 @@ function App() {
   if (mode === "auth") return <>
     <AuthScreen sb={sb} onLocal={useLocal} onSettings={() => setAcct(true)} />
     {acct && <AccountSheet onClose={() => setAcct(false)} cfg={cfg} saveCfg={saveCfg} sync={sync} />}
+    {doc && <DocViewer path={doc} onClose={() => setDoc(null)} />}
   </>;
 
   const body = () => {
@@ -3851,7 +4177,7 @@ function App() {
         {toast && <div className="toast" role="status">{toast}</div>}
         {srv && billingOn() && !STORE_APP && !locked && profile.billing && profile.billing.fail_count > 0 && <div className="notice bad" id="bill-fail">구독 결제가 안 됐어요. {subState(profile.sub_until).on ? `${mdDot(profile.sub_until)}까지 카드를 바꾸지 않으면 강사 기능이 잠겨요.` : ""} <button className="linkbtn" onClick={() => setAcct(true)}>카드 바꾸기</button></div>}
         <main className="main">{body()}
-          <p className="foot">이 앱의 수치는 공인 공식에 따른 추정치이며 의료적 진단을 대신하지 않습니다. <button className="linkbtn" id="foot-refs" onClick={() => setRefs({ ids: null })}>근거·데이터 구조 보기</button>{mode === "local" && <> <button className="linkbtn" onClick={() => { setDB(sampleDB()); }}>샘플 데이터 다시 불러오기</button></>}</p>
+          <p className="foot">이 앱의 수치는 공인 공식에 따른 추정치이며 의료적 진단을 대신하지 않습니다. <button className="linkbtn" id="foot-refs" onClick={() => setRefs({ ids: null })}>{srv && srv.master ? "근거·데이터 구조 보기" : "근거 문헌 보기"}</button>{mode === "local" && <> <button className="linkbtn" onClick={() => { setDB(sampleDB()); }}>샘플 데이터 다시 불러오기</button></>}</p>
           <p className="foot" id="foot-legal"><LegalLinks keys={STORE_APP ? ["terms", "privacy"] : null} /></p>
           <BizInfo />
         </main>
@@ -3860,6 +4186,8 @@ function App() {
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[k]} /></svg><span>{l}</span></button>)}
         </nav>}
         {refs && <Sheet ids={refs.ids} onClose={() => setRefs(null)} />}
+        {tourOn && <Tour role={role} go={go} onDone={() => { if (userId) tourMark(userId); setTour(false); }} />}
+        {doc && <DocViewer path={doc} onClose={() => setDoc(null)} />}
         {bell && srv && <NotifySheet notes={notes} onClose={() => setBell(false)} onGo={openNote} />}
         {acct && <AccountSheet onClose={() => setAcct(false)} cfg={cfg} saveCfg={saveCfg} srv={srv} sync={sync} flush={flush} local={mode === "local"} goLogin={goLogin} logout={logout} deleted={deleted} localData={localData} importLocal={importLocal} />}
       </div>

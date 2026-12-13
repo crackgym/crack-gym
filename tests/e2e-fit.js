@@ -47,7 +47,7 @@ async function open(browser, tag, opts = PHONE) {
   const ctx = await browser.newContext(opts); await setup(ctx);
   const p = await ctx.newPage(); PAGES.push([tag, p]); p.on("pageerror", (e) => errors.push(tag + " " + e.message));
   p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errors.push(tag + " console " + m.text()); });
-  await ctx.addInitScript((k) => { localStorage.setItem("temptfit.v1.server", JSON.stringify({ url: "https://test.supabase.co", key: k })); }, ANON);
+  await ctx.addInitScript((k) => { localStorage.setItem("temptfit.v1.server", JSON.stringify({ url: "https://test.supabase.co", key: k })); if (!sessionStorage.getItem("cg-tour")) localStorage.setItem("temptfit.v1.tour", "*"); }, ANON);
   await p.goto(FILE);
   await p.waitForSelector("text=로그인 없이 이 기기에서만 쓰기");
   return p;
@@ -241,6 +241,33 @@ async function overflowCheck(p, tag) {
   const muid = (await q1("select id from profiles where display_name='박회원'"))[0].id;
   ok((await q1("select user_id from members where id=$1", [mid]))[0].user_id === muid, "초대 코드로 강사와 연결");
   ok((await count(`notifications where user_id='${tid}' and kind='link'`)) === 1, "강사에게 연결 알림");
+
+  // 첫 로그인 사용법: 할지 묻기 → 탭 둘러보기 → 안내서 위치. 한 번 끝나면 다시 안 뜸, 계정 창에서 다시 보기
+  await M.evaluate(() => { sessionStorage.setItem("cg-tour", "1"); localStorage.removeItem("temptfit.v1.tour"); });
+  await M.reload(); await M.waitForSelector("#tour-yes");
+  ok((await M.textContent("#tour")).includes("둘러볼까요"), "첫 로그인: 사용법 둘러볼지 물어봄");
+  await M.click("#tour-yes"); await M.waitForSelector("#tour-next");
+  const seen = [];
+  for (let i = 0; i < 6; i++) { seen.push(await M.$eval("nav button.on", (b) => b.dataset.tab)); await M.click("#tour-next"); await wait(150); }
+  ok(seen.join() === "home,schedule,workout,nutrition,stats,member", "둘러보기: 탭을 하나씩 열며 설명 " + seen.join());
+  ok((await M.textContent("#tour-guide")).includes("회원용 안내서") && (await M.textContent("#tour-guide")).includes("용어집"), "마지막: 안내서·용어집 위치 안내");
+  await shot(M, "m-tour-guide");
+  await M.click("#tour-done"); await M.reload(); await M.waitForSelector("nav.nav"); await wait(400);
+  ok(!(await M.$("#tour")), "한 번 끝내면 다시 안 뜸");
+  await M.click('button[aria-label="계정과 저장 상태"]'); await M.click("#acct-tour"); await M.waitForSelector("#tour-no");
+  await M.click("#tour-no"); ok(!!(await M.$("#tour-guide")), "‘괜찮아요’를 눌러도 안내서 위치는 알려 줌");
+  await M.click("#tour-done"); await M.evaluate(() => sessionStorage.removeItem("cg-tour"));
+
+  // 식단: 회원이 적으면 서버에 저장, 강사는 보기만 (화면 + 서버)
+  await tab(M, "nutrition"); await M.waitForSelector("#food-q");
+  await M.fill("#food-q", "현미"); await M.click('.food-hit:has-text("현미밥")'); await M.click("#food-add"); await wait(1500);
+  const ml = await q1("select * from meals where member_id=$1", [mid]);
+  ok(ml.length === 1 && ml[0].name === "현미밥" && +ml[0].kcal === 310 && ml[0].created_by === muid, "식단: 회원이 적은 음식 서버 저장");
+  ok(!!(await asRole(tid, "insert into public.meals(id, member_id, date, name, kcal) values ('mhack', $1, current_date, 'x', 1)", [mid])).error, "서버: 강사는 회원 식단을 적을 수 없음");
+  ok(((await asRole(tid, "delete from public.meals where member_id=$1", [mid])).rowCount || 0) === 0, "서버: 강사는 회원 식단을 지울 수 없음");
+  ok((await asRole(tid, "select * from public.meals where member_id=$1", [mid])).rows.length === 1, "서버: 연결된 강사는 회원 식단을 볼 수 있음");
+  await refresh(T); await tab(T, "nutrition"); await T.waitForSelector("#meal-list");
+  ok(!!(await T.$('[data-meal="현미밥"]')) && !!(await T.$("#meal-ro")) && !(await T.$("#food-q")) && !(await T.$('[data-meal="현미밥"] .x')), "강사 화면: 회원 식단 보기만 (입력·빼기 없음)");
   await tab(M, "trainers"); await M.waitForSelector('[data-trainer="김코치"]');
   ok(!(await M.$$eval("#sub-member > .seg button", (b) => b.map((x) => x.textContent))).includes("소진률") && !(await M.$("#usage-list")) && !(await M.$("#renew-home")), "회원 계정에는 소진률 화면·재등록 카드 없음");
   ok((await M.textContent('[data-trainer="김코치"]')).includes("남은 세션 9회"), "회원 강사 탭: 연결된 강사 목록 + 남은 세션");
@@ -258,6 +285,7 @@ async function overflowCheck(p, tag) {
   await tab(M, "schedule");
   if (!(await M.$("#cal-week"))) await M.click(".calbar .seg >> text=주간");
   await M.click(".calbar >> text=오늘"); await shot(M, "m-week");
+  if (!(await M.$(`[data-sch="${s1.id}"]`))) await M.click('button[aria-label="다음"]'); // 일요일엔 내일이 다음 주
   await M.click(`[data-sch="${s1.id}"]`); await M.waitForSelector("#sch-sheet");
   ok(!(await M.$("#sch-save")) && !(await M.$("#sch-del")), "회원은 일정을 고치거나 지울 수 없음 (화면)");
   await M.click("#req-cancel"); await M.fill("#req-reason", "야근"); await M.click("#req-send"); await wait(900);
@@ -267,7 +295,7 @@ async function overflowCheck(p, tag) {
   await M.click("#sch-sheet >> text=닫기").catch(() => {});
 
   // 회원: 빈 칸 → 수업 일정 요청 (강사 고르기)
-  await M.click(".calbar .seg >> text=일간");
+  await M.click(".calbar .seg >> text=일간"); await M.click(".calbar >> text=오늘");
   const d3 = addD(3);
   for (let i = 0; i < 3; i++) await M.click('button[aria-label="다음"]');
   await M.click(`[data-slot="${d3} 19:00"]`); await M.waitForSelector("#req-book");
