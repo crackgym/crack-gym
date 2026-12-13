@@ -290,6 +290,13 @@ td.nowrap{white-space:nowrap}
 .tour{position:fixed;left:12px;right:12px;bottom:calc(72px + env(safe-area-inset-bottom,0px));z-index:30;max-width:576px;margin:0 auto;background:#15191C;border:1px solid var(--gold-lo);border-radius:14px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.6);display:flex;flex-direction:column;gap:8px}
 .tour b{color:var(--gold-hi)}.tour p{margin:0;line-height:1.6}.tour .grow{flex:1}.tour.ask{bottom:auto;top:30%}
 .tour-ic{display:inline-flex;width:22px;height:22px;border:1px solid var(--gold-lo);border-radius:50%;align-items:center;justify-content:center;vertical-align:middle}.tour-ic svg{width:14px;height:14px;fill:none;stroke:var(--gold);stroke-width:1.6}
+.gbar{display:flex;flex-direction:column;gap:4px}.gbar .warn{color:var(--z5)}.stack.tight{gap:8px}
+#meal-avg7{margin-top:8px}.meal-list{margin-top:12px;display:flex;flex-direction:column;gap:10px}.meal-slot{border-top:1px solid var(--line);padding-top:8px}
+.meal-it{display:flex;align-items:center;gap:8px;padding:4px 0;flex-wrap:wrap}.meal-it .grow{flex:1 1 140px;min-width:0}.meal-it small{margin-left:4px}
+.meal-add{margin-top:12px;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:12px}
+.food-hits{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.food-hit{display:flex;align-items:center;gap:8px;padding:10px 12px;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;text-align:left;cursor:pointer}.food-hit:last-child{border-bottom:0}.food-hit .grow{flex:1;min-width:0}.food-hit.own{color:var(--gold)}
+.form.cols4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}@media(min-width:520px){.form.cols4{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .mudesc{margin-top:10px}.mudesc summary{cursor:pointer;color:var(--gold);font-size:14px}.mudesc ul{margin-top:8px}
 .acct-admin{border:1px solid var(--line);border-radius:6px;padding:12px 16px}.acct-admin summary{cursor:pointer}.acct-admin .card{margin-top:10px}
 .toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--card,#222);border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-size:13px;z-index:50;max-width:90vw}
@@ -1276,7 +1283,9 @@ const mediaPaths = (db) => {
 };
 const exRow = (e) => ({ id: e.id, name: e.name || "", category: exCat(e), muscles: e.p || [], muscles2: e.s || [], equipment: e.eq || "", note: e.note || "", media: e.media || [] });
 const fromExRow = (r) => ({ id: r.id, name: r.name, cat: r.category || "gym", p: r.muscles || [], s: r.muscles2 || [], eq: r.equipment || "", note: r.note || "", media: r.media || [], by: r.created_by || null, base: !r.created_by });
-const TABLES = [["members", memberRow], ["measurements", measRow], ["sessions", sessRow], ["exercises", exRow]];
+const mealRow = (x) => ({ id: x.id, member_id: x.memberId, date: x.date, slot: x.slot, name: x.name || "", amount: +x.amount || 1, unit: x.unit || "", kcal: +x.kcal || 0, carb: +x.carb || 0, protein: +x.protein || 0, fat: +x.fat || 0, food_id: x.foodId || null });
+const fromMealRow = (r) => ({ id: r.id, memberId: r.member_id, date: String(r.date).slice(0, 10), slot: r.slot, name: r.name || "", amount: +r.amount || 1, unit: r.unit || "", kcal: +r.kcal || 0, carb: +r.carb || 0, protein: +r.protein || 0, fat: +r.fat || 0, foodId: r.food_id || null, ...recMeta(r) });
+const TABLES = [["members", memberRow], ["measurements", measRow], ["sessions", sessRow], ["exercises", exRow], ["meals", mealRow]];
 const fromPkgRow = (r) => ({ id: r.id, trainerId: r.trainer_id, memberId: r.member_id, total: r.total, perDays: r.per_days, startsOn: String(r.starts_on).slice(0, 10), expiresOn: String(r.expires_on).slice(0, 10), note: r.note || "", createdAt: r.created_at });
 const fromSchRow = (r) => ({ id: r.id, trainerId: r.trainer_id, memberId: r.member_id, kind: r.kind, at: new Date(r.starts_at), minutes: r.minutes, status: r.status, packageId: r.package_id, plan: r.plan || [], note: r.note || "", cancelReason: r.cancel_reason || "" });
 const fromReqRow = (r) => ({ id: r.id, kind: r.kind, memberId: r.member_id, trainerId: r.trainer_id, scheduleId: r.schedule_id, at: r.want_at ? new Date(r.want_at) : null, minutes: r.minutes, reason: r.reason || "", status: r.status, createdAt: r.created_at, decidedAt: r.decided_at });
@@ -1313,6 +1322,12 @@ async function loadServer(sb, user) {
     fetchAll(sb, "assignments"),
     sb.from("notifications").select("*").order("id", { ascending: false }).limit(100).then(ok)
   ]);
+  let meals = [];
+  try {
+    meals = await fetchAll(sb, "meals");
+  } catch (e) {
+    meals = [];
+  }
   const meta = user.user_metadata || {};
   const p0 = profs.find((p) => p.id === user.id) || { id: user.id, display_name: meta.display_name || "", role: meta.role === "trainer" ? "trainer" : "member" };
   const master = !!p0.is_master;
@@ -1344,6 +1359,7 @@ async function loadServer(sb, user) {
       measurements: meas.map(fromMeasRow).filter((x) => mids.has(x.memberId)),
       sessions: sess.map(fromSessRow).filter((x) => mids.has(x.memberId)),
       exercises: exs.map(fromExRow),
+      meals: meals.map(fromMealRow).filter((x) => mids.has(x.memberId)),
       packages: pkgs.map(fromPkgRow),
       schedules: schs.map(fromSchRow),
       requests: reqs.map(fromReqRow),
@@ -1382,7 +1398,7 @@ async function pushDiff(sb, diff, me) {
   const owner = me.role === "member" ? { user_id: me.id } : { trainer_id: me.id };
   if (M.add.length) created = ok(await sb.from("members").upsert(M.add.map((r) => ({ ...r, ...owner })), { onConflict: "id", ignoreDuplicates: true }).select("id,invite_code,user_id,trainer_id")) || [];
   for (const r of M.change) ok(await sb.from("members").update({ name: r.name, data: r.data, updated_at: now() }).eq("id", r.id));
-  for (const t of ["exercises", "measurements", "sessions"]) {
+  for (const t of ["exercises", "measurements", "sessions", "meals"]) {
     const D = diff[t];
     if (D.del.length) ok(await sb.from(t).delete().in("id", D.del));
     const up = D.add.concat(D.change).map((r) => t !== "measurements" ? { ...r, updated_at: now() } : r);
@@ -1880,12 +1896,17 @@ function Bar({ pct, color }) {
 const ZCOL = ["var(--z1)", "var(--z2)", "var(--z3)", "var(--z4)", "var(--z5)"];
 function Home({ d, go }) {
   const { m, body, energy, zones, recovery, weekly, sessions, zoneMin } = d;
+  const { db } = useStore();
   const ready = Object.keys(MUSCLES).filter((k) => !recovery[k] || recovery[k].pct >= 1);
   const resting = Object.keys(MUSCLES).filter((k) => recovery[k] && recovery[k].pct < 1);
   const tpl = HR_TEMPLATES[GOALS[m.goal].hr];
   const cardioWeek = zoneMin.reduce((a, b) => a + b, 0);
   const lowVol = Object.entries(weekly).filter(([, v]) => v.sets < 10).map(([k]) => MUSCLES[k].name);
-  return /* @__PURE__ */ React.createElement("div", { className: "stack" }, /* @__PURE__ */ React.createElement("div", { className: "hero" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("p", { className: "eyebrow" }, GOALS[m.goal].name, " \xB7 ", sexShort(m.sex), " \xB7 ", ageText(d.age)), /* @__PURE__ */ React.createElement("h2", null, m.name, " \uD68C\uC6D0\uB2D8"), /* @__PURE__ */ React.createElement("p", { className: "muted small" }, "\uCD5C\uADFC 14\uC77C \uC6B4\uB3D9 ", d.recent14, "\uD68C \xB7 ", /* @__PURE__ */ React.createElement(Term, { k: "act" }, "\uD65C\uB3D9\uACC4\uC218"), " ", d.actFactor)), /* @__PURE__ */ React.createElement("button", { className: "btn ghost", onClick: () => go("member") }, "\uD504\uB85C\uD544")), /* @__PURE__ */ React.createElement("div", { className: "grid2" }, /* @__PURE__ */ React.createElement(Card, { title: "\uC624\uB298 \uBAA9\uD45C \uC12D\uCDE8", onClick: () => go("nutrition"), right: /* @__PURE__ */ React.createElement("span", { className: "chip" }, energy ? energy.method === "katch" ? /* @__PURE__ */ React.createElement(Term, { k: "katch" }, "Katch-McArdle") : /* @__PURE__ */ React.createElement(Term, { k: "mifflin" }, "Mifflin") : "") }, energy ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("p", { className: "big" }, fmt(energy.target), /* @__PURE__ */ React.createElement("small", null, " kcal")), /* @__PURE__ */ React.createElement("div", { className: "macro-row" }, /* @__PURE__ */ React.createElement("span", null, "\uB2E8 ", fmt(energy.protein), "g"), /* @__PURE__ */ React.createElement("span", null, "\uD0C4 ", fmt(energy.carb), "g"), /* @__PURE__ */ React.createElement("span", null, "\uC9C0 ", fmt(energy.fat), "g"))) : /* @__PURE__ */ React.createElement("p", { className: "muted" }, "\uC2E0\uCCB4 \uC815\uBCF4\uB97C \uC785\uB825\uD558\uBA74 \uACC4\uC0B0\uB429\uB2C8\uB2E4.")), /* @__PURE__ */ React.createElement(Card, { title: "\uCD5C\uADFC \uC778\uBC14\uB514", onClick: () => go("member"), right: body && /* @__PURE__ */ React.createElement("span", { className: "muted small" }, body.date) }, body ? /* @__PURE__ */ React.createElement("div", { className: "kv3" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("b", null, fmt(body.weightKg, 1), /* @__PURE__ */ React.createElement("small", null, "kg")), /* @__PURE__ */ React.createElement("span", null, "\uCCB4\uC911")), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("b", null, fmt(body.smmKg, 1), /* @__PURE__ */ React.createElement("small", null, "kg")), /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement(Term, { k: "smm" }, "\uACE8\uACA9\uADFC"))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("b", null, fmt(body.bodyFatPct, 1), /* @__PURE__ */ React.createElement("small", null, "%")), /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement(Term, { k: "bf" }, "\uCCB4\uC9C0\uBC29")))) : /* @__PURE__ */ React.createElement("p", { className: "muted" }, "\uC544\uC9C1 \uCE21\uC815 \uAE30\uB85D\uC774 \uC5C6\uC2B5\uB2C8\uB2E4."))), /* @__PURE__ */ React.createElement(Card, { title: "\uBD80\uC704\uBCC4 \uD68C\uBCF5 \uC0C1\uD0DC", onClick: () => go("recovery"), right: /* @__PURE__ */ React.createElement("span", { className: "muted small" }, "\uC6B4\uB3D9 \uAC00\uB2A5 ", ready.length, "/10") }, /* @__PURE__ */ React.createElement("div", { className: "chips" }, ready.map((k) => /* @__PURE__ */ React.createElement("span", { key: k, className: "chip ok" }, MUSCLES[k].name)), resting.map((k) => /* @__PURE__ */ React.createElement("span", { key: k, className: "chip wait" }, MUSCLES[k].name, " ", Math.round(recovery[k].pct * 100), "%"))), lowVol.length > 0 && /* @__PURE__ */ React.createElement("p", { className: "small muted", style: { marginTop: 10 } }, "\uC774\uBC88 \uC8FC 10\uC138\uD2B8 \uBBF8\uB9CC: ", lowVol.join(", "))), /* @__PURE__ */ React.createElement(Card, { title: "\uC2EC\uBC15 \uC874", onClick: () => go("heart"), right: /* @__PURE__ */ React.createElement("span", { className: "muted small" }, "\uCD5C\uB300 ", d.hrMax, " bpm") }, /* @__PURE__ */ React.createElement("div", { className: "zstrip" }, zones.map((z) => /* @__PURE__ */ React.createElement("div", { key: z.z, style: { background: ZCOL[z.z - 1] } }, /* @__PURE__ */ React.createElement("b", null, "Z", z.z), /* @__PURE__ */ React.createElement("span", null, z.from, "\u2013", z.to)))), /* @__PURE__ */ React.createElement("p", { className: "small muted", style: { marginTop: 10 } }, "\uC774\uBC88 \uC8FC \uC720\uC0B0\uC18C ", cardioWeek, "\uBD84 \xB7 \uD15C\uD50C\uB9BF \u300C", tpl.name, "\u300D \uBAA9\uD45C ", /* @__PURE__ */ React.createElement("span", { className: "nw" }, tpl.total[0], "\u2013", tpl.total[1], "\uBD84")), /* @__PURE__ */ React.createElement(Bar, { pct: cardioWeek / tpl.total[0] })), /* @__PURE__ */ React.createElement(Card, { title: "\uCD5C\uADFC \uC6B4\uB3D9", onClick: () => go("workout"), right: /* @__PURE__ */ React.createElement("span", { className: "muted small" }, sessions.length, "\uD68C \uAE30\uB85D") }, sessions.slice(0, 3).map((s) => /* @__PURE__ */ React.createElement(SessionLine, { key: s.id, s }))));
+  return /* @__PURE__ */ React.createElement("div", { className: "stack" }, /* @__PURE__ */ React.createElement("div", { className: "hero" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("p", { className: "eyebrow" }, GOALS[m.goal].name, " \xB7 ", sexShort(m.sex), " \xB7 ", ageText(d.age)), /* @__PURE__ */ React.createElement("h2", null, m.name, " \uD68C\uC6D0\uB2D8"), /* @__PURE__ */ React.createElement("p", { className: "muted small" }, "\uCD5C\uADFC 14\uC77C \uC6B4\uB3D9 ", d.recent14, "\uD68C \xB7 ", /* @__PURE__ */ React.createElement(Term, { k: "act" }, "\uD65C\uB3D9\uACC4\uC218"), " ", d.actFactor)), /* @__PURE__ */ React.createElement("button", { className: "btn ghost", onClick: () => go("member") }, "\uD504\uB85C\uD544")), /* @__PURE__ */ React.createElement("div", { className: "grid2" }, /* @__PURE__ */ React.createElement(Card, { title: "\uC624\uB298 \uBAA9\uD45C \uC12D\uCDE8", onClick: () => go("nutrition"), right: /* @__PURE__ */ React.createElement("span", { className: "chip" }, energy ? energy.method === "katch" ? /* @__PURE__ */ React.createElement(Term, { k: "katch" }, "Katch-McArdle") : /* @__PURE__ */ React.createElement(Term, { k: "mifflin" }, "Mifflin") : "") }, energy ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("p", { className: "big" }, fmt(energy.target), /* @__PURE__ */ React.createElement("small", null, " kcal")), /* @__PURE__ */ React.createElement("div", { className: "macro-row" }, /* @__PURE__ */ React.createElement("span", null, "\uB2E8 ", fmt(energy.protein), "g"), /* @__PURE__ */ React.createElement("span", null, "\uD0C4 ", fmt(energy.carb), "g"), /* @__PURE__ */ React.createElement("span", null, "\uC9C0 ", fmt(energy.fat), "g")), (() => {
+    const t = mealSum(mealsOn(db, d.m.id, todayISO()));
+    const p = pctOf(t.kcal, energy.target);
+    return /* @__PURE__ */ React.createElement("div", { id: "home-meal", style: { marginTop: 8 } }, /* @__PURE__ */ React.createElement("p", { className: "small" }, /* @__PURE__ */ React.createElement("span", { className: "nw" }, "\uC624\uB298 \uBA39\uC740 \uAC83 ", fmt(t.kcal), "kcal"), " \xB7 ", /* @__PURE__ */ React.createElement("b", null, p, "%")), /* @__PURE__ */ React.createElement(Bar, { pct: Math.min(1, p / 100), color: p > 110 ? "var(--z5)" : p >= 90 ? "var(--ok)" : "var(--gold)" }));
+  })()) : /* @__PURE__ */ React.createElement("p", { className: "muted" }, "\uC2E0\uCCB4 \uC815\uBCF4\uB97C \uC785\uB825\uD558\uBA74 \uACC4\uC0B0\uB429\uB2C8\uB2E4.")), /* @__PURE__ */ React.createElement(Card, { title: "\uCD5C\uADFC \uC778\uBC14\uB514", onClick: () => go("member"), right: body && /* @__PURE__ */ React.createElement("span", { className: "muted small" }, body.date) }, body ? /* @__PURE__ */ React.createElement("div", { className: "kv3" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("b", null, fmt(body.weightKg, 1), /* @__PURE__ */ React.createElement("small", null, "kg")), /* @__PURE__ */ React.createElement("span", null, "\uCCB4\uC911")), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("b", null, fmt(body.smmKg, 1), /* @__PURE__ */ React.createElement("small", null, "kg")), /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement(Term, { k: "smm" }, "\uACE8\uACA9\uADFC"))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("b", null, fmt(body.bodyFatPct, 1), /* @__PURE__ */ React.createElement("small", null, "%")), /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement(Term, { k: "bf" }, "\uCCB4\uC9C0\uBC29")))) : /* @__PURE__ */ React.createElement("p", { className: "muted" }, "\uC544\uC9C1 \uCE21\uC815 \uAE30\uB85D\uC774 \uC5C6\uC2B5\uB2C8\uB2E4."))), /* @__PURE__ */ React.createElement(Card, { title: "\uBD80\uC704\uBCC4 \uD68C\uBCF5 \uC0C1\uD0DC", onClick: () => go("recovery"), right: /* @__PURE__ */ React.createElement("span", { className: "muted small" }, "\uC6B4\uB3D9 \uAC00\uB2A5 ", ready.length, "/10") }, /* @__PURE__ */ React.createElement("div", { className: "chips" }, ready.map((k) => /* @__PURE__ */ React.createElement("span", { key: k, className: "chip ok" }, MUSCLES[k].name)), resting.map((k) => /* @__PURE__ */ React.createElement("span", { key: k, className: "chip wait" }, MUSCLES[k].name, " ", Math.round(recovery[k].pct * 100), "%"))), lowVol.length > 0 && /* @__PURE__ */ React.createElement("p", { className: "small muted", style: { marginTop: 10 } }, "\uC774\uBC88 \uC8FC 10\uC138\uD2B8 \uBBF8\uB9CC: ", lowVol.join(", "))), /* @__PURE__ */ React.createElement(Card, { title: "\uC2EC\uBC15 \uC874", onClick: () => go("heart"), right: /* @__PURE__ */ React.createElement("span", { className: "muted small" }, "\uCD5C\uB300 ", d.hrMax, " bpm") }, /* @__PURE__ */ React.createElement("div", { className: "zstrip" }, zones.map((z) => /* @__PURE__ */ React.createElement("div", { key: z.z, style: { background: ZCOL[z.z - 1] } }, /* @__PURE__ */ React.createElement("b", null, "Z", z.z), /* @__PURE__ */ React.createElement("span", null, z.from, "\u2013", z.to)))), /* @__PURE__ */ React.createElement("p", { className: "small muted", style: { marginTop: 10 } }, "\uC774\uBC88 \uC8FC \uC720\uC0B0\uC18C ", cardioWeek, "\uBD84 \xB7 \uD15C\uD50C\uB9BF \u300C", tpl.name, "\u300D \uBAA9\uD45C ", /* @__PURE__ */ React.createElement("span", { className: "nw" }, tpl.total[0], "\u2013", tpl.total[1], "\uBD84")), /* @__PURE__ */ React.createElement(Bar, { pct: cardioWeek / tpl.total[0] })), /* @__PURE__ */ React.createElement(Card, { title: "\uCD5C\uADFC \uC6B4\uB3D9", onClick: () => go("workout"), right: /* @__PURE__ */ React.createElement("span", { className: "muted small" }, sessions.length, "\uD68C \uAE30\uB85D") }, sessions.slice(0, 3).map((s) => /* @__PURE__ */ React.createElement(SessionLine, { key: s.id, s }))));
 }
 let _fitCtx = null;
 function FitList({ items, className }) {
@@ -2528,6 +2549,163 @@ function HeartTab({ d, go }) {
     return /* @__PURE__ */ React.createElement("div", { key: i, className: "zrow" }, /* @__PURE__ */ React.createElement("span", { className: "zt", style: { background: ZCOL[i] } }, "Z", i + 1), /* @__PURE__ */ React.createElement("div", { className: "grow" }, /* @__PURE__ */ React.createElement(Bar, { pct: goal ? min / goal : min ? 1 : 0, color: ZCOL[i] })), /* @__PURE__ */ React.createElement("span", { className: "num small zval" }, min, "/", Math.round(goal), "\uBD84"));
   }), /* @__PURE__ */ React.createElement("p", { className: "small muted", style: { marginTop: 8 } }, "\uC6B4\uB3D9 \uC77C\uC9C0\uC5D0 \uD3C9\uADE0 \uC2EC\uBC15\uACFC \uC2DC\uAC04\uC744 \uAE30\uB85D\uD558\uBA74 \uC704 \uC874 \uAE30\uC900\uC73C\uB85C \uC790\uB3D9 \uBD84\uB958\uB429\uB2C8\uB2E4.")));
 }
+const FOODS = [
+  // 밥·곡류·빵
+  ["rice", "\uD770\uC300\uBC25", "1\uACF5\uAE30 210g", 315, 69, 6, 0.6],
+  ["brown", "\uD604\uBBF8\uBC25", "1\uACF5\uAE30 210g", 310, 66, 6.5, 2],
+  ["multi", "\uC7A1\uACE1\uBC25", "1\uACF5\uAE30 210g", 310, 67, 7, 1.5],
+  ["rice_half", "\uD770\uC300\uBC25 \uBC18 \uACF5\uAE30", "105g", 158, 35, 3, 0.3],
+  ["oat", "\uC624\uD2B8\uBC00", "40g", 150, 27, 5, 2.8],
+  ["sweetpot", "\uACE0\uAD6C\uB9C8", "1\uAC1C 150g", 190, 45, 2, 0.2],
+  ["potato", "\uAC10\uC790 (\uC0B6\uC740)", "1\uAC1C 150g", 110, 25, 3, 0.2],
+  ["corn", "\uC625\uC218\uC218", "1\uAC1C 150g", 165, 33, 5, 2],
+  ["bread", "\uC2DD\uBE75", "1\uC7A5 35g", 95, 17, 3, 1.5],
+  ["wbread", "\uD1B5\uBC00\uBE75", "1\uC7A5 35g", 85, 15, 4, 1.2],
+  ["bagel", "\uBCA0\uC774\uAE00", "1\uAC1C 100g", 260, 51, 10, 1.5],
+  ["rcake", "\uAC00\uB798\uB5A1", "100g", 230, 51, 4, 0.4],
+  ["granola", "\uADF8\uB798\uB180\uB77C", "40g", 180, 27, 4, 6.5],
+  ["cereal", "\uC2DC\uB9AC\uC5BC", "30g", 115, 26, 2, 0.5],
+  // 고기·생선·달걀·콩
+  ["chick", "\uB2ED\uAC00\uC2B4\uC0B4 (\uC0B6\uC740)", "100g", 165, 0, 31, 3.6],
+  ["chickpk", "\uD6C8\uC81C \uB2ED\uAC00\uC2B4\uC0B4", "1\uD329 100g", 120, 2, 22, 2.5],
+  ["thigh", "\uB2ED\uB2E4\uB9AC\uC0B4 (\uAD6C\uC6B4)", "100g", 210, 0, 26, 11],
+  ["egg", "\uB2EC\uAC40", "1\uAC1C 50g", 72, 0.4, 6.3, 4.8],
+  ["white", "\uB2EC\uAC40 \uD770\uC790", "1\uAC1C 33g", 17, 0.2, 3.6, 0.1],
+  ["eggroll", "\uACC4\uB780\uB9D0\uC774", "2\uC870\uAC01 80g", 130, 2, 9, 9],
+  ["beefr", "\uC18C\uACE0\uAE30 \uC6B0\uB454 (\uC0B4\uCF54\uAE30)", "100g", 140, 0, 22, 5],
+  ["beefs", "\uC18C\uACE0\uAE30 \uB4F1\uC2EC", "100g", 250, 0, 19, 19],
+  ["porkt", "\uB3FC\uC9C0 \uC548\uC2EC", "100g", 120, 0, 22, 3],
+  ["porkb", "\uC0BC\uACB9\uC0B4", "100g", 330, 0, 17, 29],
+  ["porkn", "\uB3FC\uC9C0 \uBAA9\uC0B4", "100g", 240, 0, 18, 18],
+  ["salmon", "\uC5F0\uC5B4", "100g", 208, 0, 20, 13],
+  ["mack", "\uACE0\uB4F1\uC5B4\uAD6C\uC774", "1\uD1A0\uB9C9 100g", 230, 0, 21, 16],
+  ["tuna", "\uCC38\uCE58\uCE94 (\uAE30\uB984 \uBE80)", "1\uCE94 100g", 130, 0, 25, 3],
+  ["shrimp", "\uC0C8\uC6B0", "100g", 100, 0, 21, 1.5],
+  ["tofu", "\uB450\uBD80", "1/2\uBAA8 150g", 120, 3, 12, 7],
+  ["edam", "\uC0B6\uC740 \uCF69 (\uD48B\uCF69)", "100g", 120, 9, 11, 5],
+  // 유제품·보충제·견과
+  ["milk", "\uC6B0\uC720", "1\uCEF5 200ml", 130, 10, 6.4, 7.4],
+  ["lmilk", "\uC800\uC9C0\uBC29 \uC6B0\uC720", "1\uCEF5 200ml", 90, 10, 6.6, 2.4],
+  ["soy", "\uB450\uC720", "1\uD329 190ml", 110, 8, 6, 5],
+  ["greek", "\uADF8\uB9AD\uC694\uAC70\uD2B8 (\uBB34\uAC00\uB2F9)", "100g", 95, 4, 9, 5],
+  ["yog", "\uB5A0\uBA39\uB294 \uC694\uAC70\uD2B8", "1\uAC1C 85g", 85, 13, 3, 2.5],
+  ["cheese", "\uC2AC\uB77C\uC774\uC2A4 \uCE58\uC988", "1\uC7A5 20g", 60, 1, 3.6, 4.6],
+  ["whey", "\uB2E8\uBC31\uC9C8 \uC250\uC774\uD06C (\uC720\uCCAD)", "1\uC2A4\uCFF1 30g", 120, 3, 24, 1.5],
+  ["pbar", "\uD504\uB85C\uD2F4\uBC14", "1\uAC1C 60g", 220, 22, 20, 7],
+  ["almond", "\uC544\uBAAC\uB4DC", "10\uC54C 12g", 70, 2.6, 2.5, 6],
+  ["nuts", "\uD558\uB8E8\uACAC\uACFC", "1\uBD09 25g", 150, 6, 5, 12],
+  ["pbutter", "\uB545\uCF69\uBC84\uD130", "1\uD070\uC220 16g", 95, 3, 4, 8],
+  // 과일·채소
+  ["banana", "\uBC14\uB098\uB098", "1\uAC1C 120g", 105, 27, 1.3, 0.4],
+  ["apple", "\uC0AC\uACFC", "1\uAC1C 200g", 105, 28, 0.5, 0.3],
+  ["blue", "\uBE14\uB8E8\uBCA0\uB9AC", "100g", 57, 14, 0.7, 0.3],
+  ["straw", "\uB538\uAE30", "100g", 32, 7.7, 0.7, 0.3],
+  ["mand", "\uADE4", "1\uAC1C 100g", 40, 10, 0.6, 0.1],
+  ["tomato", "\uBC29\uC6B8\uD1A0\uB9C8\uD1A0", "10\uAC1C 150g", 27, 6, 1.3, 0.3],
+  ["grape", "\uD3EC\uB3C4", "100g", 65, 17, 0.6, 0.2],
+  ["avocado", "\uC544\uBCF4\uCE74\uB3C4", "1/2\uAC1C 70g", 115, 6, 1.4, 10.5],
+  ["salad", "\uCC44\uC18C \uC0D0\uB7EC\uB4DC (\uB4DC\uB808\uC2F1 \uD3EC\uD568)", "1\uADF8\uB987", 150, 10, 3, 11],
+  ["csalad", "\uB2ED\uAC00\uC2B4\uC0B4 \uC0D0\uB7EC\uB4DC", "1\uADF8\uB987", 250, 10, 27, 11],
+  ["broc", "\uBE0C\uB85C\uCF5C\uB9AC (\uB370\uCE5C)", "100g", 35, 7, 2.4, 0.4],
+  ["kimchi", "\uBC30\uCD94\uAE40\uCE58", "1\uC811\uC2DC 50g", 15, 3, 1, 0.3],
+  ["namul", "\uB098\uBB3C \uBC18\uCC2C", "1\uC811\uC2DC 70g", 50, 5, 2, 3],
+  // 한식·외식
+  ["kjjigae", "\uAE40\uCE58\uCC0C\uAC1C", "1\uADF8\uB987", 250, 10, 15, 16],
+  ["djjigae", "\uB41C\uC7A5\uCC0C\uAC1C", "1\uADF8\uB987", 150, 12, 10, 7],
+  ["miyeok", "\uBBF8\uC5ED\uAD6D", "1\uADF8\uB987", 110, 5, 8, 6],
+  ["bibim", "\uBE44\uBE54\uBC25", "1\uADF8\uB987", 550, 85, 20, 14],
+  ["kimbap", "\uAE40\uBC25", "1\uC904", 480, 75, 14, 12],
+  ["ramen", "\uB77C\uBA74", "1\uBD09", 500, 79, 10, 16],
+  ["jjajang", "\uC9DC\uC7A5\uBA74", "1\uADF8\uB987", 800, 120, 20, 25],
+  ["jjamp", "\uC9EC\uBF55", "1\uADF8\uB987", 690, 100, 28, 18],
+  ["jeyuk", "\uC81C\uC721\uBCF6\uC74C", "1\uC778\uBD84 200g", 450, 18, 30, 28],
+  ["bulgogi", "\uBD88\uACE0\uAE30", "1\uC778\uBD84 200g", 400, 20, 30, 20],
+  ["tteokb", "\uB5A1\uBCF6\uC774", "1\uC778\uBD84 200g", 300, 60, 7, 3.5],
+  ["fchick", "\uD6C4\uB77C\uC774\uB4DC \uCE58\uD0A8", "1\uC870\uAC01 100g", 290, 11, 18, 19],
+  ["pizza", "\uD53C\uC790", "1\uC870\uAC01", 280, 30, 12, 12],
+  ["burger", "\uD584\uBC84\uAC70", "1\uAC1C", 500, 45, 25, 24],
+  ["sand", "\uC0CC\uB4DC\uC704\uCE58", "1\uAC1C", 350, 40, 15, 14],
+  ["donkatsu", "\uB3C8\uAC00\uC2A4", "1\uC778\uBD84", 700, 60, 30, 37],
+  ["curry", "\uCE74\uB808\uB77C\uC774\uC2A4", "1\uADF8\uB987", 650, 100, 15, 20],
+  ["fried", "\uBCF6\uC74C\uBC25", "1\uADF8\uB987", 600, 85, 15, 22],
+  ["soba", "\uB0C9\uBA74 (\uBB3C)", "1\uADF8\uB987", 500, 95, 15, 5],
+  ["kalgook", "\uCE7C\uAD6D\uC218", "1\uADF8\uB987", 550, 90, 20, 10],
+  ["samgye", "\uC0BC\uACC4\uD0D5", "1\uADF8\uB987", 800, 30, 75, 42],
+  ["sundae", "\uC21C\uB300", "1\uC778\uBD84 150g", 370, 45, 15, 14],
+  // 간식·음료
+  ["americano", "\uC544\uBA54\uB9AC\uCE74\uB178", "1\uC794", 10, 2, 0.5, 0],
+  ["latte", "\uCE74\uD398\uB77C\uB5BC", "1\uC794 355ml", 180, 14, 10, 9],
+  ["juice", "\uC624\uB80C\uC9C0\uC8FC\uC2A4", "1\uCEF5 200ml", 90, 21, 1.4, 0.2],
+  ["sports", "\uC2A4\uD3EC\uCE20\uC74C\uB8CC", "500ml", 125, 31, 0, 0],
+  ["cola", "\uCF5C\uB77C", "1\uCE94 355ml", 150, 39, 0, 0],
+  ["beer", "\uB9E5\uC8FC", "1\uCE94 355ml", 150, 13, 1.6, 0],
+  ["soju", "\uC18C\uC8FC", "1\uBCD1 360ml", 400, 0, 0, 0],
+  ["choco", "\uCD08\uCF5C\uB9BF", "1\uAC1C 40g", 220, 24, 3, 13],
+  ["chips", "\uAC10\uC790\uCE69", "1\uBD09 60g", 320, 32, 3.5, 20],
+  ["icecream", "\uC544\uC774\uC2A4\uD06C\uB9BC (\uCF58)", "1\uAC1C", 250, 30, 4, 13],
+  ["cookie", "\uCFE0\uD0A4", "2\uAC1C 30g", 150, 20, 2, 7],
+  ["ricecake", "\uC300\uACFC\uC790", "3\uAC1C 15g", 60, 13, 1, 0.5]
+].map(([id, name, unit, kcal, carb, protein, fat]) => ({ id, name, unit, kcal, carb, protein, fat }));
+const SLOTS = [["breakfast", "\uC544\uCE68"], ["lunch", "\uC810\uC2EC"], ["dinner", "\uC800\uB141"], ["snack", "\uAC04\uC2DD"]];
+const AMOUNTS = [0.5, 1, 1.5, 2, 3];
+const mealSum = (list) => list.reduce((a, x) => ({ kcal: a.kcal + x.kcal, carb: a.carb + x.carb, protein: a.protein + x.protein, fat: a.fat + x.fat }), { kcal: 0, carb: 0, protein: 0, fat: 0 });
+const mealsOn = (db, mid, day) => (db.meals || []).filter((x) => x.memberId === mid && x.date === day);
+const pctOf = (v, goal) => goal > 0 ? Math.round(v / goal * 100) : 0;
+function GoalBar({ label, v, goal, unit, id }) {
+  const p = pctOf(v, goal);
+  if (!goal) return /* @__PURE__ */ React.createElement("div", { className: "gbar", "data-g": id }, /* @__PURE__ */ React.createElement("div", { className: "row between" }, /* @__PURE__ */ React.createElement("b", null, label), /* @__PURE__ */ React.createElement("span", { className: "num small" }, /* @__PURE__ */ React.createElement("b", null, fmt(v)), unit)));
+  return /* @__PURE__ */ React.createElement("div", { className: "gbar", "data-g": id }, /* @__PURE__ */ React.createElement("div", { className: "row between" }, /* @__PURE__ */ React.createElement("b", null, label), /* @__PURE__ */ React.createElement("span", { className: "num small" }, /* @__PURE__ */ React.createElement("b", null, fmt(v)), " / ", fmt(goal), unit, " \xB7 ", /* @__PURE__ */ React.createElement("b", { className: p > 110 ? "warn" : "" }, p, "%"))), /* @__PURE__ */ React.createElement(Bar, { pct: Math.min(1, p / 100), color: p > 110 ? "var(--z5)" : p >= 90 ? "var(--ok)" : "var(--gold)" }));
+}
+function MealLog({ d, e }) {
+  const { db, update, srv } = useStore();
+  const m = d.m;
+  const canEdit = !srv || srv.profile.role === "member" && m.mine;
+  const [day, setDay] = useState(todayISO());
+  const [slot, setSlot] = useState(() => {
+    const h = (/* @__PURE__ */ new Date()).getHours();
+    return h < 10 ? "breakfast" : h < 15 ? "lunch" : h < 21 ? "dinner" : "snack";
+  });
+  const [q, setQ] = useState("");
+  const [f, setF] = useState(null);
+  const [save, setSave] = useState(false);
+  const list = mealsOn(db, m.id, day);
+  const sum = mealSum(list);
+  const myFoods = m.myFoods || [];
+  const all = [...myFoods.map((x) => ({ ...x, mine: true })), ...FOODS];
+  const hits = q.trim() ? all.filter((x) => x.name.replace(/\s/g, "").includes(q.replace(/\s/g, ""))).slice(0, 8) : [];
+  const pick = (x) => {
+    setF({ foodId: x.mine ? null : x.id, name: x.name, unit: x.unit, base: x, amount: 1, kcal: x.kcal, carb: x.carb, protein: x.protein, fat: x.fat });
+    setQ("");
+    setSave(false);
+  };
+  const own = () => {
+    setF({ foodId: null, name: q.trim(), unit: "", base: null, amount: 1, kcal: "", carb: "", protein: "", fat: "" });
+    setQ("");
+    setSave(true);
+  };
+  const setAmt = (a) => setF((x) => x.base ? { ...x, amount: a, kcal: r1(x.base.kcal * a), carb: r1(x.base.carb * a), protein: r1(x.base.protein * a), fat: r1(x.base.fat * a) } : { ...x, amount: a });
+  const add = () => {
+    if (!f || !f.name.trim() || !(+f.kcal >= 0)) return;
+    const row = { id: "f" + uid(), memberId: m.id, date: day, slot, name: f.name.trim(), amount: +f.amount || 1, unit: f.unit || "", kcal: +f.kcal || 0, carb: +f.carb || 0, protein: +f.protein || 0, fat: +f.fat || 0, foodId: f.foodId };
+    update((x) => {
+      x.meals = [...x.meals || [], row];
+      if (save && !f.base) x.members = x.members.map((mm) => mm.id !== m.id ? mm : { ...mm, myFoods: [{ id: "my" + uid(), name: row.name, unit: row.unit || "1\uD68C", kcal: row.kcal / row.amount, carb: row.carb / row.amount, protein: row.protein / row.amount, fat: row.fat / row.amount }, ...(mm.myFoods || []).filter((y) => y.name !== row.name)].slice(0, 30) });
+    });
+    setF(null);
+  };
+  const del = (id) => update((x) => {
+    x.meals = (x.meals || []).filter((y) => y.id !== id);
+  });
+  const days7 = Array.from({ length: 7 }, (_, i) => addDays(todayISO(), -1 - i)).map((dd) => mealSum(mealsOn(db, m.id, dd))).filter((x) => x.kcal > 0);
+  const avg7 = days7.length && e ? pctOf(days7.reduce((a, x) => a + x.kcal, 0) / days7.length, e.target) : null;
+  const num = (k, label) => /* @__PURE__ */ React.createElement(Field, { label }, /* @__PURE__ */ React.createElement("input", { id: "fd-" + k, type: "number", inputMode: "decimal", value: f[k], onChange: (ev) => setF({ ...f, [k]: ev.target.value, base: null }) }));
+  return /* @__PURE__ */ React.createElement(Card, { title: day === todayISO() ? "\uC624\uB298 \uBA39\uC740 \uAC83" : `${mdText(day)} \uBA39\uC740 \uAC83`, right: /* @__PURE__ */ React.createElement("div", { className: "row nowrap" }, /* @__PURE__ */ React.createElement("button", { className: "btn ghost small", "aria-label": "\uC774\uC804 \uB0A0", onClick: () => setDay(addDays(day, -1)) }, "\u2039"), day !== todayISO() && /* @__PURE__ */ React.createElement("button", { className: "btn ghost small", onClick: () => setDay(todayISO()) }, "\uC624\uB298"), /* @__PURE__ */ React.createElement("button", { className: "btn ghost small", "aria-label": "\uB2E4\uC74C \uB0A0", disabled: day >= todayISO(), onClick: () => setDay(addDays(day, 1)) }, "\u203A")), tone: "feature" }, /* @__PURE__ */ React.createElement("div", { id: "meal-goal", className: "stack tight" }, /* @__PURE__ */ React.createElement(GoalBar, { id: "kcal", label: "\uC5F4\uB7C9", v: sum.kcal, goal: e && e.target, unit: "kcal" }), /* @__PURE__ */ React.createElement(GoalBar, { id: "carb", label: "\uD0C4\uC218\uD654\uBB3C", v: sum.carb, goal: e && e.carb, unit: "g" }), /* @__PURE__ */ React.createElement(GoalBar, { id: "protein", label: "\uB2E8\uBC31\uC9C8", v: sum.protein, goal: e && e.protein, unit: "g" }), /* @__PURE__ */ React.createElement(GoalBar, { id: "fat", label: "\uC9C0\uBC29", v: sum.fat, goal: e && e.fat, unit: "g" }), !e && /* @__PURE__ */ React.createElement("p", { className: "small muted" }, "\uD0A4\xB7\uCCB4\uC911\uC744 \uC785\uB825\uD558\uBA74 \uBAA9\uD45C \uB300\uBE44 \uBA87 %\uC778\uC9C0 \uBCF4\uC5EC \uC918\uC694.")), avg7 != null && /* @__PURE__ */ React.createElement("p", { className: "small muted", id: "meal-avg7" }, "\uCD5C\uADFC 7\uC77C \uD3C9\uADE0(\uAE30\uB85D\uD55C ", days7.length, "\uC77C) \uBAA9\uD45C \uC5F4\uB7C9\uC758 ", /* @__PURE__ */ React.createElement("b", null, avg7, "%"), " \uBA39\uC5C8\uC5B4\uC694."), /* @__PURE__ */ React.createElement("div", { className: "meal-list", id: "meal-list" }, SLOTS.map(([k, l]) => {
+    const L = list.filter((x) => x.slot === k);
+    if (!L.length) return null;
+    const t = mealSum(L);
+    return /* @__PURE__ */ React.createElement("div", { key: k, className: "meal-slot" }, /* @__PURE__ */ React.createElement("div", { className: "row between" }, /* @__PURE__ */ React.createElement("b", null, l), /* @__PURE__ */ React.createElement("span", { className: "small muted num" }, fmt(t.kcal), "kcal")), L.map((x) => /* @__PURE__ */ React.createElement("div", { key: x.id, className: "meal-it", "data-meal": x.name }, /* @__PURE__ */ React.createElement("span", { className: "grow" }, x.name, /* @__PURE__ */ React.createElement("small", { className: "muted" }, " ", x.amount !== 1 ? `${x.amount}\xD7` : "", x.unit)), /* @__PURE__ */ React.createElement("span", { className: "num small" }, fmt(x.kcal), "kcal \xB7 \uD0C4", fmt(x.carb), " \uB2E8", fmt(x.protein), " \uC9C0", fmt(x.fat)), canEdit && /* @__PURE__ */ React.createElement("button", { className: "x", "aria-label": "\uBE7C\uAE30", onClick: () => del(x.id) }, "\xD7"))));
+  }), !list.length && /* @__PURE__ */ React.createElement("p", { className: "small muted" }, canEdit ? "\uC544\uC9C1 \uC801\uC740 \uC74C\uC2DD\uC774 \uC5C6\uC5B4\uC694. \uC544\uB798\uC5D0\uC11C \uBA39\uC740 \uC74C\uC2DD\uC744 \uCC3E\uC544 \uCD94\uAC00\uD558\uC138\uC694." : "\uC774 \uB0A0 \uD68C\uC6D0\uC774 \uC801\uC740 \uC2DD\uB2E8\uC774 \uC5C6\uC5B4\uC694.")), canEdit ? /* @__PURE__ */ React.createElement("div", { className: "meal-add", id: "meal-add" }, /* @__PURE__ */ React.createElement(Seg, { value: slot, options: SLOTS, onChange: setSlot, small: true }), !f ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("input", { id: "food-q", placeholder: "\uC74C\uC2DD \uCC3E\uAE30 (\uC608: \uB2ED\uAC00\uC2B4\uC0B4, \uAE40\uBC25)", value: q, onChange: (ev) => setQ(ev.target.value) }), q.trim() && /* @__PURE__ */ React.createElement("div", { className: "food-hits", id: "food-hits" }, hits.map((x) => /* @__PURE__ */ React.createElement("button", { key: (x.mine ? "m" : "") + x.id, type: "button", className: "food-hit", onClick: () => pick(x) }, /* @__PURE__ */ React.createElement("span", { className: "grow" }, x.mine ? "\u2605 " : "", x.name, " ", /* @__PURE__ */ React.createElement("small", { className: "muted" }, x.unit)), /* @__PURE__ */ React.createElement("span", { className: "num small" }, fmt(x.kcal), "kcal"))), /* @__PURE__ */ React.createElement("button", { type: "button", className: "food-hit own", id: "food-own", onClick: own }, "+ \u2018", q.trim(), "\u2019 \uC9C1\uC811 \uC785\uB825 (\uD3EC\uC7A5\uC9C0 \uC22B\uC790 \uBCF4\uACE0)")), /* @__PURE__ */ React.createElement("p", { className: "small muted" }, "\uC74C\uC2DD \uBAA9\uB85D\uC758 \uAC12\uC740 1\uD68C \uC81C\uACF5\uB7C9 \uAE30\uC900 \uB300\uD45C\uAC12\uC774\uC5D0\uC694. \uC81C\uD488\uB9C8\uB2E4 \uB2E4\uB974\uB2C8 \uD3EC\uC7A5\uC9C0\uAC00 \uC788\uC73C\uBA74 \uC22B\uC790\uB97C \uACE0\uCCD0 \uC801\uC5B4\uC694.")) : /* @__PURE__ */ React.createElement("div", { className: "stack tight", id: "food-form" }, /* @__PURE__ */ React.createElement("div", { className: "row between" }, /* @__PURE__ */ React.createElement("b", null, f.base ? f.name : "\uC9C1\uC811 \uC785\uB825"), /* @__PURE__ */ React.createElement("button", { className: "btn ghost small", onClick: () => setF(null) }, "\uCDE8\uC18C")), !f.base && /* @__PURE__ */ React.createElement(Field, { label: "\uC74C\uC2DD \uC774\uB984" }, /* @__PURE__ */ React.createElement("input", { id: "fd-name", value: f.name, onChange: (ev) => setF({ ...f, name: ev.target.value }) })), f.base && /* @__PURE__ */ React.createElement(Field, { label: `\uBA39\uC740 \uC591 (1\uD68C = ${f.unit})` }, /* @__PURE__ */ React.createElement(Seg, { value: f.amount, options: AMOUNTS.map((a) => [a, a === 1 ? "1\uD68C" : a + "\uBC30"]), onChange: setAmt, small: true })), /* @__PURE__ */ React.createElement("div", { className: "form cols4" }, num("kcal", "\uC5F4\uB7C9 kcal"), num("carb", "\uD0C4\uC218\uD654\uBB3C g"), num("protein", "\uB2E8\uBC31\uC9C8 g"), num("fat", "\uC9C0\uBC29 g")), !f.base && /* @__PURE__ */ React.createElement("label", { className: "row small" }, /* @__PURE__ */ React.createElement("input", { type: "checkbox", checked: save, onChange: (ev) => setSave(ev.target.checked) }), " \uB0B4 \uC74C\uC2DD\uC5D0 \uC800\uC7A5 (\uB2E4\uC74C\uC5D0 \uAC80\uC0C9\uD558\uBA74 \u2605\uB85C \uB098\uC640\uC694)"), /* @__PURE__ */ React.createElement("button", { className: "btn", id: "food-add", onClick: add, disabled: !f.name.trim() || f.kcal === "" }, SLOTS.find(([k]) => k === slot)[1], "\uC5D0 \uCD94\uAC00"))) : /* @__PURE__ */ React.createElement("p", { className: "small muted", id: "meal-ro" }, "\uC2DD\uB2E8\uC740 \uD68C\uC6D0\uC774 \uC9C1\uC811 \uC801\uC5B4\uC694. \uAC15\uC0AC\uB294 \uBCF4\uAE30\uB9CC \uD560 \uC218 \uC788\uC5B4\uC694."));
+}
 function NutritionTab({ d, go }) {
   var _a;
   const { update } = useStore();
@@ -2535,10 +2713,10 @@ function NutritionTab({ d, go }) {
   const up = (k, v) => update((x) => {
     x.members = x.members.map((mm) => mm.id === m.id ? { ...mm, [k]: v } : mm);
   });
-  if (!body || !energy) return /* @__PURE__ */ React.createElement(Card, { title: "\uC601\uC591 \uAC00\uC774\uB4DC" }, /* @__PURE__ */ React.createElement("p", { className: "muted" }, "\uD68C\uC6D0 \uD0ED\uC5D0\uC11C \uD0A4\xB7\uCCB4\uC911\uC744 \uC785\uB825\uD558\uBA74 \uACC4\uC0B0\uB429\uB2C8\uB2E4."), /* @__PURE__ */ React.createElement("button", { className: "btn", onClick: () => go("member") }, "\uC2E0\uCCB4 \uC815\uBCF4 \uC785\uB825"));
+  if (!body || !energy) return /* @__PURE__ */ React.createElement("div", { className: "stack" }, /* @__PURE__ */ React.createElement(MealLog, { d, e: null }), /* @__PURE__ */ React.createElement(Card, { title: "\uC601\uC591 \uAC00\uC774\uB4DC" }, /* @__PURE__ */ React.createElement("p", { className: "muted" }, "\uD68C\uC6D0 \uD0ED\uC5D0\uC11C \uD0A4\xB7\uCCB4\uC911\uC744 \uC785\uB825\uD558\uBA74 \uACC4\uC0B0\uB429\uB2C8\uB2E4."), /* @__PURE__ */ React.createElement("button", { className: "btn", onClick: () => go("member") }, "\uC2E0\uCCB4 \uC815\uBCF4 \uC785\uB825")));
   const e = energy, kc = [e.protein * 4, e.carb * 4, e.fat * 9], tot = kc[0] + kc[1] + kc[2];
   const meals = m.meals || 4;
-  return /* @__PURE__ */ React.createElement("div", { className: "stack" }, /* @__PURE__ */ React.createElement(Card, { title: "\uACC4\uC0B0\uC5D0 \uC4F0\uC778 \uB370\uC774\uD130" }, /* @__PURE__ */ React.createElement("div", { className: "srcgrid" }, /* @__PURE__ */ React.createElement(Source, { label: body.date ? `\uCCB4\uC911 \xB7 ${body.date.slice(5).replace("-", "/")}` : "\uCCB4\uC911", value: `${body.weightKg}kg`, sub: `${sexShort(m.sex)} \xB7 ${ageText(d.age)} \xB7 ${body.heightCm}cm`, onClick: () => go("member") }), /* @__PURE__ */ React.createElement(Source, { label: "\uC81C\uC9C0\uBC29\uB7C9", value: body.lbm ? `${fmt(body.lbm, 1)}kg` : "\u2014", sub: `\uCCB4\uC9C0\uBC29 ${(_a = body.bodyFatPct) != null ? _a : "\u2014"}%`, onClick: () => go("member") }), /* @__PURE__ */ React.createElement(Source, { label: "\uC6B4\uB3D9 \uBE48\uB3C4", value: d.autoAct.label, sub: `\uCD5C\uADFC 14\uC77C ${d.recent14}\uD68C`, onClick: () => go("workout") })), /* @__PURE__ */ React.createElement(Field, { label: "\uC6B4\uB3D9 \uBAA9\uC801 (\uD68C\uC6D0 \uC815\uBCF4\uC640 \uB3D9\uC77C)", hint: GOAL_DESC[m.goal] }, /* @__PURE__ */ React.createElement(Seg, { value: m.goal, options: Object.entries(GOALS).map(([k, g]) => [k, g.name]), onChange: (v) => up("goal", v), small: true })), /* @__PURE__ */ React.createElement(Field, { label: "\uC2DD\uB2E8 \uBC29\uC2DD", hint: (STYLE_DESC[energy.style] || "") + " \uD68C\uC6D0\uBCC4\uB85C \uC800\uC7A5\uB418\uACE0 \uC544\uB798 \uD0C4\uB2E8\uC9C0\uC640 \uD648 \uD654\uBA74\uC5D0 \uBC14\uB85C \uBC18\uC601\uB3FC\uC694." }, /* @__PURE__ */ React.createElement(Seg, { value: energy.style, options: Object.entries(DIET_STYLES).map(([k, s]) => [k, s.name]), onChange: (v) => up("dietStyle", v), small: true })), /* @__PURE__ */ React.createElement(Field, { label: "\uD65C\uB3D9\uACC4\uC218" }, /* @__PURE__ */ React.createElement("div", { className: "row wrap" }, /* @__PURE__ */ React.createElement(Seg, { value: m.activityMode, options: [["auto", `\uC790\uB3D9 ${d.autoAct.f}`], ["manual", "\uC218\uB3D9"]], onChange: (v) => up("activityMode", v), small: true }), m.activityMode === "manual" && /* @__PURE__ */ React.createElement("select", { id: "n-act", value: m.activityManual, onChange: (ev) => up("activityManual", +ev.target.value) }, ACTIVITY.map((a) => /* @__PURE__ */ React.createElement("option", { key: a.f, value: a.f }, a.f, " \xB7 ", a.label)))))), /* @__PURE__ */ React.createElement(Card, { title: "\uC5D0\uB108\uC9C0", right: /* @__PURE__ */ React.createElement(Cite, { ids: ["mifflin", "katch"] }) }, /* @__PURE__ */ React.createElement("div", { className: "kv3" }, /* @__PURE__ */ React.createElement("div", { className: e.method === "mifflin" ? "pick" : "" }, /* @__PURE__ */ React.createElement("b", null, fmt(e.mif)), /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement(Term, { k: "bmr" }, "BMR")), /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement(Term, { k: "mifflin" }, "Mifflin"))), /* @__PURE__ */ React.createElement("div", { className: e.method === "katch" ? "pick" : "" }, /* @__PURE__ */ React.createElement("b", null, fmt(e.km)), /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement(Term, { k: "bmr" }, "BMR")), /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement(Term, { k: "katch" }, "Katch"))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("b", null, fmt(e.tdee)), /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement(Term, { k: "tdee" }, "TDEE")), /* @__PURE__ */ React.createElement("span", null, "\xD7", d.actFactor))), /* @__PURE__ */ React.createElement("p", { className: "small muted", style: { marginTop: 8 } }, tx(e.method === "katch" ? "\uC778\uBC14\uB514 \uCCB4\uC9C0\uBC29\uB960\uC774 \uC788\uC5B4 \uC81C\uC9C0\uBC29\uB7C9 \uAE30\uBC18 Katch-McArdle \uACF5\uC2DD\uC744 \uC0AC\uC6A9\uD569\uB2C8\uB2E4. \uADFC\uC721\uB7C9\uC774 \uB9CE\uAC70\uB098 \uC801\uC740 \uD68C\uC6D0\uC5D0\uAC8C \uB354 \uC815\uD655\uD569\uB2C8\uB2E4." : "\uCCB4\uC9C0\uBC29\uB960\uC774 \uC5C6\uC5B4 \uC131\uBCC4\xB7\uB098\uC774\xB7\uD0A4\xB7\uCCB4\uC911 \uAE30\uBC18 Mifflin-St Jeor \uACF5\uC2DD\uC744 \uC0AC\uC6A9\uD569\uB2C8\uB2E4."))), /* @__PURE__ */ React.createElement(Card, { title: `\uBAA9\uD45C: ${e.goal.name} \xB7 ${DIET_STYLES[e.style].name}`, right: /* @__PURE__ */ React.createElement(Cite, { ids: m.goal === "diet" ? ["helms", "garthe", "redS"] : m.goal === "endurance" || m.goal === "maintain" ? ["jager", "morton"] : ["iraki", "morton"] }), tone: "feature" }, /* @__PURE__ */ React.createElement("p", { className: "big" }, fmt(e.target), /* @__PURE__ */ React.createElement("small", null, " kcal / \uC77C")), /* @__PURE__ */ React.createElement("p", { className: "small" }, "TDEE \uB300\uBE44 ", e.goal.kcal > 0 ? "+" : "", Math.round(e.goal.kcal * 100), "% \xB7 \uC608\uC0C1 \uCCB4\uC911 \uBCC0\uD654 \uC8FC ", e.weekly > 0 ? "+" : "", fmt(e.weekly, 2), "kg (", fmt(e.weekly / body.weightKg * 100, 2), "% \uCCB4\uC911)"), /* @__PURE__ */ React.createElement("div", { className: "macros" }, [
+  return /* @__PURE__ */ React.createElement("div", { className: "stack" }, /* @__PURE__ */ React.createElement(MealLog, { d, e }), /* @__PURE__ */ React.createElement(Card, { title: "\uACC4\uC0B0\uC5D0 \uC4F0\uC778 \uB370\uC774\uD130" }, /* @__PURE__ */ React.createElement("div", { className: "srcgrid" }, /* @__PURE__ */ React.createElement(Source, { label: body.date ? `\uCCB4\uC911 \xB7 ${body.date.slice(5).replace("-", "/")}` : "\uCCB4\uC911", value: `${body.weightKg}kg`, sub: `${sexShort(m.sex)} \xB7 ${ageText(d.age)} \xB7 ${body.heightCm}cm`, onClick: () => go("member") }), /* @__PURE__ */ React.createElement(Source, { label: "\uC81C\uC9C0\uBC29\uB7C9", value: body.lbm ? `${fmt(body.lbm, 1)}kg` : "\u2014", sub: `\uCCB4\uC9C0\uBC29 ${(_a = body.bodyFatPct) != null ? _a : "\u2014"}%`, onClick: () => go("member") }), /* @__PURE__ */ React.createElement(Source, { label: "\uC6B4\uB3D9 \uBE48\uB3C4", value: d.autoAct.label, sub: `\uCD5C\uADFC 14\uC77C ${d.recent14}\uD68C`, onClick: () => go("workout") })), /* @__PURE__ */ React.createElement(Field, { label: "\uC6B4\uB3D9 \uBAA9\uC801 (\uD68C\uC6D0 \uC815\uBCF4\uC640 \uB3D9\uC77C)", hint: GOAL_DESC[m.goal] }, /* @__PURE__ */ React.createElement(Seg, { value: m.goal, options: Object.entries(GOALS).map(([k, g]) => [k, g.name]), onChange: (v) => up("goal", v), small: true })), /* @__PURE__ */ React.createElement(Field, { label: "\uC2DD\uB2E8 \uBC29\uC2DD", hint: (STYLE_DESC[energy.style] || "") + " \uD68C\uC6D0\uBCC4\uB85C \uC800\uC7A5\uB418\uACE0 \uC544\uB798 \uD0C4\uB2E8\uC9C0\uC640 \uD648 \uD654\uBA74\uC5D0 \uBC14\uB85C \uBC18\uC601\uB3FC\uC694." }, /* @__PURE__ */ React.createElement(Seg, { value: energy.style, options: Object.entries(DIET_STYLES).map(([k, s]) => [k, s.name]), onChange: (v) => up("dietStyle", v), small: true })), /* @__PURE__ */ React.createElement(Field, { label: "\uD65C\uB3D9\uACC4\uC218" }, /* @__PURE__ */ React.createElement("div", { className: "row wrap" }, /* @__PURE__ */ React.createElement(Seg, { value: m.activityMode, options: [["auto", `\uC790\uB3D9 ${d.autoAct.f}`], ["manual", "\uC218\uB3D9"]], onChange: (v) => up("activityMode", v), small: true }), m.activityMode === "manual" && /* @__PURE__ */ React.createElement("select", { id: "n-act", value: m.activityManual, onChange: (ev) => up("activityManual", +ev.target.value) }, ACTIVITY.map((a) => /* @__PURE__ */ React.createElement("option", { key: a.f, value: a.f }, a.f, " \xB7 ", a.label)))))), /* @__PURE__ */ React.createElement(Card, { title: "\uC5D0\uB108\uC9C0", right: /* @__PURE__ */ React.createElement(Cite, { ids: ["mifflin", "katch"] }) }, /* @__PURE__ */ React.createElement("div", { className: "kv3" }, /* @__PURE__ */ React.createElement("div", { className: e.method === "mifflin" ? "pick" : "" }, /* @__PURE__ */ React.createElement("b", null, fmt(e.mif)), /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement(Term, { k: "bmr" }, "BMR")), /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement(Term, { k: "mifflin" }, "Mifflin"))), /* @__PURE__ */ React.createElement("div", { className: e.method === "katch" ? "pick" : "" }, /* @__PURE__ */ React.createElement("b", null, fmt(e.km)), /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement(Term, { k: "bmr" }, "BMR")), /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement(Term, { k: "katch" }, "Katch"))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("b", null, fmt(e.tdee)), /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement(Term, { k: "tdee" }, "TDEE")), /* @__PURE__ */ React.createElement("span", null, "\xD7", d.actFactor))), /* @__PURE__ */ React.createElement("p", { className: "small muted", style: { marginTop: 8 } }, tx(e.method === "katch" ? "\uC778\uBC14\uB514 \uCCB4\uC9C0\uBC29\uB960\uC774 \uC788\uC5B4 \uC81C\uC9C0\uBC29\uB7C9 \uAE30\uBC18 Katch-McArdle \uACF5\uC2DD\uC744 \uC0AC\uC6A9\uD569\uB2C8\uB2E4. \uADFC\uC721\uB7C9\uC774 \uB9CE\uAC70\uB098 \uC801\uC740 \uD68C\uC6D0\uC5D0\uAC8C \uB354 \uC815\uD655\uD569\uB2C8\uB2E4." : "\uCCB4\uC9C0\uBC29\uB960\uC774 \uC5C6\uC5B4 \uC131\uBCC4\xB7\uB098\uC774\xB7\uD0A4\xB7\uCCB4\uC911 \uAE30\uBC18 Mifflin-St Jeor \uACF5\uC2DD\uC744 \uC0AC\uC6A9\uD569\uB2C8\uB2E4."))), /* @__PURE__ */ React.createElement(Card, { title: `\uBAA9\uD45C: ${e.goal.name} \xB7 ${DIET_STYLES[e.style].name}`, right: /* @__PURE__ */ React.createElement(Cite, { ids: m.goal === "diet" ? ["helms", "garthe", "redS"] : m.goal === "endurance" || m.goal === "maintain" ? ["jager", "morton"] : ["iraki", "morton"] }), tone: "feature" }, /* @__PURE__ */ React.createElement("p", { className: "big" }, fmt(e.target), /* @__PURE__ */ React.createElement("small", null, " kcal / \uC77C")), /* @__PURE__ */ React.createElement("p", { className: "small" }, "TDEE \uB300\uBE44 ", e.goal.kcal > 0 ? "+" : "", Math.round(e.goal.kcal * 100), "% \xB7 \uC608\uC0C1 \uCCB4\uC911 \uBCC0\uD654 \uC8FC ", e.weekly > 0 ? "+" : "", fmt(e.weekly, 2), "kg (", fmt(e.weekly / body.weightKg * 100, 2), "% \uCCB4\uC911)"), /* @__PURE__ */ React.createElement("div", { className: "macros" }, [
     ["\uB2E8\uBC31\uC9C8", e.protein, kc[0], "var(--z4)", e.style === "keto" ? "\uBAA9\uD45C\uB7C9 \uC720\uC9C0 \xB7 \uCD1D\uC5F4\uB7C9 25% \uC774\uD558" : e.style === "carnivore" ? "\uCCB4\uC911 kg\uB2F9 2.0g \uC774\uC0C1 \xB7 \uCD1D\uC5F4\uB7C9 35% \uC774\uD558" : body.lbm ? `\uC81C\uC9C0\uBC29 kg\uB2F9 ${e.goal.protLbm}g` : `\uCCB4\uC911 kg\uB2F9 ${e.goal.protKg}g`],
     ["\uD0C4\uC218\uD654\uBB3C", e.carb, kc[1], "var(--z3)", e.style === "keto" ? "\uC21C\uD0C4\uC218 20\u201350g \xB7 \uCF00\uD1A4 \uC0C1\uD0DC \uC720\uC9C0\uC120" : e.style === "carnivore" ? "\uB2EC\uAC40\xB7\uC720\uC81C\uD488 \uBBF8\uB7C9" : "\uB0A8\uC740 \uC5F4\uB7C9"],
     ["\uC9C0\uBC29", e.fat, kc[2], "var(--z5)", e.style === "balanced" ? `${m.sex === "F" ? 30 : 25}% \xB7 \uCD5C\uC18C ${m.sex === "F" ? 0.8 : 0.6}g/kg` : "\uB0A8\uC740 \uC5F4\uB7C9 (\uC8FC \uC5D0\uB108\uC9C0\uC6D0)"]

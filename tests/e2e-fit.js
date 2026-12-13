@@ -257,6 +257,17 @@ async function overflowCheck(p, tag) {
   await M.click('button[aria-label="계정과 저장 상태"]'); await M.click("#acct-tour"); await M.waitForSelector("#tour-no");
   await M.click("#tour-no"); ok(!!(await M.$("#tour-guide")), "‘괜찮아요’를 눌러도 안내서 위치는 알려 줌");
   await M.click("#tour-done"); await M.evaluate(() => sessionStorage.removeItem("cg-tour"));
+
+  // 식단: 회원이 적으면 서버에 저장, 강사는 보기만 (화면 + 서버)
+  await tab(M, "nutrition"); await M.waitForSelector("#food-q");
+  await M.fill("#food-q", "현미"); await M.click('.food-hit:has-text("현미밥")'); await M.click("#food-add"); await wait(1500);
+  const ml = await q1("select * from meals where member_id=$1", [mid]);
+  ok(ml.length === 1 && ml[0].name === "현미밥" && +ml[0].kcal === 310 && ml[0].created_by === muid, "식단: 회원이 적은 음식 서버 저장");
+  ok(!!(await asRole(tid, "insert into public.meals(id, member_id, date, name, kcal) values ('mhack', $1, current_date, 'x', 1)", [mid])).error, "서버: 강사는 회원 식단을 적을 수 없음");
+  ok(((await asRole(tid, "delete from public.meals where member_id=$1", [mid])).rowCount || 0) === 0, "서버: 강사는 회원 식단을 지울 수 없음");
+  ok((await asRole(tid, "select * from public.meals where member_id=$1", [mid])).rows.length === 1, "서버: 연결된 강사는 회원 식단을 볼 수 있음");
+  await refresh(T); await tab(T, "nutrition"); await T.waitForSelector("#meal-list");
+  ok(!!(await T.$('[data-meal="현미밥"]')) && !!(await T.$("#meal-ro")) && !(await T.$("#food-q")) && !(await T.$('[data-meal="현미밥"] .x')), "강사 화면: 회원 식단 보기만 (입력·빼기 없음)");
   await tab(M, "trainers"); await M.waitForSelector('[data-trainer="김코치"]');
   ok(!(await M.$$eval("#sub-member > .seg button", (b) => b.map((x) => x.textContent))).includes("소진률") && !(await M.$("#usage-list")) && !(await M.$("#renew-home")), "회원 계정에는 소진률 화면·재등록 카드 없음");
   ok((await M.textContent('[data-trainer="김코치"]')).includes("남은 세션 9회"), "회원 강사 탭: 연결된 강사 목록 + 남은 세션");

@@ -186,6 +186,7 @@ begin
   insert into public.member_trainers (member_id, trainer_id, created_at) select own, trainer_id, created_at from public.member_trainers where member_id = rec.id on conflict do nothing;
   update public.sessions set member_id = own where member_id = rec.id;
   update public.measurements set member_id = own where member_id = rec.id;
+  update public.meals set member_id = own where member_id = rec.id;
   update public.packages set member_id = own where member_id = rec.id;
   update public.schedules set member_id = own where member_id = rec.id;
   update public.requests set member_id = own where member_id = rec.id;
@@ -248,6 +249,27 @@ begin
   end if;
   return new;
 end $$;
+-- 식단 (회원이 직접 적는 먹은 음식). 회원 본인만 쓰고, 연결된 강사·마스터는 보기만
+create table if not exists public.meals (
+  id text primary key,
+  member_id text not null references public.members(id) on delete cascade,
+  date date not null,
+  slot text not null default 'snack' check (slot in ('breakfast', 'lunch', 'dinner', 'snack')),
+  name text not null default '',
+  amount numeric not null default 1,        -- 몇 인분(1회 제공량의 배수)
+  unit text not null default '',            -- 1회 제공량 설명 (예: 1공기 210g)
+  kcal numeric not null default 0 check (kcal >= 0 and kcal <= 10000),
+  carb numeric not null default 0 check (carb >= 0 and carb <= 2000),
+  protein numeric not null default 0 check (protein >= 0 and protein <= 2000),
+  fat numeric not null default 0 check (fat >= 0 and fat <= 2000),
+  food_id text,                              -- 앱 음식 목록에서 고른 경우 그 id
+  created_by uuid default auth.uid() references public.profiles(id) on delete set null,
+  updated_at timestamptz not null default now(),
+  created_at timestamptz not null default now()
+);
+create index if not exists meals_member_idx on public.meals(member_id, date);
+drop trigger if exists meals_stamp on public.meals;
+create trigger meals_stamp before insert or update on public.meals for each row execute function public.record_stamp();
 drop trigger if exists sessions_stamp on public.sessions;
 create trigger sessions_stamp before insert or update on public.sessions for each row execute function public.record_stamp();
 drop trigger if exists measurements_stamp on public.measurements;
@@ -728,6 +750,16 @@ do $$ declare t text; begin
     execute format('create policy %1$s_delete on public.%1$s for delete to authenticated using (public.can_edit_record(member_id, created_by, created_at))', t);
   end loop;
 end $$;
+
+alter table public.meals enable row level security;
+drop policy if exists meals_select on public.meals;
+create policy meals_select on public.meals for select to authenticated using (public.can_access_member(member_id));
+drop policy if exists meals_insert on public.meals;
+create policy meals_insert on public.meals for insert to authenticated with check (public.is_member_owner(member_id));
+drop policy if exists meals_update on public.meals;
+create policy meals_update on public.meals for update to authenticated using (public.is_member_owner(member_id)) with check (public.is_member_owner(member_id));
+drop policy if exists meals_delete on public.meals;
+create policy meals_delete on public.meals for delete to authenticated using (public.is_member_owner(member_id));
 
 alter table public.exercises enable row level security;
 drop policy if exists exercises_select on public.exercises;

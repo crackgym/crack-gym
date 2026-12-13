@@ -533,7 +533,9 @@ const mediaPaths = (db) => {
 };
 const exRow = (e) => ({ id: e.id, name: e.name || "", category: exCat(e), muscles: e.p || [], muscles2: e.s || [], equipment: e.eq || "", note: e.note || "", media: e.media || [] });
 const fromExRow = (r) => ({ id: r.id, name: r.name, cat: r.category || "gym", p: r.muscles || [], s: r.muscles2 || [], eq: r.equipment || "", note: r.note || "", media: r.media || [], by: r.created_by || null, base: !r.created_by });
-const TABLES = [["members", memberRow], ["measurements", measRow], ["sessions", sessRow], ["exercises", exRow]];
+const mealRow = (x) => ({ id: x.id, member_id: x.memberId, date: x.date, slot: x.slot, name: x.name || "", amount: +x.amount || 1, unit: x.unit || "", kcal: +x.kcal || 0, carb: +x.carb || 0, protein: +x.protein || 0, fat: +x.fat || 0, food_id: x.foodId || null });
+const fromMealRow = (r) => ({ id: r.id, memberId: r.member_id, date: String(r.date).slice(0, 10), slot: r.slot, name: r.name || "", amount: +r.amount || 1, unit: r.unit || "", kcal: +r.kcal || 0, carb: +r.carb || 0, protein: +r.protein || 0, fat: +r.fat || 0, foodId: r.food_id || null, ...recMeta(r) });
+const TABLES = [["members", memberRow], ["measurements", measRow], ["sessions", sessRow], ["exercises", exRow], ["meals", mealRow]];
 // 일정·패키지·요청·과제 (서버 함수와 직접 저장, 계산은 앱)
 const fromPkgRow = (r) => ({ id: r.id, trainerId: r.trainer_id, memberId: r.member_id, total: r.total, perDays: r.per_days, startsOn: String(r.starts_on).slice(0, 10), expiresOn: String(r.expires_on).slice(0, 10), note: r.note || "", createdAt: r.created_at });
 const fromSchRow = (r) => ({ id: r.id, trainerId: r.trainer_id, memberId: r.member_id, kind: r.kind, at: new Date(r.starts_at), minutes: r.minutes, status: r.status, packageId: r.package_id, plan: r.plan || [], note: r.note || "", cancelReason: r.cancel_reason || "" });
@@ -559,6 +561,7 @@ async function loadServer(sb, user) {
     fetchAll(sb, "packages"), fetchAll(sb, "schedules", ["starts_at", "id"]), fetchAll(sb, "requests"), fetchAll(sb, "assignments"),
     sb.from("notifications").select("*").order("id", { ascending: false }).limit(100).then(ok),
   ]);
+  let meals = []; try { meals = await fetchAll(sb, "meals"); } catch (e) { meals = []; } // 식단 표가 아직 없는 서버(schema.sql 재실행 전)면 빈 목록
   const meta = user.user_metadata || {};
   const p0 = profs.find((p) => p.id === user.id) || { id: user.id, display_name: meta.display_name || "", role: meta.role === "trainer" ? "trainer" : "member" };
   const master = !!p0.is_master;
@@ -573,7 +576,7 @@ async function loadServer(sb, user) {
   return {
     profile, staff, people, master, notes,
     db: { server: true, sample: false, activeId: (members.find((m) => m.id === saved) || members.find((m) => m.mine) || members[0] || {}).id || null,
-      members, measurements: meas.map(fromMeasRow).filter((x) => mids.has(x.memberId)), sessions: sess.map(fromSessRow).filter((x) => mids.has(x.memberId)), exercises: exs.map(fromExRow),
+      members, measurements: meas.map(fromMeasRow).filter((x) => mids.has(x.memberId)), sessions: sess.map(fromSessRow).filter((x) => mids.has(x.memberId)), exercises: exs.map(fromExRow), meals: meals.map(fromMealRow).filter((x) => mids.has(x.memberId)),
       packages: pkgs.map(fromPkgRow), schedules: schs.map(fromSchRow), requests: reqs.map(fromReqRow), assignments: asg.map(fromAsRow) },
   };
 }
@@ -598,7 +601,7 @@ async function pushDiff(sb, diff, me) {
   const owner = me.role === "member" ? { user_id: me.id } : { trainer_id: me.id };
   if (M.add.length) created = ok(await sb.from("members").upsert(M.add.map((r) => ({ ...r, ...owner })), { onConflict: "id", ignoreDuplicates: true }).select("id,invite_code,user_id,trainer_id")) || [];
   for (const r of M.change) ok(await sb.from("members").update({ name: r.name, data: r.data, updated_at: now() }).eq("id", r.id));
-  for (const t of ["exercises", "measurements", "sessions"]) {
+  for (const t of ["exercises", "measurements", "sessions", "meals"]) {
     const D = diff[t];
     if (D.del.length) ok(await sb.from(t).delete().in("id", D.del));
     const up = D.add.concat(D.change).map((r) => (t !== "measurements" ? { ...r, updated_at: now() } : r));
@@ -1085,6 +1088,7 @@ const ZCOL = ["var(--z1)", "var(--z2)", "var(--z3)", "var(--z4)", "var(--z5)"];
 /* ───────── 홈 ───────── */
 function Home({ d, go }) {
   const { m, body, energy, zones, recovery, weekly, sessions, zoneMin } = d;
+  const { db } = useStore();
   const ready = Object.keys(MUSCLES).filter((k) => !recovery[k] || recovery[k].pct >= 1);
   const resting = Object.keys(MUSCLES).filter((k) => recovery[k] && recovery[k].pct < 1);
   const tpl = HR_TEMPLATES[GOALS[m.goal].hr];
@@ -1106,6 +1110,7 @@ function Home({ d, go }) {
           {energy ? <>
             <p className="big">{fmt(energy.target)}<small> kcal</small></p>
             <div className="macro-row"><span>단 {fmt(energy.protein)}g</span><span>탄 {fmt(energy.carb)}g</span><span>지 {fmt(energy.fat)}g</span></div>
+            {(() => { const t = mealSum(mealsOn(db, d.m.id, todayISO())); const p = pctOf(t.kcal, energy.target); return <div id="home-meal" style={{ marginTop: 8 }}><p className="small"><span className="nw">오늘 먹은 것 {fmt(t.kcal)}kcal</span> · <b>{p}%</b></p><Bar pct={Math.min(1, p / 100)} color={p > 110 ? "var(--z5)" : p >= 90 ? "var(--ok)" : "var(--gold)"} /></div>; })()}
           </> : <p className="muted">신체 정보를 입력하면 계산됩니다.</p>}
         </Card>
         <Card title="최근 인바디" onClick={() => go("member")} right={body && <span className="muted small">{body.date}</span>}>
@@ -1974,15 +1979,142 @@ function HeartTab({ d, go }) {
 }
 
 /* ───────── 영양 ───────── */
+/* ───────── 식단 ───────── */
+// 음식 목록: [id, 이름, 1회 제공량, kcal, 탄수화물g, 단백질g, 지방g]. 1회 제공량 기준 대표값(제품·조리법마다 다름 → 고른 뒤 숫자를 고칠 수 있음)
+const FOODS = [
+  // 밥·곡류·빵
+  ["rice", "흰쌀밥", "1공기 210g", 315, 69, 6, 0.6], ["brown", "현미밥", "1공기 210g", 310, 66, 6.5, 2], ["multi", "잡곡밥", "1공기 210g", 310, 67, 7, 1.5],
+  ["rice_half", "흰쌀밥 반 공기", "105g", 158, 35, 3, 0.3], ["oat", "오트밀", "40g", 150, 27, 5, 2.8], ["sweetpot", "고구마", "1개 150g", 190, 45, 2, 0.2],
+  ["potato", "감자 (삶은)", "1개 150g", 110, 25, 3, 0.2], ["corn", "옥수수", "1개 150g", 165, 33, 5, 2], ["bread", "식빵", "1장 35g", 95, 17, 3, 1.5],
+  ["wbread", "통밀빵", "1장 35g", 85, 15, 4, 1.2], ["bagel", "베이글", "1개 100g", 260, 51, 10, 1.5], ["rcake", "가래떡", "100g", 230, 51, 4, 0.4],
+  ["granola", "그래놀라", "40g", 180, 27, 4, 6.5], ["cereal", "시리얼", "30g", 115, 26, 2, 0.5],
+  // 고기·생선·달걀·콩
+  ["chick", "닭가슴살 (삶은)", "100g", 165, 0, 31, 3.6], ["chickpk", "훈제 닭가슴살", "1팩 100g", 120, 2, 22, 2.5], ["thigh", "닭다리살 (구운)", "100g", 210, 0, 26, 11],
+  ["egg", "달걀", "1개 50g", 72, 0.4, 6.3, 4.8], ["white", "달걀 흰자", "1개 33g", 17, 0.2, 3.6, 0.1], ["eggroll", "계란말이", "2조각 80g", 130, 2, 9, 9],
+  ["beefr", "소고기 우둔 (살코기)", "100g", 140, 0, 22, 5], ["beefs", "소고기 등심", "100g", 250, 0, 19, 19], ["porkt", "돼지 안심", "100g", 120, 0, 22, 3],
+  ["porkb", "삼겹살", "100g", 330, 0, 17, 29], ["porkn", "돼지 목살", "100g", 240, 0, 18, 18], ["salmon", "연어", "100g", 208, 0, 20, 13],
+  ["mack", "고등어구이", "1토막 100g", 230, 0, 21, 16], ["tuna", "참치캔 (기름 뺀)", "1캔 100g", 130, 0, 25, 3], ["shrimp", "새우", "100g", 100, 0, 21, 1.5],
+  ["tofu", "두부", "1/2모 150g", 120, 3, 12, 7], ["edam", "삶은 콩 (풋콩)", "100g", 120, 9, 11, 5],
+  // 유제품·보충제·견과
+  ["milk", "우유", "1컵 200ml", 130, 10, 6.4, 7.4], ["lmilk", "저지방 우유", "1컵 200ml", 90, 10, 6.6, 2.4], ["soy", "두유", "1팩 190ml", 110, 8, 6, 5],
+  ["greek", "그릭요거트 (무가당)", "100g", 95, 4, 9, 5], ["yog", "떠먹는 요거트", "1개 85g", 85, 13, 3, 2.5], ["cheese", "슬라이스 치즈", "1장 20g", 60, 1, 3.6, 4.6],
+  ["whey", "단백질 쉐이크 (유청)", "1스쿱 30g", 120, 3, 24, 1.5], ["pbar", "프로틴바", "1개 60g", 220, 22, 20, 7], ["almond", "아몬드", "10알 12g", 70, 2.6, 2.5, 6],
+  ["nuts", "하루견과", "1봉 25g", 150, 6, 5, 12], ["pbutter", "땅콩버터", "1큰술 16g", 95, 3, 4, 8],
+  // 과일·채소
+  ["banana", "바나나", "1개 120g", 105, 27, 1.3, 0.4], ["apple", "사과", "1개 200g", 105, 28, 0.5, 0.3], ["blue", "블루베리", "100g", 57, 14, 0.7, 0.3],
+  ["straw", "딸기", "100g", 32, 7.7, 0.7, 0.3], ["mand", "귤", "1개 100g", 40, 10, 0.6, 0.1], ["tomato", "방울토마토", "10개 150g", 27, 6, 1.3, 0.3],
+  ["grape", "포도", "100g", 65, 17, 0.6, 0.2], ["avocado", "아보카도", "1/2개 70g", 115, 6, 1.4, 10.5], ["salad", "채소 샐러드 (드레싱 포함)", "1그릇", 150, 10, 3, 11],
+  ["csalad", "닭가슴살 샐러드", "1그릇", 250, 10, 27, 11], ["broc", "브로콜리 (데친)", "100g", 35, 7, 2.4, 0.4], ["kimchi", "배추김치", "1접시 50g", 15, 3, 1, 0.3],
+  ["namul", "나물 반찬", "1접시 70g", 50, 5, 2, 3],
+  // 한식·외식
+  ["kjjigae", "김치찌개", "1그릇", 250, 10, 15, 16], ["djjigae", "된장찌개", "1그릇", 150, 12, 10, 7], ["miyeok", "미역국", "1그릇", 110, 5, 8, 6],
+  ["bibim", "비빔밥", "1그릇", 550, 85, 20, 14], ["kimbap", "김밥", "1줄", 480, 75, 14, 12], ["ramen", "라면", "1봉", 500, 79, 10, 16],
+  ["jjajang", "짜장면", "1그릇", 800, 120, 20, 25], ["jjamp", "짬뽕", "1그릇", 690, 100, 28, 18], ["jeyuk", "제육볶음", "1인분 200g", 450, 18, 30, 28],
+  ["bulgogi", "불고기", "1인분 200g", 400, 20, 30, 20], ["tteokb", "떡볶이", "1인분 200g", 300, 60, 7, 3.5], ["fchick", "후라이드 치킨", "1조각 100g", 290, 11, 18, 19],
+  ["pizza", "피자", "1조각", 280, 30, 12, 12], ["burger", "햄버거", "1개", 500, 45, 25, 24], ["sand", "샌드위치", "1개", 350, 40, 15, 14],
+  ["donkatsu", "돈가스", "1인분", 700, 60, 30, 37], ["curry", "카레라이스", "1그릇", 650, 100, 15, 20], ["fried", "볶음밥", "1그릇", 600, 85, 15, 22],
+  ["soba", "냉면 (물)", "1그릇", 500, 95, 15, 5], ["kalgook", "칼국수", "1그릇", 550, 90, 20, 10], ["samgye", "삼계탕", "1그릇", 800, 30, 75, 42],
+  ["sundae", "순대", "1인분 150g", 370, 45, 15, 14],
+  // 간식·음료
+  ["americano", "아메리카노", "1잔", 10, 2, 0.5, 0], ["latte", "카페라떼", "1잔 355ml", 180, 14, 10, 9], ["juice", "오렌지주스", "1컵 200ml", 90, 21, 1.4, 0.2],
+  ["sports", "스포츠음료", "500ml", 125, 31, 0, 0], ["cola", "콜라", "1캔 355ml", 150, 39, 0, 0], ["beer", "맥주", "1캔 355ml", 150, 13, 1.6, 0],
+  ["soju", "소주", "1병 360ml", 400, 0, 0, 0], ["choco", "초콜릿", "1개 40g", 220, 24, 3, 13], ["chips", "감자칩", "1봉 60g", 320, 32, 3.5, 20],
+  ["icecream", "아이스크림 (콘)", "1개", 250, 30, 4, 13], ["cookie", "쿠키", "2개 30g", 150, 20, 2, 7], ["ricecake", "쌀과자", "3개 15g", 60, 13, 1, 0.5],
+].map(([id, name, unit, kcal, carb, protein, fat]) => ({ id, name, unit, kcal, carb, protein, fat }));
+const SLOTS = [["breakfast", "아침"], ["lunch", "점심"], ["dinner", "저녁"], ["snack", "간식"]];
+const AMOUNTS = [0.5, 1, 1.5, 2, 3];
+const mealSum = (list) => list.reduce((a, x) => ({ kcal: a.kcal + x.kcal, carb: a.carb + x.carb, protein: a.protein + x.protein, fat: a.fat + x.fat }), { kcal: 0, carb: 0, protein: 0, fat: 0 });
+const mealsOn = (db, mid, day) => (db.meals || []).filter((x) => x.memberId === mid && x.date === day);
+const pctOf = (v, goal) => (goal > 0 ? Math.round((v / goal) * 100) : 0);
+// 목표 대비 막대: 100%까지 금색, 넘으면 주황으로
+function GoalBar({ label, v, goal, unit, id }) {
+  const p = pctOf(v, goal);
+  if (!goal) return <div className="gbar" data-g={id}><div className="row between"><b>{label}</b><span className="num small"><b>{fmt(v)}</b>{unit}</span></div></div>;
+  return <div className="gbar" data-g={id}>
+    <div className="row between"><b>{label}</b><span className="num small"><b>{fmt(v)}</b> / {fmt(goal)}{unit} · <b className={p > 110 ? "warn" : ""}>{p}%</b></span></div>
+    <Bar pct={Math.min(1, p / 100)} color={p > 110 ? "var(--z5)" : p >= 90 ? "var(--ok)" : "var(--gold)"} />
+  </div>;
+}
+// 오늘 먹은 것: 목표(영양 탭 계산) 대비 실시간 %. 회원 본인만 적고, 강사는 보기만
+function MealLog({ d, e }) {
+  const { db, update, srv } = useStore();
+  const m = d.m;
+  const canEdit = !srv || (srv.profile.role === "member" && m.mine);
+  const [day, setDay] = useState(todayISO());
+  const [slot, setSlot] = useState(() => { const h = new Date().getHours(); return h < 10 ? "breakfast" : h < 15 ? "lunch" : h < 21 ? "dinner" : "snack"; });
+  const [q, setQ] = useState("");
+  const [f, setF] = useState(null); // 추가할 음식 (고른 뒤 숫자 고치기)
+  const [save, setSave] = useState(false);
+  const list = mealsOn(db, m.id, day);
+  const sum = mealSum(list);
+  const myFoods = m.myFoods || [];
+  const all = [...myFoods.map((x) => ({ ...x, mine: true })), ...FOODS];
+  const hits = q.trim() ? all.filter((x) => x.name.replace(/\s/g, "").includes(q.replace(/\s/g, ""))).slice(0, 8) : [];
+  const pick = (x) => { setF({ foodId: x.mine ? null : x.id, name: x.name, unit: x.unit, base: x, amount: 1, kcal: x.kcal, carb: x.carb, protein: x.protein, fat: x.fat }); setQ(""); setSave(false); };
+  const own = () => { setF({ foodId: null, name: q.trim(), unit: "", base: null, amount: 1, kcal: "", carb: "", protein: "", fat: "" }); setQ(""); setSave(true); };
+  const setAmt = (a) => setF((x) => (x.base ? { ...x, amount: a, kcal: r1(x.base.kcal * a), carb: r1(x.base.carb * a), protein: r1(x.base.protein * a), fat: r1(x.base.fat * a) } : { ...x, amount: a }));
+  const add = () => {
+    if (!f || !f.name.trim() || !(+f.kcal >= 0)) return;
+    const row = { id: "f" + uid(), memberId: m.id, date: day, slot, name: f.name.trim(), amount: +f.amount || 1, unit: f.unit || "", kcal: +f.kcal || 0, carb: +f.carb || 0, protein: +f.protein || 0, fat: +f.fat || 0, foodId: f.foodId };
+    update((x) => {
+      x.meals = [...(x.meals || []), row];
+      if (save && !f.base) x.members = x.members.map((mm) => (mm.id !== m.id ? mm : { ...mm, myFoods: [{ id: "my" + uid(), name: row.name, unit: row.unit || "1회", kcal: row.kcal / row.amount, carb: row.carb / row.amount, protein: row.protein / row.amount, fat: row.fat / row.amount }, ...(mm.myFoods || []).filter((y) => y.name !== row.name)].slice(0, 30) }));
+    });
+    setF(null);
+  };
+  const del = (id) => update((x) => { x.meals = (x.meals || []).filter((y) => y.id !== id); });
+  // 최근 7일(오늘 제외, 기록 있는 날만) 평균 열량 달성률
+  const days7 = Array.from({ length: 7 }, (_, i) => addDays(todayISO(), -1 - i)).map((dd) => mealSum(mealsOn(db, m.id, dd))).filter((x) => x.kcal > 0);
+  const avg7 = days7.length && e ? pctOf(days7.reduce((a, x) => a + x.kcal, 0) / days7.length, e.target) : null;
+  const num = (k, label) => <Field label={label}><input id={"fd-" + k} type="number" inputMode="decimal" value={f[k]} onChange={(ev) => setF({ ...f, [k]: ev.target.value, base: null })} /></Field>;
+  return (
+    <Card title={day === todayISO() ? "오늘 먹은 것" : `${mdText(day)} 먹은 것`} right={<div className="row nowrap"><button className="btn ghost small" aria-label="이전 날" onClick={() => setDay(addDays(day, -1))}>‹</button>{day !== todayISO() && <button className="btn ghost small" onClick={() => setDay(todayISO())}>오늘</button>}<button className="btn ghost small" aria-label="다음 날" disabled={day >= todayISO()} onClick={() => setDay(addDays(day, 1))}>›</button></div>} tone="feature">
+      <div id="meal-goal" className="stack tight">
+        <GoalBar id="kcal" label="열량" v={sum.kcal} goal={e && e.target} unit="kcal" />
+        <GoalBar id="carb" label="탄수화물" v={sum.carb} goal={e && e.carb} unit="g" />
+        <GoalBar id="protein" label="단백질" v={sum.protein} goal={e && e.protein} unit="g" />
+        <GoalBar id="fat" label="지방" v={sum.fat} goal={e && e.fat} unit="g" />
+        {!e && <p className="small muted">키·체중을 입력하면 목표 대비 몇 %인지 보여 줘요.</p>}
+      </div>
+      {avg7 != null && <p className="small muted" id="meal-avg7">최근 7일 평균(기록한 {days7.length}일) 목표 열량의 <b>{avg7}%</b> 먹었어요.</p>}
+      <div className="meal-list" id="meal-list">
+        {SLOTS.map(([k, l]) => { const L = list.filter((x) => x.slot === k); if (!L.length) return null; const t = mealSum(L);
+          return <div key={k} className="meal-slot"><div className="row between"><b>{l}</b><span className="small muted num">{fmt(t.kcal)}kcal</span></div>
+            {L.map((x) => <div key={x.id} className="meal-it" data-meal={x.name}><span className="grow">{x.name}<small className="muted"> {x.amount !== 1 ? `${x.amount}×` : ""}{x.unit}</small></span><span className="num small">{fmt(x.kcal)}kcal · 탄{fmt(x.carb)} 단{fmt(x.protein)} 지{fmt(x.fat)}</span>{canEdit && <button className="x" aria-label="빼기" onClick={() => del(x.id)}>×</button>}</div>)}
+          </div>; })}
+        {!list.length && <p className="small muted">{canEdit ? "아직 적은 음식이 없어요. 아래에서 먹은 음식을 찾아 추가하세요." : "이 날 회원이 적은 식단이 없어요."}</p>}
+      </div>
+      {canEdit ? <div className="meal-add" id="meal-add">
+        <Seg value={slot} options={SLOTS} onChange={setSlot} small />
+        {!f ? <>
+          <input id="food-q" placeholder="음식 찾기 (예: 닭가슴살, 김밥)" value={q} onChange={(ev) => setQ(ev.target.value)} />
+          {q.trim() && <div className="food-hits" id="food-hits">
+            {hits.map((x) => <button key={(x.mine ? "m" : "") + x.id} type="button" className="food-hit" onClick={() => pick(x)}><span className="grow">{x.mine ? "★ " : ""}{x.name} <small className="muted">{x.unit}</small></span><span className="num small">{fmt(x.kcal)}kcal</span></button>)}
+            <button type="button" className="food-hit own" id="food-own" onClick={own}>+ ‘{q.trim()}’ 직접 입력 (포장지 숫자 보고)</button>
+          </div>}
+          <p className="small muted">음식 목록의 값은 1회 제공량 기준 대표값이에요. 제품마다 다르니 포장지가 있으면 숫자를 고쳐 적어요.</p>
+        </> : <div className="stack tight" id="food-form">
+          <div className="row between"><b>{f.base ? f.name : "직접 입력"}</b><button className="btn ghost small" onClick={() => setF(null)}>취소</button></div>
+          {!f.base && <Field label="음식 이름"><input id="fd-name" value={f.name} onChange={(ev) => setF({ ...f, name: ev.target.value })} /></Field>}
+          {f.base && <Field label={`먹은 양 (1회 = ${f.unit})`}><Seg value={f.amount} options={AMOUNTS.map((a) => [a, a === 1 ? "1회" : a + "배"])} onChange={setAmt} small /></Field>}
+          <div className="form cols4">{num("kcal", "열량 kcal")}{num("carb", "탄수화물 g")}{num("protein", "단백질 g")}{num("fat", "지방 g")}</div>
+          {!f.base && <label className="row small"><input type="checkbox" checked={save} onChange={(ev) => setSave(ev.target.checked)} /> 내 음식에 저장 (다음에 검색하면 ★로 나와요)</label>}
+          <button className="btn" id="food-add" onClick={add} disabled={!f.name.trim() || f.kcal === ""}>{SLOTS.find(([k]) => k === slot)[1]}에 추가</button>
+        </div>}
+      </div> : <p className="small muted" id="meal-ro">식단은 회원이 직접 적어요. 강사는 보기만 할 수 있어요.</p>}
+    </Card>
+  );
+}
 function NutritionTab({ d, go }) {
   const { update } = useStore();
   const { m, body, energy } = d;
   const up = (k, v) => update((x) => { x.members = x.members.map((mm) => (mm.id === m.id ? { ...mm, [k]: v } : mm)); });
-  if (!body || !energy) return <Card title="영양 가이드"><p className="muted">회원 탭에서 키·체중을 입력하면 계산됩니다.</p><button className="btn" onClick={() => go("member")}>신체 정보 입력</button></Card>;
+  if (!body || !energy) return <div className="stack"><MealLog d={d} e={null} /><Card title="영양 가이드"><p className="muted">회원 탭에서 키·체중을 입력하면 계산됩니다.</p><button className="btn" onClick={() => go("member")}>신체 정보 입력</button></Card></div>;
   const e = energy, kc = [e.protein * 4, e.carb * 4, e.fat * 9], tot = kc[0] + kc[1] + kc[2];
   const meals = m.meals || 4;
   return (
     <div className="stack">
+      <MealLog d={d} e={e} />
       <Card title="계산에 쓰인 데이터">
         <div className="srcgrid">
           <Source label={body.date ? `체중 · ${body.date.slice(5).replace("-", "/")}` : "체중"} value={`${body.weightKg}kg`} sub={`${sexShort(m.sex)} · ${ageText(d.age)} · ${body.heightCm}cm`} onClick={() => go("member")} />

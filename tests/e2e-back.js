@@ -100,6 +100,27 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   ok((await page.textContent("main")).includes("동물성 식품만"), "카니보어 고르면 한 줄 설명");
   await page.screenshot({ path: SHOTS + "/nutrition.png" });
 
+  // 식단: 음식 찾아 추가 → 목표 대비 % 바로 반영, 직접 입력·내 음식 저장, 홈에도 %
+  await page.waitForSelector("#meal-goal");
+  ok((await page.$eval('[data-g="kcal"]', (x) => x.textContent)).includes("0%"), "식단: 처음엔 목표 대비 0%");
+  await page.fill("#food-q", "닭가슴"); await page.click('.food-hit:has-text("닭가슴살 (삶은)")');
+  await page.click('#food-form .seg button:has-text("2배")');
+  ok((await page.inputValue("#fd-protein")) === "62", "양 2배 → 단백질 62g 자동 계산");
+  await page.click("#food-add");
+  ok(!!(await page.$('[data-meal="닭가슴살 (삶은)"]')), "식단 목록에 추가");
+  const pk = await page.$eval('[data-g="protein"]', (x) => x.textContent);
+  ok(/62/.test(pk) && /\d+%/.test(pk) && !pk.includes(" 0%"), "단백질 목표 대비 % 실시간 반영 " + pk.replace(/\s+/g, " "));
+  await page.fill("#food-q", "엄마표 잡채"); await page.click("#food-own");
+  await page.fill("#fd-kcal", "300"); await page.fill("#fd-carb", "45"); await page.fill("#fd-protein", "8"); await page.fill("#fd-fat", "10");
+  await page.click("#food-add");
+  ok((await page.$eval('[data-g="kcal"]', (x) => x.textContent)).includes("630"), "직접 입력 음식도 합계에 (330+300=630kcal)");
+  await page.fill("#food-q", "잡채"); ok((await page.textContent("#food-hits")).includes("★ 엄마표 잡채"), "직접 입력한 음식은 ‘내 음식’(★)으로 다시 검색");
+  await page.fill("#food-q", "");
+  await page.screenshot({ path: SHOTS + "/meal.png", fullPage: true });
+  await page.click('.nav [data-tab="home"]'); ok((await page.textContent("#home-meal")).includes("630kcal"), "홈 오늘 목표 섭취에도 먹은 양·% 표시");
+  await page.click('.nav [data-tab="nutrition"]');
+  await page.click('[data-meal="엄마표 잡채"] .x'); ok(!(await page.$('[data-meal="엄마표 잡채"]')), "식단 빼기");
+
   // 심박 처음이라면 안내
   await page.click('.nav [data-tab="stats"]'); await page.click('.seg button:has-text("심박")');
   ok(!!(await page.$("#hr-start")), "심박 탭: 처음이라면 안내");
