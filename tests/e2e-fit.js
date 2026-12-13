@@ -258,6 +258,7 @@ async function overflowCheck(p, tag) {
   await tab(M, "schedule");
   if (!(await M.$("#cal-week"))) await M.click(".calbar .seg >> text=주간");
   await M.click(".calbar >> text=오늘"); await shot(M, "m-week");
+  if (!(await M.$(`[data-sch="${s1.id}"]`))) await M.click('button[aria-label="다음"]'); // 일요일엔 내일이 다음 주
   await M.click(`[data-sch="${s1.id}"]`); await M.waitForSelector("#sch-sheet");
   ok(!(await M.$("#sch-save")) && !(await M.$("#sch-del")), "회원은 일정을 고치거나 지울 수 없음 (화면)");
   await M.click("#req-cancel"); await M.fill("#req-reason", "야근"); await M.click("#req-send"); await wait(900);
@@ -267,7 +268,7 @@ async function overflowCheck(p, tag) {
   await M.click("#sch-sheet >> text=닫기").catch(() => {});
 
   // 회원: 빈 칸 → 수업 일정 요청 (강사 고르기)
-  await M.click(".calbar .seg >> text=일간");
+  await M.click(".calbar .seg >> text=일간"); await M.click(".calbar >> text=오늘");
   const d3 = addD(3);
   for (let i = 0; i < 3; i++) await M.click('button[aria-label="다음"]');
   await M.click(`[data-slot="${d3} 19:00"]`); await M.waitForSelector("#req-book");
