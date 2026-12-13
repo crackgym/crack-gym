@@ -838,6 +838,7 @@ function AccountSheet({ onClose, cfg, saveCfg, srv, sync, flush, local, goLogin,
               <DocLink className="btn small" path="guide/trainer.html">강사용 안내서 열기</DocLink>
               <DocLink className="btn ghost small" path="guide/member.html">회원용 안내서</DocLink></>}
           </div>
+          <div className="row wrap" style={{ marginTop: 8 }}><button className="btn ghost small" id="acct-tour" onClick={() => { onClose(); window.dispatchEvent(new CustomEvent("tempt-tour")); }}>앱 사용법 다시 보기</button></div>
           <div className="row wrap" style={{ marginTop: 8 }}><DocLink id="acct-glossary" className="btn ghost small" path="guide/glossary.html">용어집 · RIR, 1RM, 기초대사량 등</DocLink></div>
           <p className="small muted">{srv.profile.role === "member" ? "가입, 강사 연결, 일정·과제, 기록 보기·남기기를 순서대로 설명해요." : "회원 등록·초대 코드, 수업 개설, 일정, 과제, 운동 기록을 설명해요. 회원에게 보여 줄 회원용 안내서도 있어요."} 앱에서 점선 밑줄이 있는 용어는 누르면 짧은 설명이 떠요.</p>
         </Card>}
@@ -993,6 +994,20 @@ function tx(s) {
   if (last < s.length) out.push(s.slice(last));
   return out;
 }
+/* 신체도 (앞·뒤). 직접 그린 도형, 부위 키는 MUSCLES와 같음. fill: {부위: 색}, on: 고른 부위, onPick: 누르면 */
+const BODY = { base: "<circle cx=\"60\" cy=\"18\" r=\"12\"/><rect x=\"53\" y=\"28\" width=\"14\" height=\"12\" rx=\"4\"/><path d=\"M30 44 Q60 34 90 44 L92 70 Q88 96 84 118 L80 138 Q60 146 40 138 L36 118 Q32 96 28 70 Z\"/><path d=\"M27 48 Q18 52 19 70 L17 100 Q15 118 17 134 L25 134 Q28 116 30 100 L36 70 Z\"/><path d=\"M93 48 Q102 52 101 70 L103 100 Q105 118 103 134 L95 134 Q92 116 90 100 L84 70 Z\"/><path d=\"M40 134 Q60 142 80 134 L82 150 Q80 190 76 212 L74 252 L64 252 Q62 210 60 160 Q58 210 56 252 L46 252 L44 212 Q40 190 38 150 Z\"/>", lines: { f: "<path d=\"M60 77 V117 M52 88 H68 M52 99 H68 M52 109 H68\"/>", b: "<path d=\"M60 44 V110\"/>" },
+  f: {"shoulders":"<ellipse cx=\"31\" cy=\"52\" rx=\"9\" ry=\"10\"/><ellipse cx=\"89\" cy=\"52\" rx=\"9\" ry=\"10\"/>","chest":"<path d=\"M59 47 Q46 45 38 52 Q37 66 44 71 Q53 73 59 69 Z\"/><path d=\"M61 47 Q74 45 82 52 Q83 66 76 71 Q67 73 61 69 Z\"/>","biceps":"<ellipse cx=\"26\" cy=\"78\" rx=\"6\" ry=\"14\" transform=\"rotate(8 26 78)\"/><ellipse cx=\"94\" cy=\"78\" rx=\"6\" ry=\"14\" transform=\"rotate(-8 94 78)\"/>","abs":"<rect x=\"51\" y=\"75\" width=\"18\" height=\"44\" rx=\"6\"/><path d=\"M45 78 Q49 96 49 118 L44 114 Q41 96 42 80 Z\"/><path d=\"M75 78 Q71 96 71 118 L76 114 Q79 96 78 80 Z\"/>","quads":"<path d=\"M42 146 Q51 142 58 150 Q59 176 55 200 Q49 206 45 200 Q39 176 42 146 Z\"/><path d=\"M78 146 Q69 142 62 150 Q61 176 65 200 Q71 206 75 200 Q81 176 78 146 Z\"/>","calves":"<path d=\"M46 214 Q50 208 54 214 Q55 230 53 244 L48 244 Q45 228 46 214 Z\"/><path d=\"M74 214 Q70 208 66 214 Q65 230 67 244 L72 244 Q75 228 74 214 Z\"/>"},
+  b: {"back":"<path d=\"M44 42 Q60 36 76 42 L72 56 Q60 60 48 56 Z\"/><path d=\"M40 58 Q60 64 80 58 Q83 80 74 104 Q66 112 60 112 Q54 112 46 104 Q37 80 40 58 Z\"/>","shoulders":"<ellipse cx=\"31\" cy=\"52\" rx=\"9\" ry=\"10\"/><ellipse cx=\"89\" cy=\"52\" rx=\"9\" ry=\"10\"/>","triceps":"<ellipse cx=\"25\" cy=\"79\" rx=\"6\" ry=\"14\" transform=\"rotate(8 25 79)\"/><ellipse cx=\"95\" cy=\"79\" rx=\"6\" ry=\"14\" transform=\"rotate(-8 95 79)\"/>","glutes":"<path d=\"M41 128 Q50 120 59 126 L59 146 Q50 152 42 146 Q38 136 41 128 Z\"/><path d=\"M79 128 Q70 120 61 126 L61 146 Q70 152 78 146 Q82 136 79 128 Z\"/>","hamstrings":"<path d=\"M43 154 Q51 150 58 156 Q58 180 55 200 Q49 204 46 200 Q41 178 43 154 Z\"/><path d=\"M77 154 Q69 150 62 156 Q62 180 65 200 Q71 204 74 200 Q79 178 77 154 Z\"/>","calves":"<path d=\"M46 212 Q51 206 55 212 Q57 228 54 240 L48 240 Q44 226 46 212 Z\"/><path d=\"M74 212 Q69 206 65 212 Q63 228 66 240 L72 240 Q76 226 74 212 Z\"/>"} };
+function BodyMap({ fill = {}, on, onPick, small, id }) {
+  const fig = (side, dx) => <g transform={"translate(" + dx + " 0)"}>
+    <g className="bm-base" dangerouslySetInnerHTML={{ __html: BODY.base }} />
+    {Object.entries(BODY[side]).map(([k, h]) => <g key={k} data-mu={k} className={"bm-mu" + (on === k ? " on" : "") + (onPick ? " tap" : "")} style={fill[k] ? { fill: fill[k] } : undefined}
+      onClick={onPick ? (e) => { e.stopPropagation(); onPick(k); } : undefined} dangerouslySetInnerHTML={{ __html: h }} />)}
+    <g className="bm-line" dangerouslySetInnerHTML={{ __html: BODY.lines[side] }} />
+    <text x="60" y="259" className="bm-t">{side === "f" ? "앞" : "뒤"}</text>
+  </g>;
+  return <svg className={"bodymap" + (small ? " sm" : "")} id={id} viewBox="0 0 250 262" role="img" aria-label="신체 부위 그림">{fig("f", 0)}{fig("b", 130)}</svg>;
+}
 let termSeq = 0;
 function Term({ k, children }) {
   const info = TERMS[k]; const id = useRef(++termSeq).current; const ref = useRef(null), pop = useRef(null);
@@ -1013,7 +1028,7 @@ function Term({ k, children }) {
     if (pos) { setPos(null); return; }
     const r = ref.current.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight, w = Math.min(300, vw - 24);
     const left = Math.max(12, Math.min(vw - w - 12, r.left + r.width / 2 - w / 2));
-    const below = r.bottom + 190 < vh || r.top < 200;
+    const need = k.startsWith("mu_") ? 330 : 190, below = r.bottom + need < vh || r.top < need + 10;
     setPos({ left, w, top: below ? r.bottom + 8 : null, bottom: below ? null : vh - r.top + 8 });
     window.dispatchEvent(new CustomEvent("term-open", { detail: id }));
   };
@@ -1023,7 +1038,7 @@ function Term({ k, children }) {
     {pos && ReactDOM.createPortal(
       <div ref={pop} className="termpop" role="dialog" aria-label={info.t} onClick={(e) => e.stopPropagation()}
         style={{ left: pos.left, width: pos.w, top: pos.top ?? "auto", bottom: pos.bottom ?? "auto" }}>
-        <b>{info.t}</b><p>{info.d}</p>
+        <b>{info.t}</b>{k.startsWith("mu_") && MUSCLES[k.slice(3)] && <BodyMap small on={k.slice(3)} fill={{ [k.slice(3)]: "var(--gold)" }} />}<p>{info.d}</p>
         <a href={webUrl("guide/glossary.html#" + k)} onClick={(e) => { e.preventDefault(); setPos(null); openDoc("guide/glossary.html#" + k); }}>자세한 설명 보기 ›</a>
       </div>, document.body)}
   </>);
@@ -2055,6 +2070,7 @@ function RecoveryTab({ d }) {
       <Card title="부위별 회복" right={<Cite ids={["acsm", "macdougall"]} />}>
         <p className="small muted">{tx("기본 회복 시간: 큰 근육(가슴·등·하체) 72h, 어깨 60h, 작은 근육(팔·종아리·복근) 48h. 해당 세션에서 8세트 이상이면 +12h, 실패 근접(RIR 0–1)이면 +12h.")}</p>
         <p className="small muted">같은 부위는 48시간 이상 쉬고 다시 운동하라는 ACSM 권고(성인 남녀 공통)에, 큰 근육일수록 더 오래 쉬도록 시간을 늘려 잡았어요. 운동을 막 시작했거나 근육통이 남아 있으면 하루 더 쉬어도 괜찮아요.</p>
+        <RecoveryMap recovery={recovery} />
         <div className="rgrid">
           {Object.entries(MUSCLES).map(([k, mu]) => {
             const r = recovery[k]; const pct = r ? r.pct : 1; const st = pct >= 1 ? "ok" : pct >= 0.7 ? "mid" : "low";
@@ -2097,6 +2113,19 @@ function RecoveryTab({ d }) {
       </Card>
     </div>
   );
+}
+
+/* 회복 신체도: 부위 색 = 회복 상태. 누르면 그 부위 이름·위치·회복 */
+const recCol = (pct) => (pct >= 1 ? "var(--ok)" : pct >= 0.7 ? "var(--z3)" : "var(--z5)");
+function RecoveryMap({ recovery }) {
+  const [pick, setPick] = useState(null);
+  const fill = Object.fromEntries(Object.keys(MUSCLES).map((k) => [k, recCol(recovery[k] ? recovery[k].pct : 1)]));
+  const r = pick && recovery[pick], t = pick && TERMS["mu_" + pick];
+  return <div className="recmap" id="rec-map">
+    <BodyMap fill={fill} on={pick} onPick={(k) => setPick(pick === k ? null : k)} />
+    <p className="small muted recmap-leg"><i style={{ background: "var(--ok)" }} />준비됨 <i style={{ background: "var(--z3)" }} />거의 회복 <i style={{ background: "var(--z5)" }} />회복 중 · 부위를 누르면 설명</p>
+    {pick && <div className="recmap-pick" id="rec-pick"><b>{t.t}</b> <span className="num">{Math.round((r ? r.pct : 1) * 100)}%</span><p className="small">{t.d}</p></div>}
+  </div>;
 }
 
 /* ───────── 근거 · 구조 시트 ───────── */
@@ -3651,6 +3680,53 @@ const MASTER_TAB = ["master", "마스터"];
 const SUBTABS = { schedule: [["schedule", "캘린더"], ["assign", "과제"]], member: [["member", "내 정보"], ["trainers", "내 강사"]], memberT: [["member", "회원"], ["usage", "소진률"], ["inbox", "문의"]] };
 const PARENT = { assign: "schedule", trainers: "member", usage: "member", inbox: "member" };
 const ANA = [["heart", "심박"], ["recovery", "회복"]];
+/* 처음 쓰는 사람용 사용법 (첫 로그인 때 한 번 물어봄). 탭을 하나씩 열어 보여 주고, 하든 안 하든 마지막에 안내서 위치를 알려 줌 */
+const TOUR_KEY = KEY + ".tour";
+const tourDone = (id) => { const v = lsGet(TOUR_KEY) || ""; return v === "*" || v.split(",").includes(id); };
+const tourMark = (id) => { const v = lsGet(TOUR_KEY) || ""; if (v !== "*" && !v.split(",").includes(id)) lsSet(TOUR_KEY, (v ? v + "," : "") + id); };
+const TOUR_STEPS = {
+  member: [
+    ["home", "홈", "오늘 수업·과제와 부위별 회복 상태, 최근 인바디를 한눈에 봐요."],
+    ["schedule", "일정", "강사가 잡은 수업을 캘린더로 보고, 빈 시간에 수업을 요청하거나 취소를 요청해요. ‘과제’에서는 강사가 준 운동을 하고 도장을 받아요."],
+    ["workout", "운동", "‘기록하기’에서 헬스·필라테스·유산소를 적어요. 세트마다 무게·횟수와 RIR(몇 번 더 할 수 있었는지)을 적으면 1RM과 회복이 자동으로 계산돼요."],
+    ["nutrition", "영양", "목표(다이어트·린매스업 등)에 맞는 하루 열량과 탄수화물·단백질·지방 양을 알려 줘요."],
+    ["stats", "분석", "심박 존과 부위별 회복을 봐요. 회복은 신체 그림에 색으로 표시되고, 부위를 누르면 어디 근육인지 알려 줘요."],
+    ["member", "내 정보", "키·체중 같은 인바디 기록과 내 강사(연결·채팅·강사 찾기)를 관리해요."],
+  ],
+  trainer: [
+    ["home", "홈", "오늘 수업, 재등록이 다가온 회원, 회원 기록 요약을 한눈에 봐요."],
+    ["schedule", "일정", "수업·보강을 잡고(빈 칸 누르기, 한 달 일괄 잡기), 회원 요청을 처리해요. ‘과제’에서 회원에게 운동 과제를 줘요."],
+    ["member", "회원", "회원을 추가하면 초대 코드가 생겨요. 수업 개설, 소진률·재등록 예정, 문의·채팅도 여기서 봐요."],
+    ["workout", "운동", "고른 회원의 운동을 기록해요. 세트마다 무게·횟수·RIR을 적으면 1RM과 회복이 자동으로 계산돼요."],
+    ["nutrition", "영양", "회원 목표에 맞는 하루 열량과 탄단지를 계산해요."],
+    ["stats", "분석", "회원의 심박 존과 부위별 회복(신체 그림)을 봐요."],
+  ],
+};
+function Tour({ role, go, onDone }) {
+  const steps = TOUR_STEPS[role === "member" ? "member" : "trainer"];
+  const [i, setI] = useState(-1); // -1 물어보기, 0..n-1 탭 설명, n 안내서 위치
+  const n = steps.length;
+  useEffect(() => { if (i >= 0 && i < n) go(steps[i][0], "list"); if (i === n) go("home"); }, [i]);
+  useBack(() => (i > 0 && i < n ? setI(i - 1) : i === n ? onDone() : setI(n)));
+  const guide = role === "member" ? "회원용 안내서" : "강사용 안내서";
+  return (
+    <div className={"tour" + (i < 0 ? " ask" : "")} id="tour" role="dialog" aria-label="앱 사용법">
+      {i < 0 ? <>
+        <b>Crack GYM에 오신 걸 환영해요</b>
+        <p className="small">처음이라면 화면을 하나씩 짧게 둘러볼까요? 1분이면 끝나요.</p>
+        <div className="row"><button className="btn" id="tour-yes" onClick={() => setI(0)}>둘러보기</button><button className="btn ghost" id="tour-no" onClick={() => setI(n)}>괜찮아요</button></div>
+      </> : i < n ? <>
+        <div className="row between"><b>{steps[i][1]}</b><span className="small muted">{i + 1} / {n}</span></div>
+        <p className="small">{tx(steps[i][2])}</p>
+        <div className="row nowrap"><button className="btn ghost small" id="tour-skip" onClick={() => setI(n)}>그만 보기</button><span className="grow" />{i > 0 && <button className="btn ghost small" onClick={() => setI(i - 1)}>이전</button>}<button className="btn small" id="tour-next" onClick={() => setI(i + 1)}>다음</button></div>
+      </> : <>
+        <b>사용법이 궁금할 땐 여기서</b>
+        <p className="small" id="tour-guide">오른쪽 위 <span className="tour-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d={ICONS.member} /></svg></span> 사람 아이콘을 누르면 아래쪽에 <b>{guide}</b>와 <b>용어집</b>이 있어요. 이 둘러보기도 거기서 다시 볼 수 있어요. 화면에서 밑줄 친 용어는 누르면 바로 설명이 나와요.</p>
+        <div className="row"><button className="btn" id="tour-done" onClick={onDone}>시작하기</button></div>
+      </>}
+    </div>
+  );
+}
 const ICONS = {
   home: "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
   member: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-8 9a8 8 0 0 1 16 0",
@@ -3823,6 +3899,8 @@ function App() {
     }); } catch (e) { return; }
     return () => { Promise.resolve(hd).then((h) => h && h.remove && h.remove()).catch(() => {}); };
   }, []);
+  const [tour, setTour] = useState(false);
+  useEffect(() => { const f = () => setTour(true); window.addEventListener("tempt-tour", f); return () => window.removeEventListener("tempt-tour", f); }, []);
   // 안내서·용어집 창
   const [doc, setDoc] = useState(null);
   useEffect(() => { const f = (e) => setDoc(e.detail); window.addEventListener("tempt-doc", f); return () => window.removeEventListener("tempt-doc", f); }, []);
@@ -3892,6 +3970,7 @@ function App() {
   const unread = notes.filter((n) => !n.read).length;
   useBillingReturn(srv, alertMsg);
   const locked = !!srv && role === "trainer" && !srv.master && !subState(profile.sub_until).on;
+  const tourOn = !locked && (tour || (!!srv && !tourDone(userId)));
   const quota = srv && role === "trainer" && !srv.master ? quotaOf(db, userId, profile.plan, false) : null;
   const openNote = (n) => {
     setBell(false);
@@ -3975,6 +4054,7 @@ function App() {
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[k]} /></svg><span>{l}</span></button>)}
         </nav>}
         {refs && <Sheet ids={refs.ids} onClose={() => setRefs(null)} />}
+        {tourOn && <Tour role={role} go={go} onDone={() => { if (userId) tourMark(userId); setTour(false); }} />}
         {doc && <DocViewer path={doc} onClose={() => setDoc(null)} />}
         {bell && srv && <NotifySheet notes={notes} onClose={() => setBell(false)} onGo={openNote} />}
         {acct && <AccountSheet onClose={() => setAcct(false)} cfg={cfg} saveCfg={saveCfg} srv={srv} sync={sync} flush={flush} local={mode === "local"} goLogin={goLogin} logout={logout} deleted={deleted} localData={localData} importLocal={importLocal} />}

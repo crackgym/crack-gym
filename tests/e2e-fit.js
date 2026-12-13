@@ -47,7 +47,7 @@ async function open(browser, tag, opts = PHONE) {
   const ctx = await browser.newContext(opts); await setup(ctx);
   const p = await ctx.newPage(); PAGES.push([tag, p]); p.on("pageerror", (e) => errors.push(tag + " " + e.message));
   p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errors.push(tag + " console " + m.text()); });
-  await ctx.addInitScript((k) => { localStorage.setItem("temptfit.v1.server", JSON.stringify({ url: "https://test.supabase.co", key: k })); }, ANON);
+  await ctx.addInitScript((k) => { localStorage.setItem("temptfit.v1.server", JSON.stringify({ url: "https://test.supabase.co", key: k })); if (!sessionStorage.getItem("cg-tour")) localStorage.setItem("temptfit.v1.tour", "*"); }, ANON);
   await p.goto(FILE);
   await p.waitForSelector("text=로그인 없이 이 기기에서만 쓰기");
   return p;
@@ -241,6 +241,22 @@ async function overflowCheck(p, tag) {
   const muid = (await q1("select id from profiles where display_name='박회원'"))[0].id;
   ok((await q1("select user_id from members where id=$1", [mid]))[0].user_id === muid, "초대 코드로 강사와 연결");
   ok((await count(`notifications where user_id='${tid}' and kind='link'`)) === 1, "강사에게 연결 알림");
+
+  // 첫 로그인 사용법: 할지 묻기 → 탭 둘러보기 → 안내서 위치. 한 번 끝나면 다시 안 뜸, 계정 창에서 다시 보기
+  await M.evaluate(() => { sessionStorage.setItem("cg-tour", "1"); localStorage.removeItem("temptfit.v1.tour"); });
+  await M.reload(); await M.waitForSelector("#tour-yes");
+  ok((await M.textContent("#tour")).includes("둘러볼까요"), "첫 로그인: 사용법 둘러볼지 물어봄");
+  await M.click("#tour-yes"); await M.waitForSelector("#tour-next");
+  const seen = [];
+  for (let i = 0; i < 6; i++) { seen.push(await M.$eval("nav button.on", (b) => b.dataset.tab)); await M.click("#tour-next"); await wait(150); }
+  ok(seen.join() === "home,schedule,workout,nutrition,stats,member", "둘러보기: 탭을 하나씩 열며 설명 " + seen.join());
+  ok((await M.textContent("#tour-guide")).includes("회원용 안내서") && (await M.textContent("#tour-guide")).includes("용어집"), "마지막: 안내서·용어집 위치 안내");
+  await shot(M, "m-tour-guide");
+  await M.click("#tour-done"); await M.reload(); await M.waitForSelector("nav.nav"); await wait(400);
+  ok(!(await M.$("#tour")), "한 번 끝내면 다시 안 뜸");
+  await M.click('button[aria-label="계정과 저장 상태"]'); await M.click("#acct-tour"); await M.waitForSelector("#tour-no");
+  await M.click("#tour-no"); ok(!!(await M.$("#tour-guide")), "‘괜찮아요’를 눌러도 안내서 위치는 알려 줌");
+  await M.click("#tour-done"); await M.evaluate(() => sessionStorage.removeItem("cg-tour"));
   await tab(M, "trainers"); await M.waitForSelector('[data-trainer="김코치"]');
   ok(!(await M.$$eval("#sub-member > .seg button", (b) => b.map((x) => x.textContent))).includes("소진률") && !(await M.$("#usage-list")) && !(await M.$("#renew-home")), "회원 계정에는 소진률 화면·재등록 카드 없음");
   ok((await M.textContent('[data-trainer="김코치"]')).includes("남은 세션 9회"), "회원 강사 탭: 연결된 강사 목록 + 남은 세션");

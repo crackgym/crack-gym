@@ -52,7 +52,7 @@ async function open(browser, tag, native) {
     return route.fulfill({ status: 200, body: "" });
   });
   if (native) await ctx.addInitScript(FAKE_NATIVE);
-  await ctx.addInitScript((k) => { localStorage.setItem("temptfit.v1.server", JSON.stringify({ url: "https://test.supabase.co", key: k })); }, ANON);
+  await ctx.addInitScript((k) => { localStorage.setItem("temptfit.v1.server", JSON.stringify({ url: "https://test.supabase.co", key: k })); if (!sessionStorage.getItem("cg-tour")) localStorage.setItem("temptfit.v1.tour", "*"); }, ANON);
   const p = await ctx.newPage();
   p.on("pageerror", (e) => errors.push(tag + " " + e.message));
   p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errors.push(tag + " console " + m.text()); });
