@@ -1,11 +1,11 @@
-// TEMPT FIT e2e: 강사 → 회원 연결 → 수업 개설 · 일정(일간/주간/월간/일괄) · 요청 · 노쇼 · 과제 도장 · 알림 · 마스터 구독
+// Crack GYM e2e: 강사 → 회원 연결 → 수업 개설 · 일정(일간/주간/월간/일괄) · 요청 · 노쇼 · 과제 도장 · 알림 · 마스터 구독
 // 실행: TZ=Asia/Seoul node tests/e2e-fit.js [스크린샷 폴더]   (로컬 Postgres 16 + test-supabase-shim.sql 먼저)
 const { chromium } = require("playwright");
 const fs = require("fs");
 const path = require("path");
 const { handle, pool, ANON } = require("./fake");
 const ROOT = path.resolve(__dirname, "..");
-const FILE = "file://" + ROOT + "/app/tempt-fit.html";
+const FILE = "file://" + ROOT + "/app/crackgym.html";
 const SHOTS = process.argv[2] || "/tmp/fitshots";
 fs.mkdirSync(SHOTS, { recursive: true });
 const NM = ROOT + "/node_modules/";
@@ -47,7 +47,7 @@ async function open(browser, tag, opts = PHONE) {
   const ctx = await browser.newContext(opts); await setup(ctx);
   const p = await ctx.newPage(); PAGES.push([tag, p]); p.on("pageerror", (e) => errors.push(tag + " " + e.message));
   p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errors.push(tag + " console " + m.text()); });
-  await ctx.addInitScript((k) => { localStorage.setItem("temptfit.v1.server", JSON.stringify({ url: "https://test.supabase.co", key: k })); if (!sessionStorage.getItem("cg-tour")) localStorage.setItem("temptfit.v1.tour", "*"); }, ANON);
+  await ctx.addInitScript((k) => { localStorage.setItem("crackgym.v1.server", JSON.stringify({ url: "https://test.supabase.co", key: k })); if (!sessionStorage.getItem("cg-tour")) localStorage.setItem("crackgym.v1.tour", "*"); }, ANON);
   await p.goto(FILE);
   await p.waitForSelector("text=로그인 없이 이 기기에서만 쓰기");
   return p;
@@ -243,7 +243,7 @@ async function overflowCheck(p, tag) {
   ok((await count(`notifications where user_id='${tid}' and kind='link'`)) === 1, "강사에게 연결 알림");
 
   // 첫 로그인 사용법: 할지 묻기 → 탭 둘러보기 → 안내서 위치. 한 번 끝나면 다시 안 뜸, 계정 창에서 다시 보기
-  await M.evaluate(() => { sessionStorage.setItem("cg-tour", "1"); localStorage.removeItem("temptfit.v1.tour"); });
+  await M.evaluate(() => { sessionStorage.setItem("cg-tour", "1"); localStorage.removeItem("crackgym.v1.tour"); });
   await M.reload(); await M.waitForSelector("#tour-yes");
   ok((await M.textContent("#tour")).includes("둘러볼까요"), "첫 로그인: 사용법 둘러볼지 물어봄");
   await M.click("#tour-yes"); await M.waitForSelector("#tour-next");

@@ -4,7 +4,7 @@
 const { chromium } = require("playwright");
 const fs = require("fs"); const path = require("path");
 const { handle, pool, ANON } = require("./fake");
-const ROOT = path.resolve(__dirname, ".."); const FILE = "file://" + ROOT + "/app/tempt-fit.html";
+const ROOT = path.resolve(__dirname, ".."); const FILE = "file://" + ROOT + "/app/crackgym.html";
 const OUT = process.argv[2]; fs.mkdirSync(OUT, { recursive: true });
 const NM = ROOT + "/node_modules/";
 const LIBS = { "react.production.min.js": NM + "react/umd/react.production.min.js", "react-dom.production.min.js": NM + "react-dom/umd/react-dom.production.min.js", "supabase.js": NM + "@supabase/supabase-js/dist/umd/supabase.js" };
@@ -24,7 +24,7 @@ const KIND = process.argv[3] || "ios";
 const PHONE = { viewport: KIND === "android" ? { width: 440, height: 880 } : { width: 440, height: 956 }, deviceScaleFactor: KIND === "android" ? 2.5 : 3, isMobile: true, hasTouch: true, timezoneId: "Asia/Seoul", locale: "ko-KR" };
 async function open(browser) { const ctx = await browser.newContext(PHONE); await setup(ctx); const p = await ctx.newPage(); p.on("pageerror", (e) => console.log("PAGEERR", e.message));
   await ctx.addInitScript(() => { window.Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios", registerPlugin: () => ({ checkPermissions: async () => ({ receive: "denied" }), addListener: async () => ({}) }) }; });
-  await ctx.addInitScript((k) => { localStorage.setItem("temptfit.v1.server", JSON.stringify({ url: "https://test.supabase.co", key: k })); if (!sessionStorage.getItem("cg-tour")) localStorage.setItem("temptfit.v1.tour", "*"); }, ANON);
+  await ctx.addInitScript((k) => { localStorage.setItem("crackgym.v1.server", JSON.stringify({ url: "https://test.supabase.co", key: k })); if (!sessionStorage.getItem("cg-tour")) localStorage.setItem("crackgym.v1.tour", "*"); }, ANON);
   await p.goto(FILE); await p.waitForSelector("text=로그인 없이 이 기기에서만 쓰기"); return p; }
 async function signup(p, role, name, email) { await p.click(".authwrap .seg >> text=가입"); await p.click(`.authwrap .seg button:has-text("${role}")`);
   await p.fill("#a-name", name); await p.fill("#a-email", email); await p.fill("#a-pw", "secret12"); await p.click("button[type=submit]"); await p.waitForSelector("nav.nav, #trainer-lock"); }

@@ -1,4 +1,4 @@
--- TEMPT FIT · Supabase 데이터베이스 설정
+-- Crack GYM · Supabase 데이터베이스 설정
 -- 사용법: Supabase 대시보드 > SQL Editor > New query 에 이 파일 전체를 붙여넣고 Run.
 -- 새 프로젝트에 한 번 실행하면 되고, 여러 번 실행해도 안전합니다(기존 데이터는 그대로 두고 규칙만 다시 적용).
 --

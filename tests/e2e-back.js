@@ -5,7 +5,7 @@ const { chromium } = require("playwright");
 const fs = require("fs");
 const path = require("path");
 const ROOT = path.resolve(__dirname, "..");
-const FILE = "file://" + ROOT + "/app/tempt-fit.html";
+const FILE = "file://" + ROOT + "/app/crackgym.html";
 const SHOTS = process.argv[2] || "/tmp/backshots";
 fs.mkdirSync(SHOTS, { recursive: true });
 const NM = ROOT + "/node_modules/";
@@ -29,7 +29,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   });
   await ctx.addInitScript(() => {
     if (window !== window.top) return;
-    localStorage.setItem("temptfit.v1.localOnly", "1");
+    localStorage.setItem("crackgym.v1.localOnly", "1");
     window.__back = []; window.__exit = 0;
     window.Capacitor = {
       isNativePlatform: () => true,

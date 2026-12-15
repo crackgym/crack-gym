@@ -1,8 +1,8 @@
 # Crack GYM
 
-회원과 강사를 잇는 PT 앱. 강사가 회원을 등록해 초대 코드로 연결하고, 수업 개설(세션 수·소진 기한), 일정(일간·주간·월간·여러 날 한꺼번에), 회원 요청(수업 일정·취소), 노쇼, 과제(도장), 알림을 관리합니다. 인바디·운동 기록·심박·영양·회복 가이드는 TEMPT PT 키트에서 이어받았습니다.
+회원과 강사를 잇는 PT 앱. 강사가 회원을 등록해 초대 코드로 연결하고, 수업 개설(세션 수·소진 기한), 일정(일간·주간·월간·여러 날 한꺼번에), 회원 요청(수업 일정·취소), 노쇼, 과제(도장), 알림을 관리합니다. 인바디·운동 기록·심박·영양·회복 가이드는 기존 PT 키트에서 이어받았습니다.
 
-- 앱: React 18 단일 파일 `app/app.jsx` → `node build/build.mjs app/` → `app/tempt-fit.html` + `docs/index.html`
+- 앱: React 18 단일 파일 `app/app.jsx` → `node build/build.mjs app/` → `app/crackgym.html` + `docs/index.html`
 - 서버: Supabase (로그인 + Postgres + Storage). `supabase/schema.sql` 하나로 새 서버 구성 (다시 실행해도 안전)
 - 공개: GitHub Pages, `main` 브랜치의 `/docs` 폴더
 
@@ -24,7 +24,7 @@
 
 ```bash
 npm i
-node build/build.mjs app/              # app/tempt-fit.html, docs/index.html
+node build/build.mjs app/              # app/crackgym.html, docs/index.html
 python3 manual-src/build_manual.py     # docs/guide/member.html, trainer.html
 python3 manual-src/glossary-src/make.py  # docs/guide/glossary.html
 ```
