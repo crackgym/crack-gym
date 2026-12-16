@@ -43,14 +43,14 @@ create table if not exists public.member_aliases (
   member_id text not null references public.members(id) on delete cascade
 );
 
--- 처음 한 번: 지금까지의 하나뿐인 센터를 "TEMPT PT" 센터로 옮김 (가입 코드도 그대로)
+-- 처음 한 번: 지금까지의 하나뿐인 센터를 "Crack GYM" 센터로 옮김 (가입 코드도 그대로)
 do $$
 declare c uuid;
 begin
   if not exists (select 1 from public.centers) then
     insert into public.centers (name, admin_code, trainer_code)
-      select 'TEMPT PT', admin_code, trainer_code from public.gym_settings where id = 1 returning id into c;
-    if c is null then insert into public.centers (name) values ('TEMPT PT') returning id into c; end if;
+      select 'Crack GYM', admin_code, trainer_code from public.gym_settings where id = 1 returning id into c;
+    if c is null then insert into public.centers (name) values ('Crack GYM') returning id into c; end if;
     insert into public.center_staff (center_id, user_id, role)
       select c, id, role from public.profiles where role in ('admin', 'trainer') on conflict do nothing;
     -- 혼자 쓰던 회원(본인 계정, 담당 없음)은 개인 회원, 나머지는 모두 이 센터 회원

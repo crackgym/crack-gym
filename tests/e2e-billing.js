@@ -5,7 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const { handle, pool, ANON, toss, billing, log } = require("./fake");
 const ROOT = path.resolve(__dirname, "..");
-const FILE = "http://app.test/tempt-fit.html"; // file://는 주소가 바뀌면 저장소가 가끔 비워져서 http로
+const FILE = "http://app.test/crackgym.html"; // file://는 주소가 바뀌면 저장소가 가끔 비워져서 http로
 const SHOTS = process.argv[2] || "/tmp/billshots";
 fs.mkdirSync(SHOTS, { recursive: true });
 const NM = ROOT + "/node_modules/";
@@ -51,7 +51,7 @@ async function open(browser, tag) {
   const ctx = await browser.newContext(PHONE); await setup(ctx);
   const p = await ctx.newPage(); PAGES.push([tag, p]); p.on("pageerror", (e) => errors.push(tag + " " + e.message));
   p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errors.push(tag + " console " + m.text()); });
-  await ctx.addInitScript((k) => { localStorage.setItem("temptfit.v1.server", JSON.stringify({ url: "https://test.supabase.co", key: k })); if (!sessionStorage.getItem("cg-tour")) localStorage.setItem("temptfit.v1.tour", "*"); window.CG_TOSS_CK = "test_ck_fake"; }, ANON);
+  await ctx.addInitScript((k) => { localStorage.setItem("crackgym.v1.server", JSON.stringify({ url: "https://test.supabase.co", key: k })); if (!sessionStorage.getItem("cg-tour")) localStorage.setItem("crackgym.v1.tour", "*"); window.CG_TOSS_CK = "test_ck_fake"; }, ANON);
   await p.goto(FILE);
   await p.waitForSelector("text=로그인 없이 이 기기에서만 쓰기");
   return p;

@@ -191,7 +191,7 @@ begin
     select id into c1 from public.centers order by created_at limit 1;
     select coalesce((select id from public.profiles where is_master order by created_at limit 1),
       (select user_id from public.center_staff where center_id = c1 and role = 'admin' order by created_at limit 1)) into owner;
-    -- 기본 운동 → 첫 센터(TEMPT PT)의 기본 운동, 관리자(마스터) 소유. id는 그대로라 지난 기록이 그대로 이어짐
+    -- 기본 운동 → 첫 센터(Crack GYM)의 기본 운동, 관리자(마스터) 소유. id는 그대로라 지난 기록이 그대로 이어짐
     if c1 is not null then
       update public.exercises set center_id = c1, is_base = true, created_by = owner where created_by is null and center_id is null;
     end if;

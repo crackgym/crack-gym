@@ -369,7 +369,12 @@ function sampleDB() {
 }
 
 /* ───────── 저장소 (단일 원천) ───────── */
-const KEY = "temptfit.v1";
+const KEY = "crackgym.v1";
+// 예전 이름(temptfit.v1·tempt.cat)으로 기기에 저장된 값을 새 이름으로 한 번 옮김
+[() => localStorage, () => sessionStorage].forEach((get) => { try { const st = get(), ks = []; for (let i = 0; i < st.length; i++) ks.push(st.key(i));
+  const mv = (o, n) => { if (st.getItem(n) === null) st.setItem(n, st.getItem(o)); st.removeItem(o); };
+  ks.forEach((k) => { if (k && k.startsWith("temptfit.v1")) mv(k, "crackgym.v1" + k.slice(11)); else if (k === "tempt.cat") mv(k, "crackgym.cat"); });
+} catch (e) {} });
 const Store = createContext(null);
 function loadDB() {
   try { const raw = localStorage.getItem(KEY); if (raw) { const x = JSON.parse(raw); if (!x.exercises) x.exercises = DEFAULT_EXERCISES.map((e) => ({ ...e }));
@@ -405,7 +410,7 @@ function useBack(fn, on = true) {
   }, [on]);
 }
 /* 안내서·용어집·약관을 앱 안 창으로 열기 (스토어 앱은 앱에 같이 넣은 파일, 웹은 같은 사이트 파일). 창 밖으로 나가지 않아 뒤로가기로 돌아옴 */
-const openDoc = (path) => { try { window.dispatchEvent(new CustomEvent("tempt-doc", { detail: path })); } catch (e) {} };
+const openDoc = (path) => { try { window.dispatchEvent(new CustomEvent("crackgym-doc", { detail: path })); } catch (e) {} };
 function DocLink({ path, inApp = STORE_APP, children, ...rest }) {
   return <a href={webUrl(path)} target="_blank" rel="noopener" {...rest} onClick={inApp ? (e) => { e.preventDefault(); e.stopPropagation(); openDoc(path); } : undefined}>{children}</a>;
 }
@@ -645,7 +650,7 @@ function AuthScreen({ sb, onLocal, onSettings }) {
   };
   return (
     <div className="app">
-      <header className="top"><div className="brand"><img src={window.TEMPT_MARK} alt="" className="mark" /><div className="wm"><b>Crack</b><small>GYM</small></div></div></header>
+      <header className="top"><div className="brand"><img src={window.CRACKGYM_MARK} alt="" className="mark" /><div className="wm"><b>Crack</b><small>GYM</small></div></div></header>
       <main className="main">
         <div className="stack authwrap">
           <Card title={tab === "in" ? "로그인" : "회원가입"} right={<Seg value={tab} options={[["in", "로그인"], ["up", "가입"]]} onChange={(v) => { setTab(v); setMsg(null); }} small />}>
@@ -841,7 +846,7 @@ function AccountSheet({ onClose, cfg, saveCfg, srv, sync, flush, local, goLogin,
               <DocLink className="btn small" path="guide/trainer.html">강사용 안내서 열기</DocLink>
               <DocLink className="btn ghost small" path="guide/member.html">회원용 안내서</DocLink></>}
           </div>
-          <div className="row wrap" style={{ marginTop: 8 }}><button className="btn ghost small" id="acct-tour" onClick={() => { onClose(); window.dispatchEvent(new CustomEvent("tempt-tour")); }}>앱 사용법 다시 보기</button></div>
+          <div className="row wrap" style={{ marginTop: 8 }}><button className="btn ghost small" id="acct-tour" onClick={() => { onClose(); window.dispatchEvent(new CustomEvent("crackgym-tour")); }}>앱 사용법 다시 보기</button></div>
           <div className="row wrap" style={{ marginTop: 8 }}><DocLink id="acct-glossary" className="btn ghost small" path="guide/glossary.html">용어집 · RIR, 1RM, 기초대사량 등</DocLink></div>
           <p className="small muted">{srv.profile.role === "member" ? "가입, 강사 연결, 일정·과제, 기록 보기·남기기를 순서대로 설명해요." : "회원 등록·초대 코드, 수업 개설, 일정, 과제, 운동 기록을 설명해요. 회원에게 보여 줄 회원용 안내서도 있어요."} 앱에서 점선 밑줄이 있는 용어는 누르면 짧은 설명이 떠요.</p>
         </Card>}
@@ -1390,7 +1395,7 @@ function RecTag({ r, m }) {
   const p = PEOPLE[r.by];
   return <span className="tag src">{p && p.role === "trainer" ? p.name + " 강사" : "회원 기록"}</span>;
 }
-const alertMsg = (t) => { try { window.dispatchEvent(new CustomEvent("tempt-msg", { detail: t })); } catch (e) {} };
+const alertMsg = (t) => { try { window.dispatchEvent(new CustomEvent("crackgym-msg", { detail: t })); } catch (e) {} };
 function SessionDetail({ s, d }) {
   const { update, staff, srv } = useStore();
   const can = canEditRec(srv, s, d.m);
@@ -1408,7 +1413,7 @@ function SessionDetail({ s, d }) {
         </div>
       ))}
       {!can ? <p className="small muted noedit">{whyNoEdit(srv, s, d.m)}</p> : <div className="row">
-        <button className="btn small" data-edit-session={s.id} onClick={() => window.dispatchEvent(new CustomEvent("tempt-edit-session", { detail: s.id }))}>기록 수정</button>
+        <button className="btn small" data-edit-session={s.id} onClick={() => window.dispatchEvent(new CustomEvent("crackgym-edit-session", { detail: s.id }))}>기록 수정</button>
         {srv && <button className="btn ghost small" onClick={() => setEdit(!edit)}>{edit ? "완료" : "사진·영상 편집"}</button>}
         {!ask ? <button className="btn ghost small" onClick={() => setAsk(true)}>기록 삭제</button> : <>
           <span className="small">이 기록과 첨부 파일이 지워집니다.</span>
@@ -1427,10 +1432,10 @@ function WorkoutTab({ d, sub, setSub }) {
     const top = () => { const el = document.querySelector(".main"); if (el) el.scrollTop = 0; window.scrollTo(0, 0); };
     const on = (e) => { setEditId(e.detail); setSub("log"); top(); };
     // 일정 → 운동 기록 쓰기 (App이 회원을 바꾼 뒤 보냄)
-    window.addEventListener("tempt-edit-session", on);
-    return () => window.removeEventListener("tempt-edit-session", on);
+    window.addEventListener("crackgym-edit-session", on);
+    return () => window.removeEventListener("crackgym-edit-session", on);
   }, []);
-  useTabCmd("tempt-log-preset", (p) => { setEditId(null); setPreset(p); setSub("log"); const el = document.querySelector(".main"); if (el) el.scrollTop = 0; });
+  useTabCmd("crackgym-log-preset", (p) => { setEditId(null); setPreset(p); setSub("log"); const el = document.querySelector(".main"); if (el) el.scrollTop = 0; });
   return (
     <div className="stack">
       <Seg value={sub} options={[["cal", "캘린더"], ["log", "기록하기"], ["review", "운동 복기"], ["calc", "1RM 계산"]]} onChange={setSub} />
@@ -1495,8 +1500,8 @@ function CalendarView({ d, onAdd }) {
 
 function ReviewView({ d }) {
   const [view, setView] = useState("review");
-  const [cat, setCat] = useState(() => { try { return localStorage.getItem("tempt.cat") || "gym"; } catch (e) { return "gym"; } });
-  const pickCat = (c) => { setCat(c); try { localStorage.setItem("tempt.cat", c); } catch (e) {} };
+  const [cat, setCat] = useState(() => { try { return localStorage.getItem("crackgym.cat") || "gym"; } catch (e) { return "gym"; } });
+  const pickCat = (c) => { setCat(c); try { localStorage.setItem("crackgym.cat", c); } catch (e) {} };
   return (
     <>
       <div id="rv-cat"><Seg value={cat} options={CATS} onChange={pickCat} /></div>
@@ -2500,7 +2505,7 @@ function ScheduleTab() {
   const [quick, setQuick] = useState(null); // 빈 칸 터치 {date, time}
   const [bulk, setBulk] = useState(null);   // 일괄 잡기 {memberId}
   useEffect(() => { lsSet(KEY + ".calview", view); }, [view]);
-  useTabCmd("tempt-cal", (x) => { if (x.date) setDate(x.date); if (x.view) setView(x.view); if (x.open) setOpen(x.open); if (x.bulk) setBulk(x.bulk); });
+  useTabCmd("crackgym-cal", (x) => { if (x.date) setDate(x.date); if (x.view) setView(x.view); if (x.open) setOpen(x.open); if (x.bulk) setBulk(x.bulk); });
   const pending = (db.requests || []).filter((r) => r.status === "pending" && (role === "member" ? mine.has(r.memberId) : r.trainerId === srv.user.id));
   const range = view === "day" ? [date, date] : view === "week" ? [mondayOf(date), addDays(mondayOf(date), 6)] : [date.slice(0, 8) + "01", iso(new Date(+date.slice(0, 4), +date.slice(5, 7), 0))];
   const shift = (n) => setDate(view === "day" ? addDays(date, n) : view === "week" ? addDays(date, 7 * n) : iso(new Date(+date.slice(0, 4), +date.slice(5, 7) - 1 + n, 1)));
@@ -2695,7 +2700,7 @@ function ScheduleSheet({ id, draft, onClose }) {
   const del = async () => { setBusy(true); const ok = await runSrv(srv, () => srv.sb.from("schedules").delete().eq("id", s0.id)); setBusy(false); if (ok) { alertMsg(s0.kind === "lesson" && past ? "일정을 지웠어요. 소진된 세션이 복구됐어요." : "일정을 지웠어요."); onClose(); } };
   const askCancel = async () => { setBusy(true); const ok = await runSrv(srv, () => srv.sb.from("requests").insert({ kind: "cancel", schedule_id: s0.id, member_id: s0.memberId, trainer_id: s0.trainerId, reason: reason.trim() })); setBusy(false); if (ok) { alertMsg("취소 요청을 보냈어요. 강사가 확인하면 알려 드려요."); setAsk(null); } };
   const withdraw = async () => { setBusy(true); await runSrv(srv, () => srv.sb.from("requests").delete().eq("id", myReq.id)); setBusy(false); };
-  const toLog = () => { window.dispatchEvent(new CustomEvent("tempt-go", { detail: { tab: "workout", log: { memberId: s0.memberId, preset: { date: dayOf(s0.at), time: hm(s0.at), entries: s0.plan || [], trainerIds: [s0.trainerId], note: s0.note || "", scheduleId: s0.id } } } })); onClose(); };
+  const toLog = () => { window.dispatchEvent(new CustomEvent("crackgym-go", { detail: { tab: "workout", log: { memberId: s0.memberId, preset: { date: dayOf(s0.at), time: hm(s0.at), entries: s0.plan || [], trainerIds: [s0.trainerId], note: s0.note || "", scheduleId: s0.id } } } })); onClose(); };
   const logged = s0 && db.sessions.some((x) => x.scheduleId === s0.id);
   const who = isMem ? (PEOPLE[s0.trainerId]?.name || "강사") + " 강사" : memberName(db, f.memberId) + " 회원";
   return (
@@ -2931,8 +2936,8 @@ function PackageCard({ m }) {
       {st.expired && st.remain > 0 && <p className="small warn" id="pkg-expired">소진 기한이 지났는데 세션이 {st.remain}회 남아 있어요. 기한을 연장할지 정해 주세요.</p>}
       {st.loose > 0 && <p className="small muted">개설된 수업 밖에서 잡은 수업이 {st.loose}회 있어요.</p>}
       <div className="row wrap">
-        <button className="btn ghost small" id="m-bulk" onClick={() => window.dispatchEvent(new CustomEvent("tempt-go", { detail: { tab: "schedule", cal: { bulk: { memberId: m.id } } } }))}>일정 잡기 (여러 날)</button>
-        <button className="btn ghost small" id="m-assign" onClick={() => window.dispatchEvent(new CustomEvent("tempt-go", { detail: { tab: "assign", assign: { memberId: m.id } } }))}>과제 주기</button>
+        <button className="btn ghost small" id="m-bulk" onClick={() => window.dispatchEvent(new CustomEvent("crackgym-go", { detail: { tab: "schedule", cal: { bulk: { memberId: m.id } } } }))}>일정 잡기 (여러 날)</button>
+        <button className="btn ghost small" id="m-assign" onClick={() => window.dispatchEvent(new CustomEvent("crackgym-go", { detail: { tab: "assign", assign: { memberId: m.id } } }))}>과제 주기</button>
       </div>
     </Card>
   );
@@ -2949,7 +2954,7 @@ function AssignTab() {
   // 강사: 연결된 회원의 자율학습 (보기만)
   const selfOf = useMemo(() => (isMem ? [] : (db.assignments || []).filter((a) => a.self && db.members.some((m) => m.id === a.memberId && !m.mine && (m.trainerIds || []).includes(srv.user.id)))), [db.assignments, db.members, isMem]);
   const all = isMem ? asg : asg.concat(selfOf);
-  useTabCmd("tempt-assign", (x) => {
+  useTabCmd("crackgym-assign", (x) => {
     if (x.memberId) setForm({ memberId: x.memberId });
     if (x.open) { setOpen(x.open); const t = (db.assignments || []).find((a) => a.id === x.open); if (t && !isMem) setSrc(t.self ? "self" : "sent"); }
   });
@@ -3057,9 +3062,9 @@ function AssignSheet({ a, onClose, onEdit }) {
 /* ───────── 회원: 강사 탭 (연결된 강사 목록 → 강사 프로필) ───────── */
 const TR_VIEWS = [["mine", "내 강사"], ["find", "강사 찾기"], ["chat", "채팅"]];
 function TrainersTab() {
-  const [view, setView] = useState(() => { const x = window["__tempt-trainers"]; return x && x.chat ? "chat" : lsGet(KEY + ".trv") || "mine"; });
-  const [chat, setChat] = useState(() => (window["__tempt-trainers"] || {}).chat || null);
-  useTabCmd("tempt-trainers", (x) => { if (x.chat) { setView("chat"); setChat(x.chat); } });
+  const [view, setView] = useState(() => { const x = window["__crackgym-trainers"]; return x && x.chat ? "chat" : lsGet(KEY + ".trv") || "mine"; });
+  const [chat, setChat] = useState(() => (window["__crackgym-trainers"] || {}).chat || null);
+  useTabCmd("crackgym-trainers", (x) => { if (x.chat) { setView("chat"); setChat(x.chat); } });
   const pick = (v) => { setView(v); setChat(null); lsSet(KEY + ".trv", v); };
   const openChat = (rid) => { setView("chat"); lsSet(KEY + ".trv", "chat"); setChat(rid); };
   return <div className="stack" id="trainers">
@@ -3384,9 +3389,9 @@ function ChatRoom({ rid, onBack }) {
 const consultLimitOf = (planId) => { const p = planOf(planId); return p ? p.consult : 0; };
 function InboxTab() {
   const { srv } = useStore();
-  const [chat, setChat] = useState(() => (window["__tempt-inbox"] || {}).chat || null);
+  const [chat, setChat] = useState(() => (window["__crackgym-inbox"] || {}).chat || null);
   const [list, setList] = useState(null), [quota, setQuota] = useState(null), [busy, setBusy] = useState(false), [k, setK] = useState(0);
-  useTabCmd("tempt-inbox", (x) => { if (x.chat) setChat(x.chat); });
+  useTabCmd("crackgym-inbox", (x) => { if (x.chat) setChat(x.chat); });
   const load = async () => {
     const [a, b] = await Promise.all([srv.sb.rpc("consult_inbox"), srv.sb.rpc("consult_quota")]);
     if (!a.error) setList(a.data || []); if (!b.error) setQuota(b.data);
@@ -3890,7 +3895,7 @@ function App() {
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n;
     while ((n = w.nextNode())) { const v = n.nodeValue; if (/\d[–-]\d/.test(v)) { const nv = v.replace(/(\d)([–-])(?=\d)/g, "$1$2⁠"); if (nv !== v) n.nodeValue = nv; } }
   });
-  useEffect(() => { const f = (e) => { setToast(e.detail); setTimeout(() => setToast(""), 3500); }; window.addEventListener("tempt-msg", f); return () => window.removeEventListener("tempt-msg", f); }, []);
+  useEffect(() => { const f = (e) => { setToast(e.detail); setTimeout(() => setToast(""), 3500); }; window.addEventListener("crackgym-msg", f); return () => window.removeEventListener("crackgym-msg", f); }, []);
   const [db, setDB] = useState(loadDB);
   const [sync, setSync] = useState({ state: "idle" });
   const [tab, setTab] = useState(() => lsGet(KEY + ".tab") || "home");
@@ -4033,20 +4038,20 @@ function App() {
     return () => { Promise.resolve(hd).then((h) => h && h.remove && h.remove()).catch(() => {}); };
   }, []);
   const [tour, setTour] = useState(false);
-  useEffect(() => { const f = () => setTour(true); window.addEventListener("tempt-tour", f); return () => window.removeEventListener("tempt-tour", f); }, []);
+  useEffect(() => { const f = () => setTour(true); window.addEventListener("crackgym-tour", f); return () => window.removeEventListener("crackgym-tour", f); }, []);
   // 안내서·용어집 창
   const [doc, setDoc] = useState(null);
-  useEffect(() => { const f = (e) => setDoc(e.detail); window.addEventListener("tempt-doc", f); return () => window.removeEventListener("tempt-doc", f); }, []);
+  useEffect(() => { const f = (e) => setDoc(e.detail); window.addEventListener("crackgym-doc", f); return () => window.removeEventListener("crackgym-doc", f); }, []);
   // 다른 화면에서 온 이동 요청 (회원 화면 → 일정 잡기·과제 주기, 일정 → 운동 기록 쓰기)
   useEffect(() => {
     const f = (e) => {
       const x = e.detail || {};
-      if (x.log) { update((y) => { y.activeId = x.log.memberId; }); tabCmd("tempt-log-preset", x.log.preset); }
-      if (x.cal) tabCmd("tempt-cal", x.cal);
-      if (x.assign) tabCmd("tempt-assign", x.assign);
+      if (x.log) { update((y) => { y.activeId = x.log.memberId; }); tabCmd("crackgym-log-preset", x.log.preset); }
+      if (x.cal) tabCmd("crackgym-cal", x.cal);
+      if (x.assign) tabCmd("crackgym-assign", x.assign);
       if (x.tab) go(x.tab);
     };
-    window.addEventListener("tempt-go", f); return () => window.removeEventListener("tempt-go", f);
+    window.addEventListener("crackgym-go", f); return () => window.removeEventListener("crackgym-go", f);
   }, []);
   const addMember = () => {
     if (!newName.trim()) return;
@@ -4107,11 +4112,11 @@ function App() {
   const quota = srv && role === "trainer" && !srv.master ? quotaOf(db, userId, profile.plan, false) : null;
   const openNote = (n) => {
     setBell(false);
-    if (n.kind === "schedule" || n.kind === "decided" || n.kind === "request") { const s = n.ref && (db.schedules || []).find((x) => x.id === n.ref); tabCmd("tempt-cal", s ? { date: dayOf(s.at), view: "day", open: { id: s.id } } : {}); go("schedule"); }
-    else if (n.kind === "assignment" || n.kind === "submitted") { tabCmd("tempt-assign", n.ref && (db.assignments || []).some((a) => a.id === n.ref) ? { open: n.ref } : {}); go("assign"); }
+    if (n.kind === "schedule" || n.kind === "decided" || n.kind === "request") { const s = n.ref && (db.schedules || []).find((x) => x.id === n.ref); tabCmd("crackgym-cal", s ? { date: dayOf(s.at), view: "day", open: { id: s.id } } : {}); go("schedule"); }
+    else if (n.kind === "assignment" || n.kind === "submitted") { tabCmd("crackgym-assign", n.ref && (db.assignments || []).some((a) => a.id === n.ref) ? { open: n.ref } : {}); go("assign"); }
     else if (n.kind === "subreq") go("master");
-    else if (n.kind === "chat") { if (role === "member") { tabCmd("tempt-trainers", { chat: n.ref }); go("trainers"); } else { tabCmd("tempt-inbox", { chat: n.ref }); go("inbox"); } }
-    else if (n.kind === "consult") { tabCmd("tempt-inbox", {}); go("inbox"); }
+    else if (n.kind === "chat") { if (role === "member") { tabCmd("crackgym-trainers", { chat: n.ref }); go("trainers"); } else { tabCmd("crackgym-inbox", { chat: n.ref }); go("inbox"); } }
+    else if (n.kind === "consult") { tabCmd("crackgym-inbox", {}); go("inbox"); }
     else if (n.kind === "billing") setAcct(true);
     else if (n.kind === "link") { if (role === "member") go("trainers"); else if (n.ref && db.members.some((m) => m.id === n.ref)) ctx.openMember(n.ref); else go("member", "list"); }
   };
@@ -4166,7 +4171,7 @@ function App() {
     <Store.Provider value={ctx}>
       <div className="app">
         <header className="top">
-          <div className="brand"><img src={window.TEMPT_MARK} alt="" className="mark" /><div className="wm"><b>Crack</b><small>GYM</small></div></div>
+          <div className="brand"><img src={window.CRACKGYM_MARK} alt="" className="mark" /><div className="wm"><b>Crack</b><small>GYM</small></div></div>
           <div className="row nowrap">
             {srv && <button className="icon bell" id="bell" aria-label={unread ? `알림 ${unread}개` : "알림"} onClick={() => setBell(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS.bell} /></svg>{unread > 0 && <i className="badge">{unread > 9 ? "9+" : unread}</i>}</button>}
             <button className={"icon acct" + dot} aria-label="계정과 저장 상태" onClick={() => setAcct(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS.member} /></svg></button>
