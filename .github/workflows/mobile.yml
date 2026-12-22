@@ -5,7 +5,7 @@
 #   GOOGLE_SERVICES_JSON          (선택) Firebase 안드로이드 설정 파일 내용. 없으면 저장소의 mobile/android/app/google-services.json 사용
 #   ANDROID_KEYSTORE_BASE64       업로드 키(keystore)를 base64로
 #   ANDROID_KEYSTORE_PASSWORD     업로드 키 비밀번호 (별칭 crackgym-upload는 고정, 키 비밀번호도 같음)
-#   GOOGLE_SERVICE_INFO_PLIST     Firebase iOS 설정 파일 내용
+#   GOOGLE_SERVICE_INFO_PLIST     Firebase iOS 설정 파일 내용 (없으면 저장소의 mobile/ios/App/App/GoogleService-Info.plist 사용)
 #   APPLE_TEAM_ID                 애플 개발자 팀 ID (10자리)
 #   ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY   App Store Connect API 키 (.p8 내용)
 name: mobile
@@ -91,7 +91,8 @@ jobs:
           PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
         run: |
           F=mobile/ios/App/App/GoogleService-Info.plist
-          if [ -n "$PLIST" ]; then printf '%s' "$PLIST" > "$F"; else
+          if [ -n "$PLIST" ]; then printf '%s' "$PLIST" > "$F"
+          elif [ -s "$F" ]; then echo "저장소의 GoogleService-Info.plist 사용"; else
             # 비밀 값이 없을 때 빌드 확인용 빈 설정 (푸시는 안 됨)
             printf '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict></dict></plist>\n' > "$F"; fi
       - name: 빌드 확인 (시뮬레이터)
@@ -107,6 +108,7 @@ jobs:
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
         working-directory: mobile/ios/App
         run: |
+          set -o pipefail
           KEY="$RUNNER_TEMP/AuthKey.p8"; printf '%s' "$ASC_PRIVATE_KEY" > "$KEY"
           AUTH="-allowProvisioningUpdates -authenticationKeyPath $KEY -authenticationKeyID $ASC_KEY_ID -authenticationKeyIssuerID $ASC_ISSUER_ID"
           xcodebuild -project App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
