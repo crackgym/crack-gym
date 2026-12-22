@@ -135,7 +135,7 @@ async function overflowCheck(p, tag) {
   ok(appEx.length === 249 && srt(appEx) === srt(srvEx), "기본 운동 249개: 앱과 서버 내용이 같음");
   ok(new Set(appEx.map((e) => e[1].replace(/\s/g, ""))).size === 249, "기본 운동 이름이 겹치지 않음");
   ok(await T.evaluate(() => DEFAULT_EXERCISES.every((e) => e.p.length && [...e.p, ...e.s].every((k) => MUSCLES[k]) && !e.s.some((k) => e.p.includes(k)) && eqFor(e.cat).includes(e.eq))), "기본 운동마다 부위·도구가 있음");
-  ok(await T.evaluate(() => Object.keys(MUSCLES).every((k) => TERMS["mu_" + k] && (BODY.f[k] || BODY.b[k]))), "부위마다 설명과 신체도 그림이 있음 (전완 포함)");
+  ok(await T.evaluate(() => Object.keys(MUSCLES).every((k) => TERMS["mu_" + k] && (BODY.f[k] || BODY.b[k]))), "부위마다 설명과 신체도 그림이 있음 (전완·내전근 포함)");
 
   // 회원 등록 → 초대 코드
   await T.click("text=+ 회원 추가"); await T.fill("#new-name", "박회원"); await T.press("#new-name", "Enter");

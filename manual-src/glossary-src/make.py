@@ -216,6 +216,10 @@ G = [
   ["허벅지 <b>뒤쪽</b> 근육이에요.",
    "무릎을 굽히고, 숙인 상체를 일으킬 때 써요. 대표 운동: 루마니안 데드리프트, 레그 컬."],
   "회복 탭 부위별 회복·주간 볼륨, 운동 기록의 주로 쓰는 부위"),
+ ("mu_adductors","내전근","모음근 · Adductors",
+  ["허벅지 <b>안쪽</b> 근육이에요. ‘내전’은 벌린 다리를 안쪽으로 모은다는 뜻이에요.",
+   "다리를 모으고, 앉았다 일어설 때 골반과 무릎을 잡아 줘요. 대표 운동: 머신 힙 어덕션, 스모 스쿼트, 스모 데드리프트."],
+  "회복 탭 부위별 회복·주간 볼륨, 운동 기록의 주로 쓰는 부위"),
  ("mu_glutes","둔근","엉덩이 근육 · Glutes",
   ["엉덩이를 이루는 근육이에요. 가장 큰 대둔근과 옆쪽의 중둔근이 있어요.",
    "다리를 뒤로 밀고 골반을 곧게 세울 때 써요. 대표 운동: 힙 쓰러스트, 스쿼트, 데드리프트, 런지."],
@@ -251,7 +255,7 @@ G = [
 ]),
 ]
 keys=[e[0] for g in G for e in g[1]]
-need="lean bulk mu_chest mu_back mu_shoulders mu_biceps mu_triceps mu_forearms mu_quads mu_hamstrings mu_glutes mu_calves mu_abs rir rpe 1rm rm rmf volume hyper joint inbody smm bf lbm bmi ffmi ace bmr tdee act mifflin katch macro keto carni ea reds hrmax rhr hrr karvonen tanaka zone bpm vo2 lt mito interval glyco ketoflu usage pace finish renew consult".split()
+need="lean bulk mu_chest mu_back mu_shoulders mu_biceps mu_triceps mu_forearms mu_quads mu_hamstrings mu_adductors mu_glutes mu_calves mu_abs rir rpe 1rm rm rmf volume hyper joint inbody smm bf lbm bmi ffmi ace bmr tdee act mifflin katch macro keto carni ea reds hrmax rhr hrr karvonen tanaka zone bpm vo2 lt mito interval glyco ketoflu usage pace finish renew consult".split()
 assert sorted(keys)==sorted(need),(set(need)-set(keys),set(keys)-set(need))
 toc=''.join(f'<li><a href="#g{i}">{n}</a></li>' for i,(n,_) in enumerate(G))
 body=''

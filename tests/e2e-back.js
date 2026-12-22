@@ -74,7 +74,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   ok((await cur()) === "stats", "용어집 닫은 뒤 분석 탭 그대로");
   await page.click('#rec-map [data-mu="glutes"] path'); await page.waitForSelector("#rec-pick");
   ok((await page.textContent("#rec-pick")).includes("엉덩이"), "회복 신체도: 부위 누르면 이름·위치 설명");
-  ok((await page.$$("#rec-map .bm-mu")).length === 14, "회복 신체도: 앞 7·뒤 7 부위 (11개 부위)");
+  ok((await page.$$("#rec-map .bm-mu")).length === 15, "회복 신체도: 앞 8·뒤 7 부위 (12개 부위)");
   await page.evaluate(() => document.querySelector("#rec-map").scrollIntoView()); await page.screenshot({ path: SHOTS + "/recovery-map.png" });
   await page.click("#mu-desc summary"); ok((await page.textContent("#mu-desc")).includes("위팔 뒤쪽"), "회복 탭: 부위 이름 풀이 목록");
   ok((await page.textContent(".tbl-wrap:has(#rest-guide) + p")).includes("젊은 남성 21명"), "휴식 가이드: 연구 대상 구체화");

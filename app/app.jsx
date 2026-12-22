@@ -46,7 +46,7 @@ const REFS = {
 const MUSCLES = {
   chest: { name: "가슴", size: "L" }, back: { name: "등", size: "L" }, shoulders: { name: "어깨", size: "M" },
   biceps: { name: "이두", size: "S" }, triceps: { name: "삼두", size: "S" }, forearms: { name: "전완", size: "S", aux: true }, quads: { name: "대퇴사두", size: "L" },
-  hamstrings: { name: "햄스트링", size: "L" }, glutes: { name: "둔근", size: "L" }, calves: { name: "종아리", size: "S" },
+  hamstrings: { name: "햄스트링", size: "L" }, adductors: { name: "내전근", size: "L", aux: true }, glutes: { name: "둔근", size: "L" }, calves: { name: "종아리", size: "S" },
   abs: { name: "복근", size: "S" },
 };
 // aux: 다른 운동에서 늘 같이 쓰는 부위라 홈의 "10세트 미만" 안내에서는 뺌
@@ -198,8 +198,8 @@ const CATALOG = [
   ["g145", "세이프티 바 스쿼트", ["quads"], ["glutes"], "바벨"],
   ["g146", "랜드마인 스쿼트", ["quads"], ["glutes"], "바벨"],
   ["g147", "밴드 스쿼트", ["quads"], ["glutes"], "밴드"],
-  ["g148", "스모 스쿼트", ["quads"], ["glutes"], "덤벨"],
-  ["g151", "스모 데드리프트", ["glutes"], ["quads", "back"], "바벨"],
+  ["g148", "스모 스쿼트", ["quads"], ["adductors", "glutes"], "덤벨"],
+  ["g151", "스모 데드리프트", ["glutes"], ["adductors", "quads", "back"], "바벨"],
   ["g152", "싱글 레그 루마니안 데드리프트", ["hamstrings"], ["glutes", "back"], "덤벨"],
   ["g153", "덤벨 루마니안 데드리프트", ["hamstrings"], ["glutes", "back"], "덤벨"],
   ["g154", "트랩바 데드리프트", ["glutes"], ["quads", "back"], "바벨"],
@@ -214,7 +214,7 @@ const CATALOG = [
   ["g164", "머신 힙 익스텐션", ["glutes"], ["hamstrings"], "머신"],
   ["g165", "케이블 킥백 (둔근)", ["glutes"], ["hamstrings"], "케이블"],
   ["g166", "머신 힙 어브덕션", ["glutes"], [], "머신"],
-  ["g167", "머신 힙 어덕션", ["hamstrings"], [], "머신", "허벅지 안쪽(내전근) 운동이에요. 부위는 가장 가까운 햄스트링으로 계산해요."],
+  ["g167", "머신 힙 어덕션", ["adductors"], [], "머신"],
   ["g168", "밴드 클램셸", ["glutes"], [], "밴드"],
   ["g169", "밴드 사이드 워크", ["glutes"], [], "밴드"],
   ["g170", "케이블 데드리프트", ["glutes"], ["hamstrings"], "케이블"],
@@ -1196,6 +1196,7 @@ const TERMS = {
   mu_forearms: { t: "전완 (팔꿈치 아래 팔)", d: "팔꿈치와 손목 사이 근육이에요. 무언가를 꽉 쥐거나 손목을 굽히고 펼 때 써요(리스트 컬·데드행·파머스 워크)." },
   mu_quads: { t: "대퇴사두 (허벅지 앞쪽)", d: "허벅지 앞쪽의 네 갈래 근육이에요. 무릎을 펼 때 써요(스쿼트·런지·레그 익스텐션)." },
   mu_hamstrings: { t: "햄스트링 (허벅지 뒤쪽)", d: "허벅지 뒤쪽 근육이에요. 무릎을 굽히고 상체를 세울 때 써요(데드리프트·레그 컬)." },
+  mu_adductors: { t: "내전근 (허벅지 안쪽)", d: "허벅지 안쪽 근육이에요. 벌린 다리를 모으고 골반을 잡아 줄 때 써요(힙 어덕션·스모 스쿼트·스모 데드리프트)." },
   mu_glutes: { t: "둔근 (엉덩이 근육)", d: "엉덩이 근육이에요. 다리를 뒤로 밀고 골반을 세울 때 써요(힙 쓰러스트·스쿼트·데드리프트)." },
   mu_calves: { t: "종아리 (비복근·가자미근)", d: "무릎 아래 다리 뒤쪽 근육이에요. 발끝으로 설 때 써요(카프 레이즈·걷기·달리기)." },
   mu_abs: { t: "복근 (복직근·복사근)", d: "배 앞쪽과 옆쪽 근육이에요. 몸통을 굽히고 버틸 때 써요(크런치·플랭크)." },
@@ -1231,7 +1232,7 @@ function tx(s) {
 }
 /* 신체도 (앞·뒤). 직접 그린 도형, 부위 키는 MUSCLES와 같음. fill: {부위: 색}, on: 고른 부위, onPick: 누르면 */
 const BODY = { base: "<circle cx=\"60\" cy=\"18\" r=\"12\"/><rect x=\"53\" y=\"28\" width=\"14\" height=\"12\" rx=\"4\"/><path d=\"M30 44 Q60 34 90 44 L92 70 Q88 96 84 118 L80 138 Q60 146 40 138 L36 118 Q32 96 28 70 Z\"/><path d=\"M27 48 Q18 52 19 70 L17 100 Q15 118 17 134 L25 134 Q28 116 30 100 L36 70 Z\"/><path d=\"M93 48 Q102 52 101 70 L103 100 Q105 118 103 134 L95 134 Q92 116 90 100 L84 70 Z\"/><path d=\"M40 134 Q60 142 80 134 L82 150 Q80 190 76 212 L74 252 L64 252 Q62 210 60 160 Q58 210 56 252 L46 252 L44 212 Q40 190 38 150 Z\"/>", lines: { f: "<path d=\"M60 77 V117 M52 88 H68 M52 99 H68 M52 109 H68\"/>", b: "<path d=\"M60 44 V110\"/>" },
-  f: {"shoulders":"<ellipse cx=\"31\" cy=\"52\" rx=\"9\" ry=\"10\"/><ellipse cx=\"89\" cy=\"52\" rx=\"9\" ry=\"10\"/>","chest":"<path d=\"M59 47 Q46 45 38 52 Q37 66 44 71 Q53 73 59 69 Z\"/><path d=\"M61 47 Q74 45 82 52 Q83 66 76 71 Q67 73 61 69 Z\"/>","biceps":"<ellipse cx=\"26\" cy=\"78\" rx=\"6\" ry=\"14\" transform=\"rotate(8 26 78)\"/><ellipse cx=\"94\" cy=\"78\" rx=\"6\" ry=\"14\" transform=\"rotate(-8 94 78)\"/>","forearms":"<ellipse cx=\"22.5\" cy=\"113\" rx=\"5\" ry=\"16\" transform=\"rotate(4 22.5 113)\"/><ellipse cx=\"97.5\" cy=\"113\" rx=\"5\" ry=\"16\" transform=\"rotate(-4 97.5 113)\"/>","abs":"<rect x=\"51\" y=\"75\" width=\"18\" height=\"44\" rx=\"6\"/><path d=\"M45 78 Q49 96 49 118 L44 114 Q41 96 42 80 Z\"/><path d=\"M75 78 Q71 96 71 118 L76 114 Q79 96 78 80 Z\"/>","quads":"<path d=\"M42 146 Q51 142 58 150 Q59 176 55 200 Q49 206 45 200 Q39 176 42 146 Z\"/><path d=\"M78 146 Q69 142 62 150 Q61 176 65 200 Q71 206 75 200 Q81 176 78 146 Z\"/>","calves":"<path d=\"M46 214 Q50 208 54 214 Q55 230 53 244 L48 244 Q45 228 46 214 Z\"/><path d=\"M74 214 Q70 208 66 214 Q65 230 67 244 L72 244 Q75 228 74 214 Z\"/>"},
+  f: {"shoulders":"<ellipse cx=\"31\" cy=\"52\" rx=\"9\" ry=\"10\"/><ellipse cx=\"89\" cy=\"52\" rx=\"9\" ry=\"10\"/>","chest":"<path d=\"M59 47 Q46 45 38 52 Q37 66 44 71 Q53 73 59 69 Z\"/><path d=\"M61 47 Q74 45 82 52 Q83 66 76 71 Q67 73 61 69 Z\"/>","biceps":"<ellipse cx=\"26\" cy=\"78\" rx=\"6\" ry=\"14\" transform=\"rotate(8 26 78)\"/><ellipse cx=\"94\" cy=\"78\" rx=\"6\" ry=\"14\" transform=\"rotate(-8 94 78)\"/>","forearms":"<ellipse cx=\"22.5\" cy=\"113\" rx=\"5\" ry=\"16\" transform=\"rotate(4 22.5 113)\"/><ellipse cx=\"97.5\" cy=\"113\" rx=\"5\" ry=\"16\" transform=\"rotate(-4 97.5 113)\"/>","abs":"<rect x=\"51\" y=\"75\" width=\"18\" height=\"44\" rx=\"6\"/><path d=\"M45 78 Q49 96 49 118 L44 114 Q41 96 42 80 Z\"/><path d=\"M75 78 Q71 96 71 118 L76 114 Q79 96 78 80 Z\"/>","quads":"<path d=\"M42 146 Q51 142 58 150 Q59 176 55 200 Q49 206 45 200 Q39 176 42 146 Z\"/><path d=\"M78 146 Q69 142 62 150 Q61 176 65 200 Q71 206 75 200 Q81 176 78 146 Z\"/>","adductors":"<path d=\"M59.4 147 Q55 143 50 146 Q53 166 58 184 Q59.4 166 59.4 147 Z\"/><path d=\"M60.6 147 Q65 143 70 146 Q67 166 62 184 Q60.6 166 60.6 147 Z\"/>","calves":"<path d=\"M46 214 Q50 208 54 214 Q55 230 53 244 L48 244 Q45 228 46 214 Z\"/><path d=\"M74 214 Q70 208 66 214 Q65 230 67 244 L72 244 Q75 228 74 214 Z\"/>"},
   b: {"back":"<path d=\"M44 42 Q60 36 76 42 L72 56 Q60 60 48 56 Z\"/><path d=\"M40 58 Q60 64 80 58 Q83 80 74 104 Q66 112 60 112 Q54 112 46 104 Q37 80 40 58 Z\"/>","shoulders":"<ellipse cx=\"31\" cy=\"52\" rx=\"9\" ry=\"10\"/><ellipse cx=\"89\" cy=\"52\" rx=\"9\" ry=\"10\"/>","triceps":"<ellipse cx=\"25\" cy=\"79\" rx=\"6\" ry=\"14\" transform=\"rotate(8 25 79)\"/><ellipse cx=\"95\" cy=\"79\" rx=\"6\" ry=\"14\" transform=\"rotate(-8 95 79)\"/>","forearms":"<ellipse cx=\"22.5\" cy=\"113\" rx=\"5\" ry=\"16\" transform=\"rotate(4 22.5 113)\"/><ellipse cx=\"97.5\" cy=\"113\" rx=\"5\" ry=\"16\" transform=\"rotate(-4 97.5 113)\"/>","glutes":"<path d=\"M41 128 Q50 120 59 126 L59 146 Q50 152 42 146 Q38 136 41 128 Z\"/><path d=\"M79 128 Q70 120 61 126 L61 146 Q70 152 78 146 Q82 136 79 128 Z\"/>","hamstrings":"<path d=\"M43 154 Q51 150 58 156 Q58 180 55 200 Q49 204 46 200 Q41 178 43 154 Z\"/><path d=\"M77 154 Q69 150 62 156 Q62 180 65 200 Q71 204 74 200 Q79 178 77 154 Z\"/>","calves":"<path d=\"M46 212 Q51 206 55 212 Q57 228 54 240 L48 240 Q44 226 46 212 Z\"/><path d=\"M74 212 Q69 206 65 212 Q63 228 66 240 L72 240 Q76 226 74 212 Z\"/>"} };
 function BodyMap({ fill = {}, on, onPick, small, id }) {
   const fig = (side, dx) => <g transform={"translate(" + dx + " 0)"}>
