@@ -204,6 +204,10 @@ G = [
   ["위팔 <b>뒤쪽</b> 근육이에요. 세 갈래라 ‘삼두’라고 하고, 팔 굵기의 절반 이상을 차지해요.",
    "팔꿈치를 펼 때 써요. 대표 운동: 트라이셉스 푸시다운, 딥스. 벤치프레스·오버헤드프레스에서 보조로 써요."],
   "회복 탭 부위별 회복·주간 볼륨, 운동 기록의 주로 쓰는 부위"),
+ ("mu_forearms","전완","아래팔 근육 · Forearms",
+  ["팔꿈치와 손목 사이, <b>아래팔</b> 근육이에요.",
+   "손으로 꽉 쥐거나 손목을 굽히고 펼 때 써요. 대표 운동: 리스트 컬, 데드행, 파머스 워크. 당기는 운동에서도 바를 쥐느라 함께 써요."],
+  "회복 탭 부위별 회복·주간 볼륨, 운동 기록의 주로 쓰는 부위"),
  ("mu_quads","대퇴사두","넙다리 네갈래근 · Quadriceps",
   ["허벅지 <b>앞쪽</b>의 네 갈래 근육이에요(‘대퇴’ = 허벅지, ‘사두’ = 네 갈래). 몸에서 가장 큰 근육 중 하나예요.",
    "무릎을 펼 때 써요. 대표 운동: 스쿼트, 런지, 레그 프레스, 레그 익스텐션."],
@@ -247,7 +251,7 @@ G = [
 ]),
 ]
 keys=[e[0] for g in G for e in g[1]]
-need="lean bulk mu_chest mu_back mu_shoulders mu_biceps mu_triceps mu_quads mu_hamstrings mu_glutes mu_calves mu_abs rir rpe 1rm rm rmf volume hyper joint inbody smm bf lbm bmi ffmi ace bmr tdee act mifflin katch macro keto carni ea reds hrmax rhr hrr karvonen tanaka zone bpm vo2 lt mito interval glyco ketoflu usage pace finish renew consult".split()
+need="lean bulk mu_chest mu_back mu_shoulders mu_biceps mu_triceps mu_forearms mu_quads mu_hamstrings mu_glutes mu_calves mu_abs rir rpe 1rm rm rmf volume hyper joint inbody smm bf lbm bmi ffmi ace bmr tdee act mifflin katch macro keto carni ea reds hrmax rhr hrr karvonen tanaka zone bpm vo2 lt mito interval glyco ketoflu usage pace finish renew consult".split()
 assert sorted(keys)==sorted(need),(set(need)-set(keys),set(keys)-set(need))
 toc=''.join(f'<li><a href="#g{i}">{n}</a></li>' for i,(n,_) in enumerate(G))
 body=''

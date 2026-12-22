@@ -641,6 +641,7 @@ const MUSCLES = {
   shoulders: { name: "\uC5B4\uAE68", size: "M" },
   biceps: { name: "\uC774\uB450", size: "S" },
   triceps: { name: "\uC0BC\uB450", size: "S" },
+  forearms: { name: "\uC804\uC644", size: "S", aux: true },
   quads: { name: "\uB300\uD1F4\uC0AC\uB450", size: "L" },
   hamstrings: { name: "\uD584\uC2A4\uD2B8\uB9C1", size: "L" },
   glutes: { name: "\uB454\uADFC", size: "L" },
@@ -654,6 +655,228 @@ const PILATES_EQ = ["\uCCB4\uC5B4", "\uBC14\uB810", "\uB9AC\uD3EC\uBA38", "\uCE9
 const CARDIO_TYPES = ["\uB2EC\uB9AC\uAE30", "\uAC77\uAE30", "\uACBD\uBCF4 (\uBE60\uB974\uAC8C \uAC77\uAE30)", "\uC778\uD074\uB77C\uC778 \uAC77\uAE30", "\uACC4\uB2E8 \uC624\uB974\uAE30", "\uC2A4\uD15D\uBC00", "\uC790\uC804\uAC70", "\uC2E4\uB0B4 \uC0AC\uC774\uD074", "\uC904\uB118\uAE30", "\uB85C\uC789\uBA38\uC2E0", "\uC77C\uB9BD\uD2F0\uCEEC", "\uC218\uC601", "\uB4F1\uC0B0"];
 const FAV_MAX = 5;
 const eqFor = (cat) => cat === "pilates" ? PILATES_EQ : EQUIPMENT;
+const CATALOG = [
+  ["g002", "\uB364\uBCA8 \uBCA4\uCE58\uD504\uB808\uC2A4", ["chest"], ["triceps", "shoulders"], "\uB364\uBCA8"],
+  ["g003", "\uC778\uD074\uB77C\uC778 \uBC14\uBCA8 \uBCA4\uCE58\uD504\uB808\uC2A4", ["chest"], ["shoulders", "triceps"], "\uBC14\uBCA8"],
+  ["g005", "\uB514\uD074\uB77C\uC778 \uBC14\uBCA8 \uBCA4\uCE58\uD504\uB808\uC2A4", ["chest"], ["triceps", "shoulders"], "\uBC14\uBCA8"],
+  ["g006", "\uB514\uD074\uB77C\uC778 \uB364\uBCA8 \uBCA4\uCE58\uD504\uB808\uC2A4", ["chest"], ["triceps", "shoulders"], "\uB364\uBCA8"],
+  ["g007", "\uC2A4\uBBF8\uC2A4 \uBA38\uC2E0 \uBCA4\uCE58\uD504\uB808\uC2A4", ["chest"], ["triceps", "shoulders"], "\uBA38\uC2E0"],
+  ["g008", "\uBA38\uC2E0 \uCCB4\uC2A4\uD2B8 \uD504\uB808\uC2A4", ["chest"], ["triceps", "shoulders"], "\uBA38\uC2E0"],
+  ["g009", "\uC778\uD074\uB77C\uC778 \uBA38\uC2E0 \uCCB4\uC2A4\uD2B8 \uD504\uB808\uC2A4", ["chest"], ["shoulders", "triceps"], "\uBA38\uC2E0"],
+  ["g010", "\uD399\uB371 \uD50C\uB77C\uC774", ["chest"], ["shoulders"], "\uBA38\uC2E0"],
+  ["g011", "\uB364\uBCA8 \uD50C\uB77C\uC774", ["chest"], ["shoulders"], "\uB364\uBCA8"],
+  ["g012", "\uC778\uD074\uB77C\uC778 \uB364\uBCA8 \uD50C\uB77C\uC774", ["chest"], ["shoulders"], "\uB364\uBCA8"],
+  ["g013", "\uD558\uC774 \uCF00\uC774\uBE14 \uD50C\uB77C\uC774", ["chest"], ["shoulders"], "\uCF00\uC774\uBE14"],
+  ["g014", "\uBBF8\uB4DC \uCF00\uC774\uBE14 \uD50C\uB77C\uC774", ["chest"], ["shoulders"], "\uCF00\uC774\uBE14"],
+  ["g015", "\uB85C\uC6B0 \uCF00\uC774\uBE14 \uD50C\uB77C\uC774", ["chest"], ["shoulders"], "\uCF00\uC774\uBE14"],
+  ["g016", "\uC6D0 \uC554 \uCF00\uC774\uBE14 \uD50C\uB77C\uC774", ["chest"], ["shoulders"], "\uCF00\uC774\uBE14"],
+  ["g017", "\uD478\uC2DC\uC5C5", ["chest"], ["triceps", "shoulders"], "\uB9E8\uBAB8"],
+  ["g018", "\uC778\uD074\uB77C\uC778 \uD478\uC2DC\uC5C5", ["chest"], ["triceps", "shoulders"], "\uB9E8\uBAB8"],
+  ["g019", "\uB514\uD074\uB77C\uC778 \uD478\uC2DC\uC5C5", ["chest"], ["shoulders", "triceps"], "\uB9E8\uBAB8"],
+  ["g020", "\uB2E4\uC774\uC544\uBAAC\uB4DC \uD478\uC2DC\uC5C5", ["chest"], ["triceps", "shoulders"], "\uB9E8\uBAB8"],
+  ["g021", "\uC640\uC774\uB4DC \uD478\uC2DC\uC5C5", ["chest"], ["shoulders", "triceps"], "\uB9E8\uBAB8"],
+  ["g023", "\uB364\uBCA8 \uD480\uC624\uBC84", ["chest"], ["back"], "\uB364\uBCA8"],
+  ["g024", "\uCF00\uC774\uBE14 \uD480\uC624\uBC84", ["chest"], ["back"], "\uCF00\uC774\uBE14"],
+  ["g025", "\uD50C\uB85C\uC5B4 \uD504\uB808\uC2A4", ["chest"], ["triceps", "shoulders"], "\uBC14\uBCA8"],
+  ["g026", "\uBC34\uB4DC \uCCB4\uC2A4\uD2B8 \uD504\uB808\uC2A4", ["chest"], ["shoulders", "triceps"], "\uBC34\uB4DC"],
+  ["g027", "\uD074\uB85C\uC988 \uADF8\uB9BD \uBCA4\uCE58\uD504\uB808\uC2A4", ["chest"], ["triceps", "shoulders"], "\uBC14\uBCA8"],
+  ["g028", "\uC6D0 \uC554 \uB364\uBCA8 \uBCA4\uCE58\uD504\uB808\uC2A4", ["chest"], ["triceps", "shoulders"], "\uB364\uBCA8"],
+  ["g029", "\uB364\uBCA8 \uD2B8\uC704\uC2A4\uD2B8 \uD504\uB808\uC2A4", ["chest"], ["triceps", "shoulders"], "\uB364\uBCA8"],
+  ["g030", "\uD50C\uB77C\uC774\uC624 \uD478\uC2DC\uC5C5", ["chest"], ["triceps", "shoulders"], "\uB9E8\uBAB8"],
+  ["g031", "\uB7AB \uD480\uB2E4\uC6B4 (\uC640\uC774\uB4DC \uADF8\uB9BD)", ["back"], ["biceps"], "\uBA38\uC2E0"],
+  ["g032", "\uB7AB \uD480\uB2E4\uC6B4 (\uC5B8\uB354\uADF8\uB9BD \uB0B4\uB85C\uC6B0)", ["back"], ["biceps"], "\uBA38\uC2E0"],
+  ["g033", "\uB7AB \uD480\uB2E4\uC6B4 (\uB274\uD2B8\uB7F4 \uADF8\uB9BD)", ["back"], ["biceps"], "\uBA38\uC2E0"],
+  ["g034", "\uC6D0 \uC554 \uB7AB \uD480\uB2E4\uC6B4", ["back"], ["biceps"], "\uCF00\uC774\uBE14"],
+  ["g036", "\uCE5C\uC5C5", ["back"], ["biceps"], "\uB9E8\uBAB8"],
+  ["g037", "\uB274\uD2B8\uB7F4 \uADF8\uB9BD \uD480\uC5C5", ["back"], ["biceps"], "\uB9E8\uBAB8"],
+  ["g038", "\uC5B4\uC2DC\uC2A4\uD2B8 \uD480\uC5C5 \uBA38\uC2E0", ["back"], ["biceps"], "\uBA38\uC2E0"],
+  ["g039", "\uB124\uAC70\uD2F0\uBE0C \uD480\uC5C5", ["back"], ["biceps"], "\uB9E8\uBAB8"],
+  ["g040", "\uC778\uBC84\uD2F0\uB4DC \uB85C\uC6B0", ["back"], ["biceps"], "\uB9E8\uBAB8"],
+  ["g042", "\uD39C\uB4E4\uB808\uC774 \uB85C\uC6B0", ["back"], ["biceps"], "\uBC14\uBCA8"],
+  ["g043", "\uC6D0 \uC554 \uB364\uBCA8 \uB85C\uC6B0", ["back"], ["biceps"], "\uB364\uBCA8"],
+  ["g044", "\uB364\uBCA8 \uBCA4\uD2B8\uC624\uBC84 \uB85C\uC6B0", ["back"], ["biceps"], "\uB364\uBCA8"],
+  ["g045", "\uC2DC\uD2F0\uB4DC \uCF00\uC774\uBE14 \uB85C\uC6B0", ["back"], ["biceps"], "\uCF00\uC774\uBE14"],
+  ["g046", "\uC640\uC774\uB4DC \uADF8\uB9BD \uC2DC\uD2F0\uB4DC \uB85C\uC6B0", ["back"], ["biceps"], "\uCF00\uC774\uBE14"],
+  ["g047", "\uCCB4\uC2A4\uD2B8 \uC11C\uD3EC\uD2F0\uB4DC \uB85C\uC6B0 \uBA38\uC2E0", ["back"], ["biceps"], "\uBA38\uC2E0"],
+  ["g048", "T\uBC14 \uB85C\uC6B0", ["back"], ["biceps"], "\uBC14\uBCA8"],
+  ["g049", "\uB79C\uB4DC\uB9C8\uC778 \uC6D0 \uC554 \uB85C\uC6B0", ["back"], ["biceps"], "\uBC14\uBCA8"],
+  ["g050", "\uC2A4\uD2B8\uB808\uC774\uD2B8 \uC554 \uD480\uB2E4\uC6B4", ["back"], [], "\uCF00\uC774\uBE14"],
+  ["g051", "\uCF00\uC774\uBE14 \uD480\uC624\uBC84 (\uB4F1 \uBC84\uC804)", ["back"], [], "\uCF00\uC774\uBE14"],
+  ["g052", "\uD398\uC774\uC2A4 \uD480", ["shoulders"], ["back"], "\uCF00\uC774\uBE14"],
+  ["g053", "\uBC14\uBCA8 \uC288\uB7EC\uADF8", ["back"], [], "\uBC14\uBCA8"],
+  ["g054", "\uB364\uBCA8 \uC288\uB7EC\uADF8", ["back"], [], "\uB364\uBCA8"],
+  ["g055", "\uBA38\uC2E0 \uC288\uB7EC\uADF8", ["back"], [], "\uBA38\uC2E0"],
+  ["g056", "\uBC31 \uC775\uC2A4\uD150\uC158 (\uB85C\uB9CC \uCCB4\uC5B4)", ["back"], ["glutes"], "\uB9E8\uBAB8"],
+  ["g057", "\uAD7F\uBAA8\uB2DD", ["back"], ["glutes"], "\uBC14\uBCA8"],
+  ["g058", "\uC6D0 \uC554 \uCF00\uC774\uBE14 \uD480\uB2E4\uC6B4 (\uD558\uD504 \uB2C8\uB9C1)", ["back"], ["biceps"], "\uCF00\uC774\uBE14"],
+  ["g059", "\uC778\uD074\uB77C\uC778 \uB364\uBCA8 \uB85C\uC6B0", ["back"], ["biceps"], "\uB364\uBCA8"],
+  ["g060", "\uBC34\uB4DC \uC2DC\uD2F0\uB4DC \uB85C\uC6B0", ["back"], ["biceps"], "\uBC34\uB4DC"],
+  ["g061", "\uC2A4\uCE90\uD4F0\uB7EC \uD480\uC5C5", ["back"], [], "\uB9E8\uBAB8"],
+  ["g062", "\uD30C\uBA38\uC2A4 \uC6CC\uD06C", ["back"], ["forearms"], "\uB364\uBCA8"],
+  ["g064", "\uC2DC\uD2F0\uB4DC \uBC14\uBCA8 \uC204\uB354 \uD504\uB808\uC2A4", ["shoulders"], ["triceps"], "\uBC14\uBCA8"],
+  ["g065", "\uC2DC\uD2F0\uB4DC \uB364\uBCA8 \uC204\uB354 \uD504\uB808\uC2A4", ["shoulders"], ["triceps"], "\uB364\uBCA8"],
+  ["g066", "\uC2A4\uD0E0\uB529 \uB364\uBCA8 \uC204\uB354 \uD504\uB808\uC2A4", ["shoulders"], ["triceps"], "\uB364\uBCA8"],
+  ["g067", "\uBA38\uC2E0 \uC204\uB354 \uD504\uB808\uC2A4", ["shoulders"], ["triceps"], "\uBA38\uC2E0"],
+  ["g068", "\uC544\uB180\uB4DC \uD504\uB808\uC2A4", ["shoulders"], ["triceps"], "\uB364\uBCA8"],
+  ["g069", "\uB79C\uB4DC\uB9C8\uC778 \uD504\uB808\uC2A4", ["shoulders"], ["triceps"], "\uBC14\uBCA8"],
+  ["g071", "\uCF00\uC774\uBE14 \uC0AC\uC774\uB4DC \uB808\uD130\uB7F4 \uB808\uC774\uC988", ["shoulders"], [], "\uCF00\uC774\uBE14"],
+  ["g072", "\uBA38\uC2E0 \uC0AC\uC774\uB4DC \uB808\uD130\uB7F4 \uB808\uC774\uC988", ["shoulders"], ["back"], "\uBA38\uC2E0"],
+  ["g073", "\uC778\uD074\uB77C\uC778 \uC6D0\uC554 \uC0AC\uC774\uB4DC \uB808\uD130\uB7F4 \uB808\uC774\uC988", ["shoulders"], [], "\uB364\uBCA8"],
+  ["g074", "\uB364\uBCA8 \uD504\uB7F0\uD2B8 \uB808\uC774\uC988", ["shoulders"], [], "\uB364\uBCA8"],
+  ["g075", "\uD50C\uB808\uC774\uD2B8 \uD504\uB7F0\uD2B8 \uB808\uC774\uC988", ["shoulders"], [], "\uD50C\uB808\uC774\uD2B8"],
+  ["g076", "\uCF00\uC774\uBE14 \uD504\uB7F0\uD2B8 \uB808\uC774\uC988", ["shoulders"], [], "\uCF00\uC774\uBE14"],
+  ["g077", "\uBCA4\uD2B8\uC624\uBC84 \uB364\uBCA8 \uB9AC\uC5B4 \uB378\uD2B8 \uB808\uC774\uC988", ["shoulders"], ["back"], "\uB364\uBCA8"],
+  ["g078", "\uB9AC\uBC84\uC2A4 \uD399\uB371 \uD50C\uB77C\uC774", ["shoulders"], ["back"], "\uBA38\uC2E0"],
+  ["g079", "\uCF00\uC774\uBE14 \uB9AC\uC5B4 \uB378\uD2B8 \uD50C\uB77C\uC774", ["shoulders"], ["back"], "\uCF00\uC774\uBE14"],
+  ["g080", "\uBC14\uBCA8 \uC5C5\uB77C\uC774\uD2B8 \uB85C\uC6B0", ["shoulders"], ["back"], "\uBC14\uBCA8"],
+  ["g081", "\uB364\uBCA8 \uC5C5\uB77C\uC774\uD2B8 \uB85C\uC6B0", ["shoulders"], ["back"], "\uB364\uBCA8"],
+  ["g082", "\uCF00\uC774\uBE14 \uD398\uC774\uC2A4 \uD480 (\uC5B4\uAE68 \uD3B8)", ["shoulders"], [], "\uCF00\uC774\uBE14"],
+  ["g083", "\uD578\uB4DC\uC2A4\uD0E0\uB4DC \uD478\uC2DC\uC5C5", ["shoulders"], ["triceps"], "\uB9E8\uBAB8"],
+  ["g084", "\uBC34\uB4DC \uC775\uC2A4\uD130\uB110 \uB85C\uD14C\uC774\uC158", ["shoulders"], [], "\uBC34\uB4DC"],
+  ["g085", "\uC0AC\uC774\uB4DC \uB77C\uC789 \uB364\uBCA8 \uC775\uC2A4\uD130\uB110 \uB85C\uD14C\uC774\uC158", ["shoulders"], [], "\uB364\uBCA8"],
+  ["g086", "\uCF00\uC774\uBE14 \uC778\uD130\uB110 \uB85C\uD14C\uC774\uC158", ["shoulders"], ["chest"], "\uCF00\uC774\uBE14"],
+  ["g087", "\uB364\uBCA8 \uC554 \uC11C\uD074", ["shoulders"], [], "\uB364\uBCA8"],
+  ["g088", "\uD558\uC774 \uCF00\uC774\uBE14 \uB9AC\uC5B4 \uB378\uD2B8 \uD480", ["shoulders"], ["back"], "\uCF00\uC774\uBE14"],
+  ["g090", "EZ\uBC14 \uCEEC", ["biceps"], [], "\uBC14\uBCA8"],
+  ["g091", "\uB364\uBCA8 \uC5BC\uD130\uB124\uC774\uD2B8 \uCEEC", ["biceps"], [], "\uB364\uBCA8"],
+  ["g092", "\uD574\uBA38 \uCEEC", ["biceps"], ["forearms"], "\uB364\uBCA8"],
+  ["g093", "\uC778\uD074\uB77C\uC778 \uB364\uBCA8 \uCEEC", ["biceps"], [], "\uB364\uBCA8"],
+  ["g094", "\uD504\uB9AC\uCC98 \uCEEC", ["biceps"], [], "\uBC14\uBCA8"],
+  ["g095", "\uCEE8\uC13C\uD2B8\uB808\uC774\uC158 \uCEEC", ["biceps"], [], "\uB364\uBCA8"],
+  ["g096", "\uCF00\uC774\uBE14 \uCEEC", ["biceps"], [], "\uCF00\uC774\uBE14"],
+  ["g097", "\uD558\uC774 \uCF00\uC774\uBE14 \uB354\uBE14 \uBC14\uC774\uC149\uC2A4 \uCEEC", ["biceps"], [], "\uCF00\uC774\uBE14"],
+  ["g098", "\uC2A4\uD30C\uC774\uB354 \uCEEC", ["biceps"], [], "\uB364\uBCA8"],
+  ["g099", "\uB9AC\uBC84\uC2A4 \uCEEC", ["forearms"], ["biceps"], "\uBC14\uBCA8"],
+  ["g100", "\uC870\uD2B8\uB9E8 \uCEEC", ["biceps"], ["forearms"], "\uB364\uBCA8"],
+  ["g101", "\uBA38\uC2E0 \uCEEC", ["biceps"], [], "\uBA38\uC2E0"],
+  ["g102", "\uBC34\uB4DC \uCEEC", ["biceps"], [], "\uBC34\uB4DC"],
+  ["g103", "\uC6D0\uC554 \uD504\uB9AC\uCC98 \uCEEC", ["biceps"], [], "\uB364\uBCA8"],
+  ["g104", "\uB4DC\uB798\uADF8 \uCEEC", ["biceps"], [], "\uBC14\uBCA8"],
+  ["g105", "\uCF00\uC774\uBE14 \uB85C\uD504 \uD478\uC2DC\uB2E4\uC6B4", ["triceps"], [], "\uCF00\uC774\uBE14"],
+  ["g106", "\uCF00\uC774\uBE14 \uC2A4\uD2B8\uB808\uC774\uD2B8\uBC14 \uD478\uC2DC\uB2E4\uC6B4", ["triceps"], [], "\uCF00\uC774\uBE14"],
+  ["g107", "\uCF00\uC774\uBE14 V\uBC14 \uD478\uC2DC\uB2E4\uC6B4", ["triceps"], [], "\uCF00\uC774\uBE14"],
+  ["g108", "\uCF00\uC774\uBE14 \uC624\uBC84\uD5E4\uB4DC \uD2B8\uB77C\uC774\uC149\uC2A4 \uC775\uC2A4\uD150\uC158", ["triceps"], [], "\uCF00\uC774\uBE14"],
+  ["g109", "\uD504\uB80C\uCE58 \uD504\uB808\uC2A4", ["triceps"], [], "\uBC14\uBCA8"],
+  ["g110", "\uB364\uBCA8 \uC624\uBC84\uD5E4\uB4DC \uC775\uC2A4\uD150\uC158", ["triceps"], [], "\uB364\uBCA8"],
+  ["g111", "\uC6D0\uC554 \uB364\uBCA8 \uC624\uBC84\uD5E4\uB4DC \uC775\uC2A4\uD150\uC158", ["triceps"], [], "\uB364\uBCA8"],
+  ["g112", "\uB364\uBCA8 \uD0A5\uBC31", ["triceps"], [], "\uB364\uBCA8"],
+  ["g113", "\uCF00\uC774\uBE14 \uD0A5\uBC31 (\uC0BC\uB450)", ["triceps"], [], "\uCF00\uC774\uBE14"],
+  ["g114", "\uB525\uC2A4 (\uC0BC\uB450 \uBC84\uC804)", ["triceps"], ["chest", "shoulders"], "\uB9E8\uBAB8"],
+  ["g115", "\uBCA4\uCE58 \uB525\uC2A4", ["triceps"], ["chest", "shoulders"], "\uB9E8\uBAB8"],
+  ["g116", "JM \uD504\uB808\uC2A4", ["triceps"], ["chest"], "\uBC14\uBCA8"],
+  ["g117", "\uB77C\uC789 \uD2B8\uB77C\uC774\uC149\uC2A4 \uC775\uC2A4\uD150\uC158", ["triceps"], [], "\uBC14\uBCA8"],
+  ["g118", "\uBA38\uC2E0 \uD2B8\uB77C\uC774\uC149\uC2A4 \uD478\uC2DC\uB2E4\uC6B4", ["triceps"], [], "\uBA38\uC2E0"],
+  ["g119", "\uB2E4\uC774\uC544\uBAAC\uB4DC \uD478\uC2DC\uC5C5 (\uC0BC\uB450 \uBC84\uC804)", ["triceps"], ["chest"], "\uB9E8\uBAB8"],
+  ["g120", "\uBC34\uB4DC \uD2B8\uB77C\uC774\uC149\uC2A4 \uD478\uC2DC\uB2E4\uC6B4", ["triceps"], [], "\uBC34\uB4DC"],
+  ["g122", "\uD504\uB860\uD2B8 \uC2A4\uCFFC\uD2B8", ["quads"], ["glutes"], "\uBC14\uBCA8"],
+  ["g123", "\uACE0\uBE14\uB9BF \uC2A4\uCFFC\uD2B8", ["quads"], ["glutes"], "\uB364\uBCA8"],
+  ["g124", "\uC2A4\uBBF8\uC2A4 \uBA38\uC2E0 \uC2A4\uCFFC\uD2B8", ["quads"], ["glutes"], "\uBA38\uC2E0"],
+  ["g125", "\uD575 \uC2A4\uCFFC\uD2B8 \uBA38\uC2E0", ["quads"], ["glutes"], "\uBA38\uC2E0"],
+  ["g127", "\uB0B4\uB85C\uC6B0 \uB808\uADF8 \uD504\uB808\uC2A4", ["quads"], ["glutes"], "\uBA38\uC2E0"],
+  ["g128", "\uC6D0\uB808\uADF8 \uB808\uADF8 \uD504\uB808\uC2A4", ["quads"], ["glutes"], "\uBA38\uC2E0"],
+  ["g129", "\uB808\uADF8 \uC775\uC2A4\uD150\uC158", ["quads"], [], "\uBA38\uC2E0"],
+  ["g130", "\uC6D0\uB808\uADF8 \uB808\uADF8 \uC775\uC2A4\uD150\uC158", ["quads"], [], "\uBA38\uC2E0"],
+  ["g131", "\uC81C\uC790\uB9AC \uB7F0\uC9C0", ["quads"], ["glutes"], "\uB364\uBCA8"],
+  ["g132", "\uC6CC\uD0B9 \uB7F0\uC9C0", ["quads"], ["glutes"], "\uB364\uBCA8"],
+  ["g133", "\uB9AC\uBC84\uC2A4 \uB7F0\uC9C0", ["quads"], ["glutes"], "\uB364\uBCA8"],
+  ["g134", "\uBD88\uAC00\uB9AC\uC548 \uC2A4\uD50C\uB9BF \uC2A4\uCFFC\uD2B8", ["quads"], ["glutes"], "\uB364\uBCA8"],
+  ["g135", "\uC2A4\uD15D\uC5C5", ["quads"], ["glutes"], "\uB364\uBCA8"],
+  ["g136", "\uC0AC\uC774\uB4DC \uB7F0\uC9C0", ["quads"], ["glutes"], "\uB364\uBCA8"],
+  ["g137", "\uCF54\uC0AC\uD06C \uC2A4\uCFFC\uD2B8", ["quads"], ["glutes"], "\uB9E8\uBAB8"],
+  ["g138", "\uC2DC\uC2DC \uC2A4\uCFFC\uD2B8", ["quads"], ["abs"], "\uB9E8\uBAB8"],
+  ["g139", "\uD53C\uC2A4\uD1A8 \uC2A4\uCFFC\uD2B8", ["quads"], ["glutes"], "\uB9E8\uBAB8"],
+  ["g140", "\uB9E8\uBAB8 \uC2A4\uCFFC\uD2B8", ["quads"], ["glutes"], "\uB9E8\uBAB8"],
+  ["g141", "\uC6D4 \uC2EF", ["quads"], ["glutes"], "\uB9E8\uBAB8"],
+  ["g142", "\uBC15\uC2A4 \uC810\uD504", ["quads"], ["glutes"], "\uB9E8\uBAB8"],
+  ["g143", "\uBC14\uBCA8 \uBC15\uC2A4 \uC2A4\uCFFC\uD2B8", ["quads"], ["glutes"], "\uBC14\uBCA8"],
+  ["g144", "\uD3EC\uC988 \uC2A4\uCFFC\uD2B8", ["quads"], ["glutes"], "\uBC14\uBCA8"],
+  ["g145", "\uC138\uC774\uD504\uD2F0 \uBC14 \uC2A4\uCFFC\uD2B8", ["quads"], ["glutes"], "\uBC14\uBCA8"],
+  ["g146", "\uB79C\uB4DC\uB9C8\uC778 \uC2A4\uCFFC\uD2B8", ["quads"], ["glutes"], "\uBC14\uBCA8"],
+  ["g147", "\uBC34\uB4DC \uC2A4\uCFFC\uD2B8", ["quads"], ["glutes"], "\uBC34\uB4DC"],
+  ["g148", "\uC2A4\uBAA8 \uC2A4\uCFFC\uD2B8", ["quads"], ["glutes"], "\uB364\uBCA8"],
+  ["g151", "\uC2A4\uBAA8 \uB370\uB4DC\uB9AC\uD504\uD2B8", ["glutes"], ["quads", "back"], "\uBC14\uBCA8"],
+  ["g152", "\uC2F1\uAE00 \uB808\uADF8 \uB8E8\uB9C8\uB2C8\uC548 \uB370\uB4DC\uB9AC\uD504\uD2B8", ["hamstrings"], ["glutes", "back"], "\uB364\uBCA8"],
+  ["g153", "\uB364\uBCA8 \uB8E8\uB9C8\uB2C8\uC548 \uB370\uB4DC\uB9AC\uD504\uD2B8", ["hamstrings"], ["glutes", "back"], "\uB364\uBCA8"],
+  ["g154", "\uD2B8\uB7A9\uBC14 \uB370\uB4DC\uB9AC\uD504\uD2B8", ["glutes"], ["quads", "back"], "\uBC14\uBCA8"],
+  ["g156", "\uD799 \uC4F0\uB7EC\uC2A4\uD2B8 \uBA38\uC2E0", ["glutes"], ["hamstrings"], "\uBA38\uC2E0"],
+  ["g157", "\uC2F1\uAE00 \uB808\uADF8 \uD799 \uC4F0\uB7EC\uC2A4\uD2B8", ["glutes"], ["hamstrings"], "\uB9E8\uBAB8"],
+  ["g158", "\uAE00\uB8E8\uD2B8 \uBE0C\uB9BF\uC9C0", ["glutes"], ["hamstrings"], "\uB9E8\uBAB8"],
+  ["g159", "\uB77C\uC789 \uB808\uADF8 \uCEEC", ["hamstrings"], ["calves"], "\uBA38\uC2E0"],
+  ["g160", "\uC2DC\uD2F0\uB4DC \uB808\uADF8 \uCEEC", ["hamstrings"], ["calves"], "\uBA38\uC2E0"],
+  ["g161", "\uC2A4\uD0E0\uB529 \uC2F1\uAE00 \uB808\uADF8 \uCEEC", ["hamstrings"], ["calves"], "\uBA38\uC2E0"],
+  ["g162", "\uB178\uB974\uB515 \uD584\uC2A4\uD2B8\uB9C1 \uCEEC", ["hamstrings"], ["glutes"], "\uB9E8\uBAB8"],
+  ["g163", "\uAD7F\uBAA8\uB2DD (\uD584\uC2A4\uD2B8\uB9C1\xB7\uC5C9\uB369\uC774)", ["hamstrings"], ["glutes"], "\uBC14\uBCA8"],
+  ["g164", "\uBA38\uC2E0 \uD799 \uC775\uC2A4\uD150\uC158", ["glutes"], ["hamstrings"], "\uBA38\uC2E0"],
+  ["g165", "\uCF00\uC774\uBE14 \uD0A5\uBC31 (\uB454\uADFC)", ["glutes"], ["hamstrings"], "\uCF00\uC774\uBE14"],
+  ["g166", "\uBA38\uC2E0 \uD799 \uC5B4\uBE0C\uB355\uC158", ["glutes"], [], "\uBA38\uC2E0"],
+  ["g167", "\uBA38\uC2E0 \uD799 \uC5B4\uB355\uC158", ["hamstrings"], [], "\uBA38\uC2E0", "\uD5C8\uBC85\uC9C0 \uC548\uCABD(\uB0B4\uC804\uADFC) \uC6B4\uB3D9\uC774\uC5D0\uC694. \uBD80\uC704\uB294 \uAC00\uC7A5 \uAC00\uAE4C\uC6B4 \uD584\uC2A4\uD2B8\uB9C1\uC73C\uB85C \uACC4\uC0B0\uD574\uC694."],
+  ["g168", "\uBC34\uB4DC \uD074\uB7A8\uC178", ["glutes"], [], "\uBC34\uB4DC"],
+  ["g169", "\uBC34\uB4DC \uC0AC\uC774\uB4DC \uC6CC\uD06C", ["glutes"], [], "\uBC34\uB4DC"],
+  ["g170", "\uCF00\uC774\uBE14 \uB370\uB4DC\uB9AC\uD504\uD2B8", ["glutes"], ["hamstrings"], "\uCF00\uC774\uBE14"],
+  ["g171", "\uBC31 \uC775\uC2A4\uD150\uC158 (\uC5C9\uB369\uC774\xB7\uD584\uC2A4\uD2B8\uB9C1)", ["glutes"], ["hamstrings"], "\uB9E8\uBAB8"],
+  ["g172", "\uB9AC\uBC84\uC2A4 \uD558\uC774\uD37C\uC775\uC2A4\uD150\uC158", ["glutes"], ["hamstrings"], "\uBA38\uC2E0"],
+  ["g173", "\uBC84\uB4DC \uB3C5", ["glutes"], ["back"], "\uB9E8\uBAB8"],
+  ["g174", "\uC2F1\uAE00 \uB808\uADF8 \uAE00\uB8E8\uD2B8 \uBE0C\uB9BF\uC9C0", ["glutes"], ["hamstrings"], "\uB9E8\uBAB8"],
+  ["g175", "\uCF00\uD2C0\uBCA8 \uC2A4\uC719", ["glutes"], ["hamstrings"], "\uCF00\uD2C0\uBCA8"],
+  ["g176", "\uCF00\uC774\uBE14 \uC2A4\uD2B8\uB808\uC774\uD2B8 \uB808\uADF8 \uD0A5\uBC31", ["glutes"], ["hamstrings"], "\uCF00\uC774\uBE14"],
+  ["g177", "\uC2A4\uD0E0\uB529 \uCE74\uD504 \uB808\uC774\uC988 \uBA38\uC2E0", ["calves"], [], "\uBA38\uC2E0"],
+  ["g178", "\uC2DC\uD2F0\uB4DC \uCE74\uD504 \uB808\uC774\uC988 \uBA38\uC2E0", ["calves"], [], "\uBA38\uC2E0"],
+  ["g179", "\uB808\uADF8 \uD504\uB808\uC2A4 \uCE74\uD504 \uB808\uC774\uC988", ["calves"], [], "\uBA38\uC2E0"],
+  ["g180", "\uC2F1\uAE00 \uB808\uADF8 \uCE74\uD504 \uB808\uC774\uC988", ["calves"], [], "\uB9E8\uBAB8"],
+  ["g181", "\uC2A4\uBBF8\uC2A4 \uBA38\uC2E0 \uCE74\uD504 \uB808\uC774\uC988", ["calves"], [], "\uBA38\uC2E0"],
+  ["g182", "\uB364\uBCA8 \uCE74\uD504 \uB808\uC774\uC988", ["calves"], [], "\uB364\uBCA8"],
+  ["g183", "\uB3D9\uD0A4 \uCE74\uD504 \uB808\uC774\uC988", ["calves"], [], "\uBA38\uC2E0"],
+  ["g184", "\uC775\uC2A4\uD50C\uB85C\uC2DC\uBE0C \uCE74\uD504 \uB808\uC774\uC988", ["calves"], [], "\uB9E8\uBAB8"],
+  ["g185", "\uC2DC\uD2F0\uB4DC \uC2F1\uAE00 \uB808\uADF8 \uCE74\uD504 \uB808\uC774\uC988", ["calves"], [], "\uB364\uBCA8"],
+  ["g186", "\uBC34\uB4DC \uCE74\uD504 \uB808\uC774\uC988", ["calves"], [], "\uBC34\uB4DC"],
+  ["g187", "\uD50C\uB7AD\uD06C", ["abs"], [], "\uB9E8\uBAB8"],
+  ["g188", "\uC0AC\uC774\uB4DC \uD50C\uB7AD\uD06C", ["abs"], [], "\uB9E8\uBAB8"],
+  ["g189", "\uD50C\uB7AD\uD06C \uC554 \uB9AC\uCE58", ["abs"], [], "\uB9E8\uBAB8"],
+  ["g190", "\uD06C\uB7F0\uCE58", ["abs"], [], "\uB9E8\uBAB8"],
+  ["g191", "\uB514\uD074\uB77C\uC778 \uD06C\uB7F0\uCE58", ["abs"], [], "\uB9E8\uBAB8"],
+  ["g193", "\uBA38\uC2E0 \uD06C\uB7F0\uCE58", ["abs"], [], "\uBA38\uC2E0"],
+  ["g194", "\uB77C\uC789 \uB808\uADF8 \uB808\uC774\uC988", ["abs"], [], "\uB9E8\uBAB8"],
+  ["g195", "\uD589\uC789 \uB808\uADF8 \uB808\uC774\uC988", ["abs"], [], "\uB9E8\uBAB8"],
+  ["g196", "\uD589\uC789 \uB2C8 \uB808\uC774\uC988", ["abs"], [], "\uB9E8\uBAB8"],
+  ["g197", "\uC571 \uB864\uC544\uC6C3", ["abs"], [], "\uAE30\uD0C0"],
+  ["g198", "\uB370\uB4DC\uBC84\uADF8", ["abs"], [], "\uB9E8\uBAB8"],
+  ["g199", "\uCF00\uC774\uBE14 \uC6B0\uB4DC \uCC39", ["abs"], [], "\uCF00\uC774\uBE14"],
+  ["g200", "\uD314\uB85C\uD504 \uD504\uB808\uC2A4", ["abs"], [], "\uCF00\uC774\uBE14"],
+  ["g201", "\uB7EC\uC2DC\uC548 \uD2B8\uC704\uC2A4\uD2B8", ["abs"], [], "\uB9E8\uBAB8"],
+  ["g202", "\uBE0C\uC774\uC5C5", ["abs"], [], "\uB9E8\uBAB8"],
+  ["g203", "\uBC14\uC774\uC2DC\uD074 \uD06C\uB7F0\uCE58", ["abs"], [], "\uB9E8\uBAB8"],
+  ["g204", "\uB9C8\uC6B4\uD2F4 \uD074\uB77C\uC774\uBA38", ["abs"], [], "\uB9E8\uBAB8"],
+  ["g205", "\uD30C\uBA38\uC2A4 \uC6CC\uD06C (\uCF54\uC5B4 \uBC84\uC804)", ["abs"], [], "\uB364\uBCA8"],
+  ["g206", "\uC218\uD2B8\uCF00\uC774\uC2A4 \uCE90\uB9AC", ["abs"], [], "\uB364\uBCA8"],
+  ["g207", "\uB4DC\uB798\uACE4 \uD50C\uB798\uADF8", ["abs"], [], "\uB9E8\uBAB8"],
+  ["g208", "\uB9AC\uBC84\uC2A4 \uD06C\uB7F0\uCE58", ["abs"], [], "\uB9E8\uBAB8"],
+  ["g209", "\uBC34\uB4DC \uC548\uD2F0\uB85C\uD14C\uC774\uC158", ["abs"], [], "\uBC34\uB4DC"],
+  ["g210", "\uB364\uBCA8 \uC0AC\uC774\uB4DC \uBCA4\uB4DC", ["abs"], [], "\uB364\uBCA8"],
+  ["g211", "\uBC14\uBCA8 \uB9AC\uC2A4\uD2B8 \uCEEC", ["forearms"], [], "\uBC14\uBCA8"],
+  ["g212", "\uBC14\uBCA8 \uB9AC\uBC84\uC2A4 \uB9AC\uC2A4\uD2B8 \uCEEC", ["forearms"], [], "\uBC14\uBCA8"],
+  ["g213", "\uB364\uBCA8 \uB9AC\uC2A4\uD2B8 \uCEEC", ["forearms"], [], "\uB364\uBCA8"],
+  ["g214", "\uD578\uB4DC \uADF8\uB9BD \uD2B8\uB808\uC774\uB2DD", ["forearms"], [], "\uAE30\uD0C0"],
+  ["g215", "\uD0C0\uC6D4 \uD589", ["forearms"], [], "\uB9E8\uBAB8"],
+  ["g216", "\uB370\uB4DC\uD589", ["forearms"], [], "\uB9E8\uBAB8"],
+  ["g217", "\uD33B \uBC14 \uD640\uB4DC", ["forearms"], [], "\uBC14\uBCA8"],
+  ["g218", "\uD50C\uB808\uC774\uD2B8 \uD540\uCE58", ["forearms"], [], "\uD50C\uB808\uC774\uD2B8"],
+  ["g219", "\uB9AC\uC2A4\uD2B8 \uB864\uB7EC", ["forearms"], ["shoulders"], "\uAE30\uD0C0"],
+  ["g220", "\uB364\uBCA8 \uB9AC\uC2A4\uD2B8 \uB370\uBE44\uC5D0\uC774\uC158", ["forearms"], [], "\uB364\uBCA8"],
+  ["g221", "\uB9AC\uBC84\uC2A4 \uBC14\uBCA8 \uCEEC (\uC804\uC644 \uBC84\uC804)", ["forearms"], ["biceps"], "\uBC14\uBCA8"],
+  ["g222", "\uBC34\uB4DC \uD551\uAC70 \uC775\uC2A4\uD150\uC158", ["forearms"], [], "\uBC34\uB4DC"],
+  ["g223", "\uBC14\uBCA8 \uD074\uB9B0 \uC564 \uC800\uD06C", ["glutes"], ["quads", "shoulders"], "\uBC14\uBCA8"],
+  ["g224", "\uBC14\uBCA8 \uD558\uC774 \uD480", ["glutes"], ["quads", "back"], "\uBC14\uBCA8"],
+  ["g225", "\uB364\uBCA8 \uC2A4\uB0B4\uCE58", ["glutes"], ["quads", "shoulders"], "\uB364\uBCA8"],
+  ["g226", "\uBC84\uD53C", ["quads"], ["chest"], "\uB9E8\uBAB8"],
+  ["g227", "\uCF00\uD2C0\uBCA8 \uD130\uD0A4\uC2DC \uAC9F\uC5C5", ["abs"], ["shoulders"], "\uCF00\uD2C0\uBCA8"],
+  ["g228", "\uC2AC\uB808\uB4DC \uD478\uC2DC", ["quads"], ["glutes"], "\uAE30\uD0C0"],
+  ["g229", "\uBC30\uD2C0 \uB85C\uD504", ["shoulders"], ["back"], "\uAE30\uD0C0"],
+  ["g236", "\uC2AC\uB808\uB4DC \uD478\uC2DC \uC2A4\uD504\uB9B0\uD2B8", ["glutes"], ["quads", "calves"], "\uAE30\uD0C0"],
+  ["g237", "\uB364\uBCA8 \uC4F0\uB7EC\uC2A4\uD130", ["quads"], ["glutes", "shoulders"], "\uB364\uBCA8"],
+  ["g238", "\uB79C\uB4DC\uB9C8\uC778 \uB85C\uD14C\uC774\uC154\uB110 \uD504\uB808\uC2A4", ["shoulders"], ["abs"], "\uBC14\uBCA8"],
+  ["g239", "\uBA54\uB514\uC2E0\uBCFC \uC2AC\uB7A8", ["back"], ["abs"], "\uAE30\uD0C0"],
+  ["g240", "\uB9C8\uC6B4\uD2F4 \uD074\uB77C\uC774\uBA38 \uC2A4\uD504\uB9B0\uD2B8", ["abs"], [], "\uB9E8\uBAB8"]
+].map(([id, name, p, s, eq, note = ""]) => ({ id, name, p, s, eq, cat: "gym", note, media: [] }));
 const DEFAULT_EXERCISES = [
   { id: "bench", name: "\uBCA4\uCE58\uD504\uB808\uC2A4", p: ["chest"], s: ["triceps", "shoulders"], eq: "\uBC14\uBCA8" },
   { id: "incline_db", name: "\uC778\uD074\uB77C\uC778 \uB364\uBCA8\uD504\uB808\uC2A4", p: ["chest"], s: ["shoulders", "triceps"], eq: "\uB364\uBCA8" },
@@ -673,7 +896,7 @@ const DEFAULT_EXERCISES = [
   { id: "legcurl", name: "\uB808\uADF8 \uCEEC", p: ["hamstrings"], s: [], eq: "\uBA38\uC2E0" },
   { id: "calf", name: "\uCE74\uD504 \uB808\uC774\uC988", p: ["calves"], s: [], eq: "\uBA38\uC2E0" },
   { id: "cablecrunch", name: "\uCF00\uC774\uBE14 \uD06C\uB7F0\uCE58", p: ["abs"], s: [], eq: "\uCF00\uC774\uBE14" }
-].map((e) => ({ ...e, cat: "gym", note: "", media: [] })).concat([
+].map((e) => ({ ...e, cat: "gym", note: "", media: [] })).concat(CATALOG, [
   { id: "pi_footwork", name: "\uD48B\uC6CC\uD06C", p: ["quads", "glutes"], s: ["calves"], eq: "\uB9AC\uD3EC\uBA38" },
   { id: "pi_hundred", name: "\uD5CC\uB4DC\uB808\uB4DC", p: ["abs"], s: [], eq: "\uB9E4\uD2B8" },
   { id: "pi_rollup", name: "\uB864\uC5C5", p: ["abs"], s: [], eq: "\uB9E4\uD2B8" },
@@ -971,10 +1194,12 @@ function derive(db, memberId) {
     const ex = exDef(en);
     if (!ex) return;
     ex.p.forEach((k) => {
+      if (!weekly[k]) return;
       weekly[k].sets += en.sets.length;
       weekly[k].days.add(s.date);
     });
     ex.s.forEach((k) => {
+      if (!weekly[k]) return;
       weekly[k].sets += 0.5 * en.sets.length;
     });
   }));
@@ -1057,6 +1282,11 @@ function loadDB() {
         x.exercises = x.exercises.map((e) => ({ ...e, cat: e.cat || "gym" })).concat(DEFAULT_EXERCISES.filter((e) => e.cat === "pilates" && !have.has(e.id)).map((e) => ({ ...e })));
       }
       x.pilatesSeeded = true;
+      if (!x.catalogSeeded) {
+        const nk = (e) => e.name.replace(/\s/g, ""), have = new Set(x.exercises.flatMap((e) => [e.id, nk(e)]));
+        x.exercises = x.exercises.concat(CATALOG.filter((e) => !have.has(e.id) && !have.has(nk(e))).map((e) => ({ ...e })));
+      }
+      x.catalogSeeded = true;
       return x;
     }
   } catch (e) {
@@ -1692,6 +1922,7 @@ const TERMS = {
   mu_shoulders: { t: "\uC5B4\uAE68 (\uC0BC\uAC01\uADFC)", d: "\uC5B4\uAE68\uB97C \uB465\uAE00\uAC8C \uAC10\uC2FC \uADFC\uC721\uC774\uC5D0\uC694. \uD314\uC744 \uC55E\xB7\uC606\xB7\uB4A4\uB85C \uB4E4\uC5B4 \uC62C\uB9B4 \uB54C \uC368\uC694(\uC624\uBC84\uD5E4\uB4DC\uD504\uB808\uC2A4\xB7\uB808\uD130\uB7F4 \uB808\uC774\uC988)." },
   mu_biceps: { t: "\uC774\uB450 (\uC704\uD314 \uB450\uAC08\uB798\uADFC)", d: "\uC704\uD314 \uC55E\uCABD, \uD754\uD788 \u2018\uC54C\uD1B5\u2019\uC774\uB77C \uBD80\uB974\uB294 \uADFC\uC721\uC774\uC5D0\uC694. \uD314\uAFC8\uCE58\uB97C \uAD7D\uD790 \uB54C \uC368\uC694(\uBC14\uBCA8 \uCEEC\xB7\uB85C\uC6B0\xB7\uD480\uC5C5 \uBCF4\uC870)." },
   mu_triceps: { t: "\uC0BC\uB450 (\uC704\uD314 \uC138\uAC08\uB798\uADFC)", d: "\uC704\uD314 \uB4A4\uCABD \uADFC\uC721\uC73C\uB85C, \uD314 \uAD75\uAE30\uC758 \uC808\uBC18 \uC774\uC0C1\uC744 \uCC28\uC9C0\uD574\uC694. \uD314\uAFC8\uCE58\uB97C \uD3BC \uB54C \uC368\uC694(\uD478\uC2DC\uB2E4\uC6B4\xB7\uB525\uC2A4\xB7\uBCA4\uCE58\uD504\uB808\uC2A4 \uBCF4\uC870)." },
+  mu_forearms: { t: "\uC804\uC644 (\uD314\uAFC8\uCE58 \uC544\uB798 \uD314)", d: "\uD314\uAFC8\uCE58\uC640 \uC190\uBAA9 \uC0AC\uC774 \uADFC\uC721\uC774\uC5D0\uC694. \uBB34\uC5B8\uAC00\uB97C \uAF49 \uC950\uAC70\uB098 \uC190\uBAA9\uC744 \uAD7D\uD788\uACE0 \uD3BC \uB54C \uC368\uC694(\uB9AC\uC2A4\uD2B8 \uCEEC\xB7\uB370\uB4DC\uD589\xB7\uD30C\uBA38\uC2A4 \uC6CC\uD06C)." },
   mu_quads: { t: "\uB300\uD1F4\uC0AC\uB450 (\uD5C8\uBC85\uC9C0 \uC55E\uCABD)", d: "\uD5C8\uBC85\uC9C0 \uC55E\uCABD\uC758 \uB124 \uAC08\uB798 \uADFC\uC721\uC774\uC5D0\uC694. \uBB34\uB98E\uC744 \uD3BC \uB54C \uC368\uC694(\uC2A4\uCFFC\uD2B8\xB7\uB7F0\uC9C0\xB7\uB808\uADF8 \uC775\uC2A4\uD150\uC158)." },
   mu_hamstrings: { t: "\uD584\uC2A4\uD2B8\uB9C1 (\uD5C8\uBC85\uC9C0 \uB4A4\uCABD)", d: "\uD5C8\uBC85\uC9C0 \uB4A4\uCABD \uADFC\uC721\uC774\uC5D0\uC694. \uBB34\uB98E\uC744 \uAD7D\uD788\uACE0 \uC0C1\uCCB4\uB97C \uC138\uC6B8 \uB54C \uC368\uC694(\uB370\uB4DC\uB9AC\uD504\uD2B8\xB7\uB808\uADF8 \uCEEC)." },
   mu_glutes: { t: "\uB454\uADFC (\uC5C9\uB369\uC774 \uADFC\uC721)", d: "\uC5C9\uB369\uC774 \uADFC\uC721\uC774\uC5D0\uC694. \uB2E4\uB9AC\uB97C \uB4A4\uB85C \uBC00\uACE0 \uACE8\uBC18\uC744 \uC138\uC6B8 \uB54C \uC368\uC694(\uD799 \uC4F0\uB7EC\uC2A4\uD2B8\xB7\uC2A4\uCFFC\uD2B8\xB7\uB370\uB4DC\uB9AC\uD504\uD2B8)." },
@@ -1778,8 +2009,8 @@ function tx(s) {
 const BODY = {
   base: '<circle cx="60" cy="18" r="12"/><rect x="53" y="28" width="14" height="12" rx="4"/><path d="M30 44 Q60 34 90 44 L92 70 Q88 96 84 118 L80 138 Q60 146 40 138 L36 118 Q32 96 28 70 Z"/><path d="M27 48 Q18 52 19 70 L17 100 Q15 118 17 134 L25 134 Q28 116 30 100 L36 70 Z"/><path d="M93 48 Q102 52 101 70 L103 100 Q105 118 103 134 L95 134 Q92 116 90 100 L84 70 Z"/><path d="M40 134 Q60 142 80 134 L82 150 Q80 190 76 212 L74 252 L64 252 Q62 210 60 160 Q58 210 56 252 L46 252 L44 212 Q40 190 38 150 Z"/>',
   lines: { f: '<path d="M60 77 V117 M52 88 H68 M52 99 H68 M52 109 H68"/>', b: '<path d="M60 44 V110"/>' },
-  f: { "shoulders": '<ellipse cx="31" cy="52" rx="9" ry="10"/><ellipse cx="89" cy="52" rx="9" ry="10"/>', "chest": '<path d="M59 47 Q46 45 38 52 Q37 66 44 71 Q53 73 59 69 Z"/><path d="M61 47 Q74 45 82 52 Q83 66 76 71 Q67 73 61 69 Z"/>', "biceps": '<ellipse cx="26" cy="78" rx="6" ry="14" transform="rotate(8 26 78)"/><ellipse cx="94" cy="78" rx="6" ry="14" transform="rotate(-8 94 78)"/>', "abs": '<rect x="51" y="75" width="18" height="44" rx="6"/><path d="M45 78 Q49 96 49 118 L44 114 Q41 96 42 80 Z"/><path d="M75 78 Q71 96 71 118 L76 114 Q79 96 78 80 Z"/>', "quads": '<path d="M42 146 Q51 142 58 150 Q59 176 55 200 Q49 206 45 200 Q39 176 42 146 Z"/><path d="M78 146 Q69 142 62 150 Q61 176 65 200 Q71 206 75 200 Q81 176 78 146 Z"/>', "calves": '<path d="M46 214 Q50 208 54 214 Q55 230 53 244 L48 244 Q45 228 46 214 Z"/><path d="M74 214 Q70 208 66 214 Q65 230 67 244 L72 244 Q75 228 74 214 Z"/>' },
-  b: { "back": '<path d="M44 42 Q60 36 76 42 L72 56 Q60 60 48 56 Z"/><path d="M40 58 Q60 64 80 58 Q83 80 74 104 Q66 112 60 112 Q54 112 46 104 Q37 80 40 58 Z"/>', "shoulders": '<ellipse cx="31" cy="52" rx="9" ry="10"/><ellipse cx="89" cy="52" rx="9" ry="10"/>', "triceps": '<ellipse cx="25" cy="79" rx="6" ry="14" transform="rotate(8 25 79)"/><ellipse cx="95" cy="79" rx="6" ry="14" transform="rotate(-8 95 79)"/>', "glutes": '<path d="M41 128 Q50 120 59 126 L59 146 Q50 152 42 146 Q38 136 41 128 Z"/><path d="M79 128 Q70 120 61 126 L61 146 Q70 152 78 146 Q82 136 79 128 Z"/>', "hamstrings": '<path d="M43 154 Q51 150 58 156 Q58 180 55 200 Q49 204 46 200 Q41 178 43 154 Z"/><path d="M77 154 Q69 150 62 156 Q62 180 65 200 Q71 204 74 200 Q79 178 77 154 Z"/>', "calves": '<path d="M46 212 Q51 206 55 212 Q57 228 54 240 L48 240 Q44 226 46 212 Z"/><path d="M74 212 Q69 206 65 212 Q63 228 66 240 L72 240 Q76 226 74 212 Z"/>' }
+  f: { "shoulders": '<ellipse cx="31" cy="52" rx="9" ry="10"/><ellipse cx="89" cy="52" rx="9" ry="10"/>', "chest": '<path d="M59 47 Q46 45 38 52 Q37 66 44 71 Q53 73 59 69 Z"/><path d="M61 47 Q74 45 82 52 Q83 66 76 71 Q67 73 61 69 Z"/>', "biceps": '<ellipse cx="26" cy="78" rx="6" ry="14" transform="rotate(8 26 78)"/><ellipse cx="94" cy="78" rx="6" ry="14" transform="rotate(-8 94 78)"/>', "forearms": '<ellipse cx="22.5" cy="113" rx="5" ry="16" transform="rotate(4 22.5 113)"/><ellipse cx="97.5" cy="113" rx="5" ry="16" transform="rotate(-4 97.5 113)"/>', "abs": '<rect x="51" y="75" width="18" height="44" rx="6"/><path d="M45 78 Q49 96 49 118 L44 114 Q41 96 42 80 Z"/><path d="M75 78 Q71 96 71 118 L76 114 Q79 96 78 80 Z"/>', "quads": '<path d="M42 146 Q51 142 58 150 Q59 176 55 200 Q49 206 45 200 Q39 176 42 146 Z"/><path d="M78 146 Q69 142 62 150 Q61 176 65 200 Q71 206 75 200 Q81 176 78 146 Z"/>', "calves": '<path d="M46 214 Q50 208 54 214 Q55 230 53 244 L48 244 Q45 228 46 214 Z"/><path d="M74 214 Q70 208 66 214 Q65 230 67 244 L72 244 Q75 228 74 214 Z"/>' },
+  b: { "back": '<path d="M44 42 Q60 36 76 42 L72 56 Q60 60 48 56 Z"/><path d="M40 58 Q60 64 80 58 Q83 80 74 104 Q66 112 60 112 Q54 112 46 104 Q37 80 40 58 Z"/>', "shoulders": '<ellipse cx="31" cy="52" rx="9" ry="10"/><ellipse cx="89" cy="52" rx="9" ry="10"/>', "triceps": '<ellipse cx="25" cy="79" rx="6" ry="14" transform="rotate(8 25 79)"/><ellipse cx="95" cy="79" rx="6" ry="14" transform="rotate(-8 95 79)"/>', "forearms": '<ellipse cx="22.5" cy="113" rx="5" ry="16" transform="rotate(4 22.5 113)"/><ellipse cx="97.5" cy="113" rx="5" ry="16" transform="rotate(-4 97.5 113)"/>', "glutes": '<path d="M41 128 Q50 120 59 126 L59 146 Q50 152 42 146 Q38 136 41 128 Z"/><path d="M79 128 Q70 120 61 126 L61 146 Q70 152 78 146 Q82 136 79 128 Z"/>', "hamstrings": '<path d="M43 154 Q51 150 58 156 Q58 180 55 200 Q49 204 46 200 Q41 178 43 154 Z"/><path d="M77 154 Q69 150 62 156 Q62 180 65 200 Q71 204 74 200 Q79 178 77 154 Z"/>', "calves": '<path d="M46 212 Q51 206 55 212 Q57 228 54 240 L48 240 Q44 226 46 212 Z"/><path d="M74 212 Q69 206 65 212 Q63 228 66 240 L72 240 Q76 226 74 212 Z"/>' }
 };
 function BodyMap({ fill = {}, on, onPick, small, id }) {
   const fig = (side, dx) => /* @__PURE__ */ React.createElement("g", { transform: "translate(" + dx + " 0)" }, /* @__PURE__ */ React.createElement("g", { className: "bm-base", dangerouslySetInnerHTML: { __html: BODY.base } }), Object.entries(BODY[side]).map(([k, h]) => /* @__PURE__ */ React.createElement(
@@ -1916,12 +2147,12 @@ function Home({ d, go }) {
   const resting = Object.keys(MUSCLES).filter((k) => recovery[k] && recovery[k].pct < 1);
   const tpl = HR_TEMPLATES[GOALS[m.goal].hr];
   const cardioWeek = zoneMin.reduce((a, b) => a + b, 0);
-  const lowVol = Object.entries(weekly).filter(([, v]) => v.sets < 10).map(([k]) => MUSCLES[k].name);
+  const lowVol = Object.entries(weekly).filter(([k, v]) => v.sets < 10 && !MUSCLES[k].aux).map(([k]) => MUSCLES[k].name);
   return /* @__PURE__ */ React.createElement("div", { className: "stack" }, /* @__PURE__ */ React.createElement("div", { className: "hero" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("p", { className: "eyebrow" }, GOALS[m.goal].name, " \xB7 ", sexShort(m.sex), " \xB7 ", ageText(d.age)), /* @__PURE__ */ React.createElement("h2", null, m.name, " \uD68C\uC6D0\uB2D8"), /* @__PURE__ */ React.createElement("p", { className: "muted small" }, "\uCD5C\uADFC 14\uC77C \uC6B4\uB3D9 ", d.recent14, "\uD68C \xB7 ", /* @__PURE__ */ React.createElement(Term, { k: "act" }, "\uD65C\uB3D9\uACC4\uC218"), " ", d.actFactor)), /* @__PURE__ */ React.createElement("button", { className: "btn ghost", onClick: () => go("member") }, "\uD504\uB85C\uD544")), /* @__PURE__ */ React.createElement("div", { className: "grid2" }, /* @__PURE__ */ React.createElement(Card, { title: "\uC624\uB298 \uBAA9\uD45C \uC12D\uCDE8", onClick: () => go("nutrition"), right: /* @__PURE__ */ React.createElement("span", { className: "chip" }, energy ? energy.method === "katch" ? /* @__PURE__ */ React.createElement(Term, { k: "katch" }, "Katch-McArdle") : /* @__PURE__ */ React.createElement(Term, { k: "mifflin" }, "Mifflin") : "") }, energy ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("p", { className: "big" }, fmt(energy.target), /* @__PURE__ */ React.createElement("small", null, " kcal")), /* @__PURE__ */ React.createElement("div", { className: "macro-row" }, /* @__PURE__ */ React.createElement("span", null, "\uB2E8 ", fmt(energy.protein), "g"), /* @__PURE__ */ React.createElement("span", null, "\uD0C4 ", fmt(energy.carb), "g"), /* @__PURE__ */ React.createElement("span", null, "\uC9C0 ", fmt(energy.fat), "g")), (() => {
     const t = mealSum(mealsOn(db, d.m.id, todayISO()));
     const p = pctOf(t.kcal, energy.target);
     return /* @__PURE__ */ React.createElement("div", { id: "home-meal", style: { marginTop: 8 } }, /* @__PURE__ */ React.createElement("p", { className: "small" }, /* @__PURE__ */ React.createElement("span", { className: "nw" }, "\uC624\uB298 \uBA39\uC740 \uAC83 ", fmt(t.kcal), "kcal"), " \xB7 ", /* @__PURE__ */ React.createElement("b", null, p, "%")), /* @__PURE__ */ React.createElement(Bar, { pct: Math.min(1, p / 100), color: p > 110 ? "var(--z5)" : p >= 90 ? "var(--ok)" : "var(--gold)" }));
-  })()) : /* @__PURE__ */ React.createElement("p", { className: "muted" }, "\uC2E0\uCCB4 \uC815\uBCF4\uB97C \uC785\uB825\uD558\uBA74 \uACC4\uC0B0\uB429\uB2C8\uB2E4.")), /* @__PURE__ */ React.createElement(Card, { title: "\uCD5C\uADFC \uC778\uBC14\uB514", onClick: () => go("member"), right: body && /* @__PURE__ */ React.createElement("span", { className: "muted small" }, body.date) }, body ? /* @__PURE__ */ React.createElement("div", { className: "kv3" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("b", null, fmt(body.weightKg, 1), /* @__PURE__ */ React.createElement("small", null, "kg")), /* @__PURE__ */ React.createElement("span", null, "\uCCB4\uC911")), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("b", null, fmt(body.smmKg, 1), /* @__PURE__ */ React.createElement("small", null, "kg")), /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement(Term, { k: "smm" }, "\uACE8\uACA9\uADFC"))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("b", null, fmt(body.bodyFatPct, 1), /* @__PURE__ */ React.createElement("small", null, "%")), /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement(Term, { k: "bf" }, "\uCCB4\uC9C0\uBC29")))) : /* @__PURE__ */ React.createElement("p", { className: "muted" }, "\uC544\uC9C1 \uCE21\uC815 \uAE30\uB85D\uC774 \uC5C6\uC2B5\uB2C8\uB2E4."))), /* @__PURE__ */ React.createElement(Card, { title: "\uBD80\uC704\uBCC4 \uD68C\uBCF5 \uC0C1\uD0DC", onClick: () => go("recovery"), right: /* @__PURE__ */ React.createElement("span", { className: "muted small" }, "\uC6B4\uB3D9 \uAC00\uB2A5 ", ready.length, "/10") }, /* @__PURE__ */ React.createElement("div", { className: "chips" }, ready.map((k) => /* @__PURE__ */ React.createElement("span", { key: k, className: "chip ok" }, MUSCLES[k].name)), resting.map((k) => /* @__PURE__ */ React.createElement("span", { key: k, className: "chip wait" }, MUSCLES[k].name, " ", Math.round(recovery[k].pct * 100), "%"))), lowVol.length > 0 && /* @__PURE__ */ React.createElement("p", { className: "small muted", style: { marginTop: 10 } }, "\uC774\uBC88 \uC8FC 10\uC138\uD2B8 \uBBF8\uB9CC: ", lowVol.join(", "))), /* @__PURE__ */ React.createElement(Card, { title: "\uC2EC\uBC15 \uC874", onClick: () => go("heart"), right: /* @__PURE__ */ React.createElement("span", { className: "muted small" }, "\uCD5C\uB300 ", d.hrMax, " bpm") }, /* @__PURE__ */ React.createElement("div", { className: "zstrip" }, zones.map((z) => /* @__PURE__ */ React.createElement("div", { key: z.z, style: { background: ZCOL[z.z - 1] } }, /* @__PURE__ */ React.createElement("b", null, "Z", z.z), /* @__PURE__ */ React.createElement("span", null, z.from, "\u2013", z.to)))), /* @__PURE__ */ React.createElement("p", { className: "small muted", style: { marginTop: 10 } }, "\uC774\uBC88 \uC8FC \uC720\uC0B0\uC18C ", cardioWeek, "\uBD84 \xB7 \uD15C\uD50C\uB9BF \u300C", tpl.name, "\u300D \uBAA9\uD45C ", /* @__PURE__ */ React.createElement("span", { className: "nw" }, tpl.total[0], "\u2013", tpl.total[1], "\uBD84")), /* @__PURE__ */ React.createElement(Bar, { pct: cardioWeek / tpl.total[0] })), /* @__PURE__ */ React.createElement(Card, { title: "\uCD5C\uADFC \uC6B4\uB3D9", onClick: () => go("workout"), right: /* @__PURE__ */ React.createElement("span", { className: "muted small" }, sessions.length, "\uD68C \uAE30\uB85D") }, sessions.slice(0, 3).map((s) => /* @__PURE__ */ React.createElement(SessionLine, { key: s.id, s }))));
+  })()) : /* @__PURE__ */ React.createElement("p", { className: "muted" }, "\uC2E0\uCCB4 \uC815\uBCF4\uB97C \uC785\uB825\uD558\uBA74 \uACC4\uC0B0\uB429\uB2C8\uB2E4.")), /* @__PURE__ */ React.createElement(Card, { title: "\uCD5C\uADFC \uC778\uBC14\uB514", onClick: () => go("member"), right: body && /* @__PURE__ */ React.createElement("span", { className: "muted small" }, body.date) }, body ? /* @__PURE__ */ React.createElement("div", { className: "kv3" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("b", null, fmt(body.weightKg, 1), /* @__PURE__ */ React.createElement("small", null, "kg")), /* @__PURE__ */ React.createElement("span", null, "\uCCB4\uC911")), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("b", null, fmt(body.smmKg, 1), /* @__PURE__ */ React.createElement("small", null, "kg")), /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement(Term, { k: "smm" }, "\uACE8\uACA9\uADFC"))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("b", null, fmt(body.bodyFatPct, 1), /* @__PURE__ */ React.createElement("small", null, "%")), /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement(Term, { k: "bf" }, "\uCCB4\uC9C0\uBC29")))) : /* @__PURE__ */ React.createElement("p", { className: "muted" }, "\uC544\uC9C1 \uCE21\uC815 \uAE30\uB85D\uC774 \uC5C6\uC2B5\uB2C8\uB2E4."))), /* @__PURE__ */ React.createElement(Card, { title: "\uBD80\uC704\uBCC4 \uD68C\uBCF5 \uC0C1\uD0DC", onClick: () => go("recovery"), right: /* @__PURE__ */ React.createElement("span", { className: "muted small" }, "\uC6B4\uB3D9 \uAC00\uB2A5 ", ready.length, "/", Object.keys(MUSCLES).length) }, /* @__PURE__ */ React.createElement("div", { className: "chips" }, ready.map((k) => /* @__PURE__ */ React.createElement("span", { key: k, className: "chip ok" }, MUSCLES[k].name)), resting.map((k) => /* @__PURE__ */ React.createElement("span", { key: k, className: "chip wait" }, MUSCLES[k].name, " ", Math.round(recovery[k].pct * 100), "%"))), lowVol.length > 0 && /* @__PURE__ */ React.createElement("p", { className: "small muted", style: { marginTop: 10 } }, "\uC774\uBC88 \uC8FC 10\uC138\uD2B8 \uBBF8\uB9CC: ", lowVol.join(", "))), /* @__PURE__ */ React.createElement(Card, { title: "\uC2EC\uBC15 \uC874", onClick: () => go("heart"), right: /* @__PURE__ */ React.createElement("span", { className: "muted small" }, "\uCD5C\uB300 ", d.hrMax, " bpm") }, /* @__PURE__ */ React.createElement("div", { className: "zstrip" }, zones.map((z) => /* @__PURE__ */ React.createElement("div", { key: z.z, style: { background: ZCOL[z.z - 1] } }, /* @__PURE__ */ React.createElement("b", null, "Z", z.z), /* @__PURE__ */ React.createElement("span", null, z.from, "\u2013", z.to)))), /* @__PURE__ */ React.createElement("p", { className: "small muted", style: { marginTop: 10 } }, "\uC774\uBC88 \uC8FC \uC720\uC0B0\uC18C ", cardioWeek, "\uBD84 \xB7 \uD15C\uD50C\uB9BF \u300C", tpl.name, "\u300D \uBAA9\uD45C ", /* @__PURE__ */ React.createElement("span", { className: "nw" }, tpl.total[0], "\u2013", tpl.total[1], "\uBD84")), /* @__PURE__ */ React.createElement(Bar, { pct: cardioWeek / tpl.total[0] })), /* @__PURE__ */ React.createElement(Card, { title: "\uCD5C\uADFC \uC6B4\uB3D9", onClick: () => go("workout"), right: /* @__PURE__ */ React.createElement("span", { className: "muted small" }, sessions.length, "\uD68C \uAE30\uB85D") }, sessions.slice(0, 3).map((s) => /* @__PURE__ */ React.createElement(SessionLine, { key: s.id, s }))));
 }
 let _fitCtx = null;
 function FitList({ items, className }) {
@@ -2248,6 +2479,10 @@ const exBy = (srv, e) => {
   const p = PEOPLE[e.by];
   return cn + `${(p == null ? void 0 : p.name) || "\uB2E4\uB978 \uC0AC\uB78C"} ${ROLE_NAME[p == null ? void 0 : p.role] || ""} \uCD94\uAC00`.replace(/\s+추가$/, " \uCD94\uAC00");
 };
+const usesMus = (e, mus) => !mus || (e.p || []).includes(mus) || (e.s || []).includes(mus);
+function MusFilter({ id, value, onChange }) {
+  return /* @__PURE__ */ React.createElement("select", { id, "aria-label": "\uBD80\uC704\uB85C \uC881\uD600 \uBCF4\uAE30", value, onChange: (e) => onChange(e.target.value) }, /* @__PURE__ */ React.createElement("option", { value: "" }, "\uBAA8\uB4E0 \uBD80\uC704"), Object.entries(MUSCLES).map(([k, v]) => /* @__PURE__ */ React.createElement("option", { key: k, value: k }, v.name)));
+}
 function MusclePicks({ value, onChange, other = [] }) {
   return /* @__PURE__ */ React.createElement("div", { className: "chips" }, Object.entries(MUSCLES).map(([k, v]) => /* @__PURE__ */ React.createElement(
     "button",
@@ -2295,7 +2530,7 @@ function ExerciseLibrary({ d, cat = "gym" }) {
     setEq("");
     setOpen(null);
   }, [cat]);
-  const list0 = sortMembers(all.filter((e) => (!q.trim() || e.name.toLowerCase().includes(q.trim().toLowerCase())) && (!eq || e.eq === eq) && (!mus || (e.p || []).includes(mus) || (e.s || []).includes(mus))));
+  const list0 = sortMembers(all.filter((e) => (!q.trim() || e.name.toLowerCase().replace(/\s/g, "").includes(q.toLowerCase().replace(/\s/g, ""))) && (!eq || e.eq === eq) && usesMus(e, mus)));
   const list = [...list0.filter((e) => favs.includes(e.id)), ...list0.filter((e) => !favs.includes(e.id))];
   const favN = all.filter((e) => favs.includes(e.id)).length;
   const star = (e) => {
@@ -2322,7 +2557,7 @@ function ExerciseLibrary({ d, cat = "gym" }) {
   };
   return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(Card, { title: `${catName} \uC6B4\uB3D9 \uCD94\uAC00` }, /* @__PURE__ */ React.createElement("div", { className: "addbar flat" }, /* @__PURE__ */ React.createElement("input", { id: "ex-new", placeholder: `\uC6B4\uB3D9 \uC774\uB984 (\uC608: ${cat === "pilates" ? "\uD2F0\uC800" : "\uCF00\uD2C0\uBCA8 \uC2A4\uC719"})`, value: name, onChange: (e) => setName(e.target.value), onKeyDown: (e) => {
     if (e.key === "Enter") e.preventDefault();
-  } }), /* @__PURE__ */ React.createElement("button", { className: "btn", onClick: add, disabled: !name.trim() }, "\uCD94\uAC00")), /* @__PURE__ */ React.createElement("p", { className: "small muted" }, "\uCD94\uAC00\uD55C \uB4A4 \uBD80\uC704\xB7\uB3C4\uAD6C\xB7\uC124\uBA85\xB7\uC2DC\uBC94 \uC601\uC0C1\uC740 \uC544\uB798\uC5D0\uC11C \uC5B8\uC81C\uB4E0 \uCC44\uC6B8 \uC218 \uC788\uC5B4\uC694. \uAC19\uC740 \uC774\uB984\uC774 \uC774\uBBF8 \uC788\uC73C\uBA74 \uADF8 \uC6B4\uB3D9\uC744 \uC5F4\uC5B4 \uC90D\uB2C8\uB2E4. \uCD94\uAC00\uD55C \uC6B4\uB3D9\uC740 \uB098\uC640 \uC5F0\uACB0\uB41C \uAC15\uC0AC\xB7\uD68C\uC6D0\uC774 \uD568\uAED8 \uBCF4\uACE0, \uACE0\uCE58\uAC70\uB098 \uC9C0\uC6B0\uB294 \uAC74 \uCD94\uAC00\uD55C \uC0AC\uB78C\uB9CC \uD560 \uC218 \uC788\uC5B4\uC694.")), /* @__PURE__ */ React.createElement(Card, { title: `${catName} \uC6B4\uB3D9 \uBAA9\uB85D \xB7 ${all.length}\uAC1C`, right: /* @__PURE__ */ React.createElement("span", { className: "muted small", id: "fav-n" }, "\u2605 ", favN, "/", FAV_MAX) }, /* @__PURE__ */ React.createElement("p", { className: "small muted" }, "\uBCC4\uC744 \uB204\uB974\uBA74 \uC990\uACA8\uCC3E\uAE30(\uCD5C\uB300 ", FAV_MAX, "\uAC1C)\uAC00 \uB3FC\uC694. \uBAA9\uB85D \uB9E8 \uC704, \uAE30\uB85D\uD558\uAE30, 1RM \uACC4\uC0B0\uC5D0\uC11C \uBA3C\uC800 \uBCF4\uC785\uB2C8\uB2E4."), favMsg && /* @__PURE__ */ React.createElement("p", { className: "warn small", id: "fav-msg" }, favMsg), /* @__PURE__ */ React.createElement("input", { id: "ex-q", className: "search", type: "search", placeholder: "\uC6B4\uB3D9 \uC774\uB984 \uAC80\uC0C9", value: q, onChange: (e) => setQ(e.target.value) }), /* @__PURE__ */ React.createElement("div", { className: "row wrap exfilter" }, /* @__PURE__ */ React.createElement("select", { id: "ex-fmus", value: mus, onChange: (e) => setMus(e.target.value) }, /* @__PURE__ */ React.createElement("option", { value: "" }, "\uBAA8\uB4E0 \uBD80\uC704"), Object.entries(MUSCLES).map(([k, v]) => /* @__PURE__ */ React.createElement("option", { key: k, value: k }, v.name))), /* @__PURE__ */ React.createElement("select", { id: "ex-feq", value: eq, onChange: (e) => setEq(e.target.value) }, /* @__PURE__ */ React.createElement("option", { value: "" }, "\uBAA8\uB4E0 \uB3C4\uAD6C"), eqFor(cat).map((x) => /* @__PURE__ */ React.createElement("option", { key: x }, x)))), list.length === 0 && /* @__PURE__ */ React.createElement("p", { className: "small muted center" }, "\uC870\uAC74\uC5D0 \uB9DE\uB294 \uC6B4\uB3D9\uC774 \uC5C6\uC2B5\uB2C8\uB2E4."), /* @__PURE__ */ React.createElement("ul", { className: "mlist" }, list.map((e) => {
+  } }), /* @__PURE__ */ React.createElement("button", { className: "btn", onClick: add, disabled: !name.trim() }, "\uCD94\uAC00")), /* @__PURE__ */ React.createElement("p", { className: "small muted" }, "\uCD94\uAC00\uD55C \uB4A4 \uBD80\uC704\xB7\uB3C4\uAD6C\xB7\uC124\uBA85\xB7\uC2DC\uBC94 \uC601\uC0C1\uC740 \uC544\uB798\uC5D0\uC11C \uC5B8\uC81C\uB4E0 \uCC44\uC6B8 \uC218 \uC788\uC5B4\uC694. \uAC19\uC740 \uC774\uB984\uC774 \uC774\uBBF8 \uC788\uC73C\uBA74 \uADF8 \uC6B4\uB3D9\uC744 \uC5F4\uC5B4 \uC90D\uB2C8\uB2E4. \uCD94\uAC00\uD55C \uC6B4\uB3D9\uC740 \uB098\uC640 \uC5F0\uACB0\uB41C \uAC15\uC0AC\xB7\uD68C\uC6D0\uC774 \uD568\uAED8 \uBCF4\uACE0, \uACE0\uCE58\uAC70\uB098 \uC9C0\uC6B0\uB294 \uAC74 \uCD94\uAC00\uD55C \uC0AC\uB78C\uB9CC \uD560 \uC218 \uC788\uC5B4\uC694.")), /* @__PURE__ */ React.createElement(Card, { title: `${catName} \uC6B4\uB3D9 \uBAA9\uB85D \xB7 ${all.length}\uAC1C`, right: /* @__PURE__ */ React.createElement("span", { className: "muted small", id: "fav-n" }, "\u2605 ", favN, "/", FAV_MAX) }, /* @__PURE__ */ React.createElement("p", { className: "small muted" }, "\uBCC4\uC744 \uB204\uB974\uBA74 \uC990\uACA8\uCC3E\uAE30(\uCD5C\uB300 ", FAV_MAX, "\uAC1C)\uAC00 \uB3FC\uC694. \uBAA9\uB85D \uB9E8 \uC704, \uAE30\uB85D\uD558\uAE30, 1RM \uACC4\uC0B0\uC5D0\uC11C \uBA3C\uC800 \uBCF4\uC785\uB2C8\uB2E4."), favMsg && /* @__PURE__ */ React.createElement("p", { className: "warn small", id: "fav-msg" }, favMsg), /* @__PURE__ */ React.createElement("input", { id: "ex-q", className: "search", type: "search", placeholder: "\uC6B4\uB3D9 \uC774\uB984 \uAC80\uC0C9", value: q, onChange: (e) => setQ(e.target.value) }), /* @__PURE__ */ React.createElement("div", { className: "row wrap exfilter" }, /* @__PURE__ */ React.createElement(MusFilter, { id: "ex-fmus", value: mus, onChange: setMus }), /* @__PURE__ */ React.createElement("select", { id: "ex-feq", value: eq, onChange: (e) => setEq(e.target.value) }, /* @__PURE__ */ React.createElement("option", { value: "" }, "\uBAA8\uB4E0 \uB3C4\uAD6C"), eqFor(cat).map((x) => /* @__PURE__ */ React.createElement("option", { key: x }, x)))), list.length === 0 && /* @__PURE__ */ React.createElement("p", { className: "small muted center" }, "\uC870\uAC74\uC5D0 \uB9DE\uB294 \uC6B4\uB3D9\uC774 \uC5C6\uC2B5\uB2C8\uB2E4."), /* @__PURE__ */ React.createElement("ul", { className: "mlist" }, list.map((e) => {
     const isOpen = open === e.id, can = canEditEx(srv, e);
     return /* @__PURE__ */ React.createElement("li", { key: e.id, className: "exrow" + (isOpen ? " open" : ""), "data-ex": e.name }, /* @__PURE__ */ React.createElement("div", { className: "exhead" }, /* @__PURE__ */ React.createElement("button", { type: "button", className: "star" + (favs.includes(e.id) ? " on" : ""), "aria-pressed": favs.includes(e.id), "aria-label": e.name + " \uC990\uACA8\uCC3E\uAE30", onClick: () => star(e) }, favs.includes(e.id) ? "\u2605" : "\u2606"), /* @__PURE__ */ React.createElement("button", { className: "mrow", onClick: () => setOpen(isOpen ? null : e.id), "aria-expanded": isOpen }, /* @__PURE__ */ React.createElement("span", { className: "mname" }, e.name), /* @__PURE__ */ React.createElement("span", { className: "muted small mlast" }, /* @__PURE__ */ React.createElement("span", { className: "tag by" + (e.by && srv && e.by === srv.user.id ? " me" : "") }, exBy(srv, e)), uses[e.id] ? ` \uAE30\uB85D ${uses[e.id]}\uD68C` : "", (e.media || []).length ? ` \xB7 \uC601\uC0C1/\uC0AC\uC9C4 ${(e.media || []).length}` : ""), /* @__PURE__ */ React.createElement("span", { className: "muted small" }, musNames(e.p) || "\uBD80\uC704 \uBBF8\uC815", (e.s || []).length ? ` (+${musNames(e.s)})` : "", e.eq ? /* @__PURE__ */ React.createElement("span", { className: "tag eq" }, e.eq) : null))), isOpen && (can ? /* @__PURE__ */ React.createElement(ExerciseEditor, { e, uses: uses[e.id] || 0, onDone: () => setOpen(null) }) : /* @__PURE__ */ React.createElement("div", { className: "exedit" }, e.note && /* @__PURE__ */ React.createElement("p", { className: "note" }, e.note), /* @__PURE__ */ React.createElement(MediaThumbs, { items: e.media }), /* @__PURE__ */ React.createElement("p", { className: "small muted" }, e.base ? "\uAE30\uBCF8 \uC6B4\uB3D9\uC740 \uBAA8\uB450\uAC00 \uD568\uAED8 \uC368\uC694. \uBC14\uAFB8\uACE0 \uC2F6\uC73C\uBA74 \uB0B4 \uC6B4\uB3D9\uC73C\uB85C \uC0C8\uB85C \uCD94\uAC00\uD558\uC138\uC694." : "\uCD94\uAC00\uD55C \uC0AC\uB78C\uB9CC \uACE0\uCE58\uAC70\uB098 \uC9C0\uC6B8 \uC218 \uC788\uC5B4\uC694."))));
   }))));
@@ -2381,18 +2616,20 @@ function LogView({ d, preset, clearPreset, editId, clearEdit }) {
   const [mode, setMode] = useState("strength");
   const pcat = mode === "pilates" ? "pilates" : "gym";
   const { favs = [] } = useStore();
-  const favList = favs.map((id) => EX[id]).filter((e) => e && exCat(e) === pcat);
+  const [exMus, setExMus] = useState("");
+  const inMus = (e) => !exMus || (e.p || []).includes(exMus);
+  const favList = favs.map((id) => EX[id]).filter((e) => e && exCat(e) === pcat && inMus(e));
   const groups = useMemo(() => {
     const g = {};
-    sortMembers((db.exercises || []).filter((e) => exCat(e) === pcat)).forEach((e) => (g[e.eq || "\uAE30\uD0C0\xB7\uBBF8\uC815"] = g[e.eq || "\uAE30\uD0C0\xB7\uBBF8\uC815"] || []).push(e));
+    sortMembers((db.exercises || []).filter((e) => exCat(e) === pcat && inMus(e))).forEach((e) => (g[e.eq || "\uAE30\uD0C0\xB7\uBBF8\uC815"] = g[e.eq || "\uAE30\uD0C0\xB7\uBBF8\uC815"] || []).push(e));
     return [...eqFor(pcat), "\uAE30\uD0C0\xB7\uBBF8\uC815"].filter((k) => g[k]).map((k) => [k, g[k]]);
-  }, [db.exercises, pcat]);
+  }, [db.exercises, pcat, exMus]);
   useEffect(() => {
     var _a, _b;
     if (mode === "cardio") return;
-    if (exId !== "__new" && exCat(EX[exId]) === pcat) return;
+    if (exId !== "__new" && exCat(EX[exId]) === pcat && inMus(EX[exId] || {})) return;
     setExId(((_b = (_a = groups[0]) == null ? void 0 : _a[1][0]) == null ? void 0 : _b.id) || "__new");
-  }, [pcat]);
+  }, [pcat, exMus]);
   const [cardio, setCardio] = useState({ mode: "\uB2EC\uB9AC\uAE30", minutes: 30, avgHR: "" });
   const [cardioOwn, setCardioOwn] = useState(false);
   const addEx = () => {
@@ -2449,7 +2686,10 @@ function LogView({ d, preset, clearPreset, editId, clearEdit }) {
     if (!editing) dropFiles(srv, [en.media[i].path]);
     setEntry(en.id, (x) => ({ ...x, media: x.media.filter((_, j) => j !== i) }));
   } }), /* @__PURE__ */ React.createElement(MediaPicker, { memberId: d.m.id, onAdd: (it) => setEntry(en.id, (x) => ({ ...x, media: [...x.media || [], it] })) }));
-  return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(Card, { title: editing ? `\uAE30\uB85D \uC218\uC815 \xB7 ${orig.date.slice(5).replace("-", "/")}` : "\uC0C8 \uC6B4\uB3D9 \uAE30\uB85D", tone: editing ? "editing" : void 0, right: editing ? /* @__PURE__ */ React.createElement("button", { className: "btn ghost small", id: "s-cancel", onClick: cancelEdit }, "\uC218\uC815 \uCDE8\uC18C") : null }, /* @__PURE__ */ React.createElement("div", { className: "form cols" }, /* @__PURE__ */ React.createElement(Field, { label: "\uB0A0\uC9DC" }, /* @__PURE__ */ React.createElement("input", { id: "s-date", type: "date", value: draft.date, onChange: (e) => setDraft({ ...draft, date: e.target.value }) })), /* @__PURE__ */ React.createElement(Field, { label: "\uC2DC\uC791 \uC2DC\uAC01", hint: "\uCE98\uB9B0\uB354\uC640 \uD68C\uBCF5 \uC2DC\uAC04 \uACC4\uC0B0\uC5D0 \uC0AC\uC6A9" }, /* @__PURE__ */ React.createElement("input", { id: "s-time", type: "time", value: draft.time, onChange: (e) => setDraft({ ...draft, time: e.target.value }) }))), tCands.length > 0 && /* @__PURE__ */ React.createElement("div", { className: "field" }, /* @__PURE__ */ React.createElement("span", null, "\uC218\uC5C5\uD55C \uAC15\uC0AC"), /* @__PURE__ */ React.createElement("div", { className: "chips", id: "s-trainers" }, tCands.map((t) => /* @__PURE__ */ React.createElement("button", { key: t.id, type: "button", className: "chip tog" + (draft.trainerIds.includes(t.id) ? " on" : ""), "aria-pressed": draft.trainerIds.includes(t.id), onClick: () => toggleT(t.id) }, t.name))), /* @__PURE__ */ React.createElement("em", null, draft.trainerIds.filter((id) => tCands.some((t) => t.id === id)).length ? "\uACE0\uB978 \uAC15\uC0AC\uC640\uC758 \uC218\uC5C5\uC73C\uB85C \uAE30\uB85D\uB429\uB2C8\uB2E4" : "\uC544\uBB34\uB3C4 \uACE0\uB974\uC9C0 \uC54A\uC73C\uBA74 \uAC1C\uC778 \uC6B4\uB3D9\uC73C\uB85C \uAE30\uB85D\uB429\uB2C8\uB2E4")), /* @__PURE__ */ React.createElement(Field, { label: "\uC218\uC5C5 \uB0B4\uC6A9 \xB7 \uBA54\uBAA8" }, /* @__PURE__ */ React.createElement("textarea", { id: "s-note", rows: "2", placeholder: "\uC608: \uD799\uD78C\uC9C0 \uD328\uD134 \uAD50\uC815, \uB2E4\uC74C \uC2DC\uAC04 \uB370\uB4DC\uB9AC\uD504\uD2B8 \uC9C4\uB3C4", value: draft.note, onChange: (e) => setDraft({ ...draft, note: e.target.value }) })), /* @__PURE__ */ React.createElement("div", { id: "s-mode" }, /* @__PURE__ */ React.createElement(Seg, { value: mode, options: [["strength", "\uD5EC\uC2A4"], ["pilates", "\uD544\uB77C\uD14C\uC2A4"], ["cardio", "\uC720\uC0B0\uC18C"]], onChange: setMode, small: true })), mode !== "cardio" ? /* @__PURE__ */ React.createElement("div", { style: { marginTop: 10 } }, /* @__PURE__ */ React.createElement("div", { className: "row wrap" }, /* @__PURE__ */ React.createElement("select", { id: "s-ex", value: exId, onChange: (e) => setExId(e.target.value), className: "grow" }, favList.length > 0 && /* @__PURE__ */ React.createElement("optgroup", { label: "\u2605 \uC990\uACA8\uCC3E\uAE30" }, favList.map((e) => /* @__PURE__ */ React.createElement("option", { key: "f" + e.id, value: e.id }, "\u2605 ", e.name))), groups.map(([g, list]) => /* @__PURE__ */ React.createElement("optgroup", { key: g, label: g }, list.map((e) => /* @__PURE__ */ React.createElement("option", { key: e.id, value: e.id }, e.name)))), /* @__PURE__ */ React.createElement("option", { value: "__new" }, "+ \uC9C1\uC811 \uC785\uB825 (\uC6B4\uB3D9 \uBAA9\uB85D\uC5D0 \uCD94\uAC00)\u2026")), /* @__PURE__ */ React.createElement("button", { className: "btn", onClick: addEx, disabled: exId === "__new" && !custom.name.trim() }, "\uC885\uBAA9 \uCD94\uAC00")), exId === "__new" && /* @__PURE__ */ React.createElement("div", { className: "form cols", style: { marginTop: 8 } }, /* @__PURE__ */ React.createElement(Field, { label: "\uC6B4\uB3D9 \uC774\uB984" }, /* @__PURE__ */ React.createElement("input", { id: "s-custom", placeholder: pcat === "pilates" ? "\uC608: \uD2F0\uC800" : "\uC608: \uCF00\uD2C0\uBCA8 \uC2A4\uC719", value: custom.name, onChange: (e) => setCustom({ ...custom, name: e.target.value }), onKeyDown: (e) => {
+  return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(Card, { title: editing ? `\uAE30\uB85D \uC218\uC815 \xB7 ${orig.date.slice(5).replace("-", "/")}` : "\uC0C8 \uC6B4\uB3D9 \uAE30\uB85D", tone: editing ? "editing" : void 0, right: editing ? /* @__PURE__ */ React.createElement("button", { className: "btn ghost small", id: "s-cancel", onClick: cancelEdit }, "\uC218\uC815 \uCDE8\uC18C") : null }, /* @__PURE__ */ React.createElement("div", { className: "form cols" }, /* @__PURE__ */ React.createElement(Field, { label: "\uB0A0\uC9DC" }, /* @__PURE__ */ React.createElement("input", { id: "s-date", type: "date", value: draft.date, onChange: (e) => setDraft({ ...draft, date: e.target.value }) })), /* @__PURE__ */ React.createElement(Field, { label: "\uC2DC\uC791 \uC2DC\uAC01", hint: "\uCE98\uB9B0\uB354\uC640 \uD68C\uBCF5 \uC2DC\uAC04 \uACC4\uC0B0\uC5D0 \uC0AC\uC6A9" }, /* @__PURE__ */ React.createElement("input", { id: "s-time", type: "time", value: draft.time, onChange: (e) => setDraft({ ...draft, time: e.target.value }) }))), tCands.length > 0 && /* @__PURE__ */ React.createElement("div", { className: "field" }, /* @__PURE__ */ React.createElement("span", null, "\uC218\uC5C5\uD55C \uAC15\uC0AC"), /* @__PURE__ */ React.createElement("div", { className: "chips", id: "s-trainers" }, tCands.map((t) => /* @__PURE__ */ React.createElement("button", { key: t.id, type: "button", className: "chip tog" + (draft.trainerIds.includes(t.id) ? " on" : ""), "aria-pressed": draft.trainerIds.includes(t.id), onClick: () => toggleT(t.id) }, t.name))), /* @__PURE__ */ React.createElement("em", null, draft.trainerIds.filter((id) => tCands.some((t) => t.id === id)).length ? "\uACE0\uB978 \uAC15\uC0AC\uC640\uC758 \uC218\uC5C5\uC73C\uB85C \uAE30\uB85D\uB429\uB2C8\uB2E4" : "\uC544\uBB34\uB3C4 \uACE0\uB974\uC9C0 \uC54A\uC73C\uBA74 \uAC1C\uC778 \uC6B4\uB3D9\uC73C\uB85C \uAE30\uB85D\uB429\uB2C8\uB2E4")), /* @__PURE__ */ React.createElement(Field, { label: "\uC218\uC5C5 \uB0B4\uC6A9 \xB7 \uBA54\uBAA8" }, /* @__PURE__ */ React.createElement("textarea", { id: "s-note", rows: "2", placeholder: "\uC608: \uD799\uD78C\uC9C0 \uD328\uD134 \uAD50\uC815, \uB2E4\uC74C \uC2DC\uAC04 \uB370\uB4DC\uB9AC\uD504\uD2B8 \uC9C4\uB3C4", value: draft.note, onChange: (e) => setDraft({ ...draft, note: e.target.value }) })), /* @__PURE__ */ React.createElement("div", { id: "s-mode" }, /* @__PURE__ */ React.createElement(Seg, { value: mode, options: [["strength", "\uD5EC\uC2A4"], ["pilates", "\uD544\uB77C\uD14C\uC2A4"], ["cardio", "\uC720\uC0B0\uC18C"]], onChange: (v) => {
+    setMode(v);
+    setExMus("");
+  }, small: true })), mode !== "cardio" ? /* @__PURE__ */ React.createElement("div", { style: { marginTop: 10 } }, /* @__PURE__ */ React.createElement("div", { className: "row wrap exfilter" }, /* @__PURE__ */ React.createElement(MusFilter, { id: "s-exmus", value: exMus, onChange: setExMus })), /* @__PURE__ */ React.createElement("div", { className: "row wrap" }, /* @__PURE__ */ React.createElement("select", { id: "s-ex", value: exId, onChange: (e) => setExId(e.target.value), className: "grow" }, favList.length > 0 && /* @__PURE__ */ React.createElement("optgroup", { label: "\u2605 \uC990\uACA8\uCC3E\uAE30" }, favList.map((e) => /* @__PURE__ */ React.createElement("option", { key: "f" + e.id, value: e.id }, "\u2605 ", e.name))), groups.map(([g, list]) => /* @__PURE__ */ React.createElement("optgroup", { key: g, label: g }, list.map((e) => /* @__PURE__ */ React.createElement("option", { key: e.id, value: e.id }, e.name)))), /* @__PURE__ */ React.createElement("option", { value: "__new" }, "+ \uC9C1\uC811 \uC785\uB825 (\uC6B4\uB3D9 \uBAA9\uB85D\uC5D0 \uCD94\uAC00)\u2026")), /* @__PURE__ */ React.createElement("button", { className: "btn", onClick: addEx, disabled: exId === "__new" && !custom.name.trim() }, "\uC885\uBAA9 \uCD94\uAC00")), exId === "__new" && /* @__PURE__ */ React.createElement("div", { className: "form cols", style: { marginTop: 8 } }, /* @__PURE__ */ React.createElement(Field, { label: "\uC6B4\uB3D9 \uC774\uB984" }, /* @__PURE__ */ React.createElement("input", { id: "s-custom", placeholder: pcat === "pilates" ? "\uC608: \uD2F0\uC800" : "\uC608: \uCF00\uD2C0\uBCA8 \uC2A4\uC719", value: custom.name, onChange: (e) => setCustom({ ...custom, name: e.target.value }), onKeyDown: (e) => {
     if (e.key === "Enter") e.preventDefault();
   } })), /* @__PURE__ */ React.createElement(Field, { label: "\uC8FC\uB85C \uC4F0\uB294 \uBD80\uC704", hint: "\uACE0\uB974\uBA74 \uD68C\uBCF5\xB7\uC8FC\uAC04 \uBCFC\uB968\uC5D0\uB3C4 \uBC18\uC601" }, /* @__PURE__ */ React.createElement("select", { id: "s-muscle", value: custom.muscle, onChange: (e) => setCustom({ ...custom, muscle: e.target.value }) }, /* @__PURE__ */ React.createElement("option", { value: "" }, "\uC120\uD0DD \uC548 \uD568"), Object.entries(MUSCLES).map(([k, v]) => /* @__PURE__ */ React.createElement("option", { key: k, value: k }, v.name)))), /* @__PURE__ */ React.createElement(Field, { label: "\uB3C4\uAD6C" }, /* @__PURE__ */ React.createElement("select", { id: "s-eq", value: custom.eq, onChange: (e) => setCustom({ ...custom, eq: e.target.value }) }, /* @__PURE__ */ React.createElement("option", { value: "" }, "\uC120\uD0DD \uC548 \uD568"), eqFor(pcat).map((x) => /* @__PURE__ */ React.createElement("option", { key: x }, x)))))) : /* @__PURE__ */ React.createElement("div", { style: { marginTop: 10 } }, /* @__PURE__ */ React.createElement("div", { className: "form cols" }, /* @__PURE__ */ React.createElement(Field, { label: "\uC885\uBAA9" }, /* @__PURE__ */ React.createElement("select", { id: "c-type", value: cardioOwn ? "__own" : cardio.mode, onChange: (e) => {
     const v = e.target.value;
@@ -3182,15 +3422,15 @@ function ScheduleSheet({ id, draft, onClose }) {
 }
 function PlanEditor({ items, onChange }) {
   const { db } = useStore();
-  const [cat, setCat] = useState("gym"), [q, setQ] = useState(""), [pick, setPick] = useState(false);
+  const [cat, setCat] = useState("gym"), [q, setQ] = useState(""), [mus, setMus] = useState(""), [pick, setPick] = useState(false);
   const has = new Set(items.map((x) => x.exId));
-  const lib = sortMembers((db.exercises || []).filter((e) => exCat(e) === cat && (!q.trim() || e.name.replace(/\s/g, "").includes(q.replace(/\s/g, "")))));
+  const lib = sortMembers((db.exercises || []).filter((e) => exCat(e) === cat && usesMus(e, mus) && (!q.trim() || e.name.toLowerCase().replace(/\s/g, "").includes(q.toLowerCase().replace(/\s/g, "")))));
   const toggle = (e) => {
     if (has.has(e.id)) onChange(items.filter((x) => x.exId !== e.id));
     else onChange([...items, { id: uid(), kind: "strength", cat: exCat(e), exId: e.id, name: e.name, mus: e.p || [], sets: [cat === "pilates" ? { w: "", r: 10, rir: 3 } : { w: e.eq === "\uB9E8\uBAB8" ? 0 : 20, r: 10, rir: 2 }] }]);
   };
   const setSets = (id, fn) => onChange(items.map((x) => x.id === id ? { ...x, sets: fn(x.sets) } : x));
-  return /* @__PURE__ */ React.createElement("div", { className: "plan" }, items.map((en) => /* @__PURE__ */ React.createElement("div", { key: en.id, className: "plan-e", "data-plan": en.name }, /* @__PURE__ */ React.createElement("div", { className: "row between" }, /* @__PURE__ */ React.createElement("b", null, exName(en)), /* @__PURE__ */ React.createElement("button", { type: "button", className: "x", "aria-label": en.name + " \uBE7C\uAE30", onClick: () => onChange(items.filter((x) => x.id !== en.id)) }, "\xD7")), /* @__PURE__ */ React.createElement("div", { className: "sets-h" }, /* @__PURE__ */ React.createElement("span", null, "\uC138\uD2B8"), /* @__PURE__ */ React.createElement("span", null, en.cat === "pilates" ? "\uC2A4\uD504\uB9C1\xB7\uBB34\uAC8C" : "\uBB34\uAC8C kg"), /* @__PURE__ */ React.createElement("span", null, "\uD69F\uC218"), /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement(Term, { k: "rir" }, "RIR")), /* @__PURE__ */ React.createElement("span", null)), en.sets.map((st, i) => /* @__PURE__ */ React.createElement("div", { key: i, className: "sets" }, /* @__PURE__ */ React.createElement("span", null, i + 1), /* @__PURE__ */ React.createElement("input", { type: en.cat === "pilates" ? "text" : "number", inputMode: "decimal", value: st.w, "aria-label": "\uBB34\uAC8C", onChange: (e) => setSets(en.id, (a) => a.map((x, j) => j === i ? { ...x, w: e.target.value } : x)) }), /* @__PURE__ */ React.createElement("input", { type: "number", inputMode: "numeric", value: st.r, "aria-label": "\uD69F\uC218", onChange: (e) => setSets(en.id, (a) => a.map((x, j) => j === i ? { ...x, r: e.target.value } : x)) }), /* @__PURE__ */ React.createElement("select", { value: st.rir, "aria-label": "RIR", onChange: (e) => setSets(en.id, (a) => a.map((x, j) => j === i ? { ...x, rir: +e.target.value } : x)) }, [0, 1, 2, 3, 4, 5].map((k) => /* @__PURE__ */ React.createElement("option", { key: k }, k))), /* @__PURE__ */ React.createElement("button", { type: "button", className: "x", "aria-label": "\uC138\uD2B8 \uBE7C\uAE30", disabled: en.sets.length < 2, onClick: () => setSets(en.id, (a) => a.filter((_, j) => j !== i)) }, "\xD7"))), /* @__PURE__ */ React.createElement("button", { type: "button", className: "linkbtn small", onClick: () => setSets(en.id, (a) => [...a, { ...a[a.length - 1] }]) }, "+ \uC138\uD2B8"))), !pick ? /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn ghost small", id: "plan-add", onClick: () => setPick(true) }, items.length ? "+ \uC6B4\uB3D9 \uB354 \uACE0\uB974\uAE30" : "+ \uC6B4\uB3D9 \uACE0\uB974\uAE30") : /* @__PURE__ */ React.createElement("div", { className: "plan-pick" }, /* @__PURE__ */ React.createElement("div", { className: "row wrap" }, /* @__PURE__ */ React.createElement(Seg, { value: cat, options: CATS, onChange: setCat, small: true }), /* @__PURE__ */ React.createElement("input", { className: "search grow", type: "search", placeholder: "\uC6B4\uB3D9 \uC774\uB984 \uAC80\uC0C9", value: q, onChange: (e) => setQ(e.target.value) })), /* @__PURE__ */ React.createElement("ul", { className: "pick-list", id: "plan-lib" }, lib.map((e) => /* @__PURE__ */ React.createElement("li", { key: e.id }, /* @__PURE__ */ React.createElement("label", { className: "check", "data-ex": e.name }, /* @__PURE__ */ React.createElement("input", { type: "checkbox", checked: has.has(e.id), onChange: () => toggle(e) }), /* @__PURE__ */ React.createElement("span", null, e.name), /* @__PURE__ */ React.createElement("small", { className: "muted" }, musNames(e.p), e.eq ? " \xB7 " + e.eq : ""))))), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn small", id: "plan-done", onClick: () => setPick(false) }, "\uACE0\uB974\uAE30 \uB05D")));
+  return /* @__PURE__ */ React.createElement("div", { className: "plan" }, items.map((en) => /* @__PURE__ */ React.createElement("div", { key: en.id, className: "plan-e", "data-plan": en.name }, /* @__PURE__ */ React.createElement("div", { className: "row between" }, /* @__PURE__ */ React.createElement("b", null, exName(en)), /* @__PURE__ */ React.createElement("button", { type: "button", className: "x", "aria-label": en.name + " \uBE7C\uAE30", onClick: () => onChange(items.filter((x) => x.id !== en.id)) }, "\xD7")), /* @__PURE__ */ React.createElement("div", { className: "sets-h" }, /* @__PURE__ */ React.createElement("span", null, "\uC138\uD2B8"), /* @__PURE__ */ React.createElement("span", null, en.cat === "pilates" ? "\uC2A4\uD504\uB9C1\xB7\uBB34\uAC8C" : "\uBB34\uAC8C kg"), /* @__PURE__ */ React.createElement("span", null, "\uD69F\uC218"), /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement(Term, { k: "rir" }, "RIR")), /* @__PURE__ */ React.createElement("span", null)), en.sets.map((st, i) => /* @__PURE__ */ React.createElement("div", { key: i, className: "sets" }, /* @__PURE__ */ React.createElement("span", null, i + 1), /* @__PURE__ */ React.createElement("input", { type: en.cat === "pilates" ? "text" : "number", inputMode: "decimal", value: st.w, "aria-label": "\uBB34\uAC8C", onChange: (e) => setSets(en.id, (a) => a.map((x, j) => j === i ? { ...x, w: e.target.value } : x)) }), /* @__PURE__ */ React.createElement("input", { type: "number", inputMode: "numeric", value: st.r, "aria-label": "\uD69F\uC218", onChange: (e) => setSets(en.id, (a) => a.map((x, j) => j === i ? { ...x, r: e.target.value } : x)) }), /* @__PURE__ */ React.createElement("select", { value: st.rir, "aria-label": "RIR", onChange: (e) => setSets(en.id, (a) => a.map((x, j) => j === i ? { ...x, rir: +e.target.value } : x)) }, [0, 1, 2, 3, 4, 5].map((k) => /* @__PURE__ */ React.createElement("option", { key: k }, k))), /* @__PURE__ */ React.createElement("button", { type: "button", className: "x", "aria-label": "\uC138\uD2B8 \uBE7C\uAE30", disabled: en.sets.length < 2, onClick: () => setSets(en.id, (a) => a.filter((_, j) => j !== i)) }, "\xD7"))), /* @__PURE__ */ React.createElement("button", { type: "button", className: "linkbtn small", onClick: () => setSets(en.id, (a) => [...a, { ...a[a.length - 1] }]) }, "+ \uC138\uD2B8"))), !pick ? /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn ghost small", id: "plan-add", onClick: () => setPick(true) }, items.length ? "+ \uC6B4\uB3D9 \uB354 \uACE0\uB974\uAE30" : "+ \uC6B4\uB3D9 \uACE0\uB974\uAE30") : /* @__PURE__ */ React.createElement("div", { className: "plan-pick" }, /* @__PURE__ */ React.createElement("div", { className: "row wrap" }, /* @__PURE__ */ React.createElement(Seg, { value: cat, options: CATS, onChange: setCat, small: true }), /* @__PURE__ */ React.createElement("input", { className: "search grow", type: "search", placeholder: "\uC6B4\uB3D9 \uC774\uB984 \uAC80\uC0C9", value: q, onChange: (e) => setQ(e.target.value) })), /* @__PURE__ */ React.createElement("div", { className: "row wrap exfilter" }, /* @__PURE__ */ React.createElement(MusFilter, { id: "plan-mus", value: mus, onChange: setMus })), !lib.length && /* @__PURE__ */ React.createElement("p", { className: "small muted center" }, "\uC870\uAC74\uC5D0 \uB9DE\uB294 \uC6B4\uB3D9\uC774 \uC5C6\uC2B5\uB2C8\uB2E4."), /* @__PURE__ */ React.createElement("ul", { className: "pick-list", id: "plan-lib" }, lib.map((e) => /* @__PURE__ */ React.createElement("li", { key: e.id }, /* @__PURE__ */ React.createElement("label", { className: "check", "data-ex": e.name }, /* @__PURE__ */ React.createElement("input", { type: "checkbox", checked: has.has(e.id), onChange: () => toggle(e) }), /* @__PURE__ */ React.createElement("span", null, e.name), /* @__PURE__ */ React.createElement("small", { className: "muted" }, musNames(e.p), e.eq ? " \xB7 " + e.eq : ""))))), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn small", id: "plan-done", onClick: () => setPick(false) }, "\uACE0\uB974\uAE30 \uB05D")));
 }
 function RequestList({ list }) {
   const { db, srv } = useStore();

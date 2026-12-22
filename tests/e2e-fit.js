@@ -128,6 +128,15 @@ async function overflowCheck(p, tag) {
   ok((await T.title()) === "Crack GYM", "문서 제목 Crack GYM");
   ok(!(await T.content()).includes("선생님"), "화면에 '선생님' 표현 없음");
 
+  // 기본 운동 목록: 앱(app.jsx)과 서버(schema.sql)가 같은 내용, 부위·도구가 모두 앱에 있는 값
+  const appEx = await T.evaluate(() => DEFAULT_EXERCISES.map((e) => [e.id, e.name, e.cat, e.p.join(), e.s.join(), e.eq, e.note]));
+  const srvEx = (await q1("select id, name, category, muscles, muscles2, equipment, note from exercises where created_by is null")).map((r) => [r.id, r.name, r.category, r.muscles.join(), r.muscles2.join(), r.equipment, r.note]);
+  const srt = (l) => JSON.stringify(l.slice().sort((a, b) => (a[0] < b[0] ? -1 : 1)));
+  ok(appEx.length === 249 && srt(appEx) === srt(srvEx), "기본 운동 249개: 앱과 서버 내용이 같음");
+  ok(new Set(appEx.map((e) => e[1].replace(/\s/g, ""))).size === 249, "기본 운동 이름이 겹치지 않음");
+  ok(await T.evaluate(() => DEFAULT_EXERCISES.every((e) => e.p.length && [...e.p, ...e.s].every((k) => MUSCLES[k]) && !e.s.some((k) => e.p.includes(k)) && eqFor(e.cat).includes(e.eq))), "기본 운동마다 부위·도구가 있음");
+  ok(await T.evaluate(() => Object.keys(MUSCLES).every((k) => TERMS["mu_" + k] && (BODY.f[k] || BODY.b[k]))), "부위마다 설명과 신체도 그림이 있음 (전완 포함)");
+
   // 회원 등록 → 초대 코드
   await T.click("text=+ 회원 추가"); await T.fill("#new-name", "박회원"); await T.press("#new-name", "Enter");
   await T.waitForSelector("#invite-code", { timeout: 8000 }).catch(async (e) => { await shot(T, "dbg"); console.log(await T.textContent("main"), (await q1("select * from members"))); throw e; });
@@ -390,6 +399,9 @@ async function overflowCheck(p, tag) {
   await M.click("#as-self-new"); await M.waitForSelector("#as-form");
   ok(!(await M.$("#as-members")), "자율학습: 회원 고르는 칸 없음");
   await M.fill("#as-title", "아침 스트레칭");
+  await M.click("#plan-add"); await M.selectOption("#plan-mus", "forearms"); await M.fill(".plan-pick .search", "리스트컬");
+  ok((await M.$$eval("#plan-lib [data-ex]", (l) => l.map((x) => x.dataset.ex))).join() === "덤벨 리스트 컬,바벨 리버스 리스트 컬,바벨 리스트 컬", "운동 고르기: 부위(전완)로 좁히고 띄어쓰기 없이 검색");
+  await M.fill(".plan-pick .search", ""); await M.selectOption("#plan-mus", ""); await M.click("#plan-done");
   await M.click("#plan-add"); const sb0 = await M.$$("#plan-lib li input"); await sb0[0].click(); await M.click("#plan-done");
   await M.click("#as-save"); await wait(900);
   const sa = (await q1("select * from assignments where title='아침 스트레칭'"))[0];
