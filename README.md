@@ -42,6 +42,11 @@ TZ=Asia/Seoul node tests/e2e-billing.js /tmp/billshots
 ```
 가짜 토스페이먼츠로 카드 등록·첫 결제·등급 올리기(차액)·내리기 예약·정기 결제·실패와 재시도·잠금·다시 구독·해지·7일 환불·서버 보안을 확인합니다 (76개).
 
+```bash
+TZ=Asia/Seoul node tests/e2e-social.js /tmp/socialshots
+```
+가짜 로그인 서버로 간편 로그인 버튼·첫 로그인·계정 연결과 해제·앱 복귀·아이폰 애플 로그인·서버 함수를 확인합니다 (46개). 여러 테스트를 동시에 돌릴 때는 `E2E_DB=<DB 이름>`으로 DB를 나눕니다.
+
 ## 4. 강사 구독 결제 켜기 (토스페이먼츠 자동결제)
 
 앱의 `TOSS_CLIENT_KEY`가 비어 있으면 예전처럼 "구독 신청 → 마스터가 +1개월"로 동작합니다. 켜는 순서:
@@ -59,6 +64,26 @@ TZ=Asia/Seoul node tests/e2e-billing.js /tmp/billshots
 7. 사업자 정보: `app/app.jsx`의 `BIZ`와 `manual-src/legal/make.py`의 `BIZ`를 채우고 `python3 manual-src/legal/make.py` → `docs/legal/*.html` (이용약관·환불 정책·개인정보처리방침).
 
 규칙: 결제일부터 한 달(11.29 → 12.28), 다음 결제는 12.29 아침. 실패하면 3일 동안 하루 한 번 다시 시도하고, 그래도 안 되면 잠김(회원·기록은 그대로). 올리기는 바로 + 남은 기간 차액, 내리기는 다음 결제일부터. 해지해도 결제한 기간 끝까지 사용. 첫 결제 7일 안 + 회원 연결 없음이면 전액 환불. 빌링키는 `billing_keys`(앱에서 못 읽음), 결제 상태는 서버 함수만 바꿈.
+
+## 5. 간편 로그인 켜기 (카카오·네이버·구글·애플)
+
+`app/app.jsx`의 `SOCIAL_LOGINS`가 비어 있으면 이메일 로그인만 보입니다. **아이폰 앱에는 애플을 빼고 켤 수 없습니다**(심사 규정 4.8). 웹과 두 스토어 앱을 함께 켭니다(웹에서만 켜면 그 사람은 앱에 로그인할 수 없음). 비밀 키는 Supabase에만 넣고 저장소·채팅에는 넣지 않습니다.
+
+1. SQL Editor에서 `supabase/schema.sql`을 다시 실행합니다.
+2. Supabase **Authentication**
+   - URL Configuration › Redirect URLs: `https://crackgym.github.io/crack-gym/`, `com.crackgym.app://login`
+   - **Manual linking**을 켭니다(로그인 방법에서 연결할 때 필요).
+   - 이메일 인증(Confirm email)이 꺼져 있었다면, 인증 안 된 기존 계정에 같은 이메일의 간편 로그인이 붙을 때 비밀번호 로그인이 풀릴 수 있으니 먼저 확인합니다.
+3. 각 서비스에 앱을 만들고, 돌아올 주소(Redirect URI)는 모두 `https://<프로젝트 ref>.supabase.co/auth/v1/callback`.
+   - **카카오**: 비즈 앱 전환 → 동의항목 닉네임·프로필 사진·카카오계정(이메일) 설정(하나라도 빠지면 KOE205 오류) → REST API 키와 Client Secret을 Supabase Kakao에.
+   - **구글**: Google Cloud 동의 화면(이름·로고·개인정보처리방침 주소) → 웹 클라이언트 ID·비밀을 Supabase Google에.
+   - **애플**: App ID `com.crackgym.app`에 Sign in with Apple 켬 → Services ID(웹용)와 키(.p8) → `node tools/apple-secret.mjs <팀 ID> <키 ID> <Services ID> <.p8>`로 비밀 값을 만들어 Supabase Apple에. Client IDs는 `<Services ID>,com.crackgym.app` 순서(웹은 첫 번째를 씀). **비밀 값은 6개월마다 새로 만듭니다.**
+   - **네이버**: 네이버 로그인 앱(제공 정보는 이름만) → Supabase에서 직접 추가(OAuth2, 이름 `custom:naver`): `https://nid.naver.com/oauth2.0/authorize`, `https://nid.naver.com/oauth2.0/token`, UserInfo는 아래 함수 주소, **이메일 없이 허용** 켬. 네이버 검수를 통과해야 모두가 쓸 수 있습니다.
+4. Edge Functions 두 개를 배포합니다(**Verify JWT 끔**): `naver-userinfo`(index.ts, core.js), `apple`(index.ts, core.js). `apple`의 Secrets: `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_SERVICE_ID`.
+5. 공개 전 확인: 브라우저 콘솔에서 `crackgym.v1.server`에 `{"url":…,"key":…,"social":["kakao","naver","google","apple"]}`을 넣으면 그 기기에서만 버튼이 보입니다.
+6. `SOCIAL_LOGINS = ["kakao", "naver", "google", "apple"]`로 바꾸고 빌드·배포합니다.
+
+규칙: 처음 들어온 사람은 회원·강사와 이름을 한 번만 정함(`finish_signup`, 서버에서도 한 번만). 구글·카카오·애플은 같은 이메일이면 기존 계정으로, 네이버는 이메일을 받지 않고 [로그인 방법]에서만 연결. 계정 삭제·연결 해제 때 애플 쪽 연결도 끊음.
 
 ## 원칙
 
