@@ -74,7 +74,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   ok((await cur()) === "stats", "용어집 닫은 뒤 분석 탭 그대로");
   await page.click('#rec-map [data-mu="glutes"] path'); await page.waitForSelector("#rec-pick");
   ok((await page.textContent("#rec-pick")).includes("엉덩이"), "회복 신체도: 부위 누르면 이름·위치 설명");
-  ok((await page.$$("#rec-map .bm-mu")).length === 12, "회복 신체도: 앞 6·뒤 6 부위 (10개 부위)");
+  ok((await page.$$("#rec-map .bm-mu")).length === 15, "회복 신체도: 앞 8·뒤 7 부위 (12개 부위)");
   await page.evaluate(() => document.querySelector("#rec-map").scrollIntoView()); await page.screenshot({ path: SHOTS + "/recovery-map.png" });
   await page.click("#mu-desc summary"); ok((await page.textContent("#mu-desc")).includes("위팔 뒤쪽"), "회복 탭: 부위 이름 풀이 목록");
   ok((await page.textContent(".tbl-wrap:has(#rest-guide) + p")).includes("젊은 남성 21명"), "휴식 가이드: 연구 대상 구체화");
@@ -82,6 +82,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // 유산소 종목 고르기, 심박 없이 기록
   await page.click('.nav [data-tab="workout"]'); await page.click('.seg button:has-text("기록하기")');
+  await page.selectOption("#s-exmus", "forearms");
+  ok((await page.$$eval("#s-ex option", (o) => o.map((x) => x.textContent))).filter((x) => x.includes("컬")).length === 5 && (await page.$eval("#s-ex", (s) => s.selectedOptions[0].textContent)) !== "벤치프레스", "기록하기: 부위(전완)로 운동을 좁혀 고르기");
+  await page.screenshot({ path: SHOTS + "/record-filter.png" });
   await page.click('#s-mode button:has-text("유산소")'); await page.waitForSelector("#c-type");
   const opts = await page.$$eval("#c-type option", (o) => o.map((x) => x.textContent));
   ok(["경보 (빠르게 걷기)", "계단 오르기", "스텝밀", "자전거", "인클라인 걷기", "줄넘기", "달리기"].every((t) => opts.includes(t)), "유산소 종목 목록 (경보·계단·스텝밀·자전거·인클라인·줄넘기·달리기)");

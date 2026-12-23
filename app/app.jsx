@@ -45,10 +45,11 @@ const REFS = {
 /* ───────── 도메인 상수 ───────── */
 const MUSCLES = {
   chest: { name: "가슴", size: "L" }, back: { name: "등", size: "L" }, shoulders: { name: "어깨", size: "M" },
-  biceps: { name: "이두", size: "S" }, triceps: { name: "삼두", size: "S" }, quads: { name: "대퇴사두", size: "L" },
-  hamstrings: { name: "햄스트링", size: "L" }, glutes: { name: "둔근", size: "L" }, calves: { name: "종아리", size: "S" },
+  biceps: { name: "이두", size: "S" }, triceps: { name: "삼두", size: "S" }, forearms: { name: "전완", size: "S", aux: true }, quads: { name: "대퇴사두", size: "L" },
+  hamstrings: { name: "햄스트링", size: "L" }, adductors: { name: "내전근", size: "L", aux: true }, glutes: { name: "둔근", size: "L" }, calves: { name: "종아리", size: "S" },
   abs: { name: "복근", size: "S" },
 };
+// aux: 다른 운동에서 늘 같이 쓰는 부위라 홈의 "10세트 미만" 안내에서는 뺌
 const BASE_RECOVERY_H = { L: 72, M: 60, S: 48 };
 const EQUIPMENT = ["바벨", "덤벨", "플레이트", "케틀벨", "클럽벨", "머신", "케이블", "맨몸", "밴드", "기타"];
 // 운동 종류: 헬스 / 필라테스 (도구 목록이 다름)
@@ -58,6 +59,229 @@ const PILATES_EQ = ["체어", "바렐", "리포머", "캐딜락", "매트"];
 const CARDIO_TYPES = ["달리기", "걷기", "경보 (빠르게 걷기)", "인클라인 걷기", "계단 오르기", "스텝밀", "자전거", "실내 사이클", "줄넘기", "로잉머신", "일립티컬", "수영", "등산"];
 const FAV_MAX = 5;
 const eqFor = (cat) => (cat === "pilates" ? PILATES_EQ : EQUIPMENT);
+// 도감에서 옮긴 헬스 운동: [id, 이름, 주 부위, 보조 부위, 도구, 설명]. 이미 있는 14개와 유산소 6개는 뺌. schema.sql에도 같은 줄이 있음
+const CATALOG = [
+  ["g002", "덤벨 벤치프레스", ["chest"], ["triceps", "shoulders"], "덤벨"],
+  ["g003", "인클라인 바벨 벤치프레스", ["chest"], ["shoulders", "triceps"], "바벨"],
+  ["g005", "디클라인 바벨 벤치프레스", ["chest"], ["triceps", "shoulders"], "바벨"],
+  ["g006", "디클라인 덤벨 벤치프레스", ["chest"], ["triceps", "shoulders"], "덤벨"],
+  ["g007", "스미스 머신 벤치프레스", ["chest"], ["triceps", "shoulders"], "머신"],
+  ["g008", "머신 체스트 프레스", ["chest"], ["triceps", "shoulders"], "머신"],
+  ["g009", "인클라인 머신 체스트 프레스", ["chest"], ["shoulders", "triceps"], "머신"],
+  ["g010", "펙덱 플라이", ["chest"], ["shoulders"], "머신"],
+  ["g011", "덤벨 플라이", ["chest"], ["shoulders"], "덤벨"],
+  ["g012", "인클라인 덤벨 플라이", ["chest"], ["shoulders"], "덤벨"],
+  ["g013", "하이 케이블 플라이", ["chest"], ["shoulders"], "케이블"],
+  ["g014", "미드 케이블 플라이", ["chest"], ["shoulders"], "케이블"],
+  ["g015", "로우 케이블 플라이", ["chest"], ["shoulders"], "케이블"],
+  ["g016", "원 암 케이블 플라이", ["chest"], ["shoulders"], "케이블"],
+  ["g017", "푸시업", ["chest"], ["triceps", "shoulders"], "맨몸"],
+  ["g018", "인클라인 푸시업", ["chest"], ["triceps", "shoulders"], "맨몸"],
+  ["g019", "디클라인 푸시업", ["chest"], ["shoulders", "triceps"], "맨몸"],
+  ["g020", "다이아몬드 푸시업", ["chest"], ["triceps", "shoulders"], "맨몸"],
+  ["g021", "와이드 푸시업", ["chest"], ["shoulders", "triceps"], "맨몸"],
+  ["g023", "덤벨 풀오버", ["chest"], ["back"], "덤벨"],
+  ["g024", "케이블 풀오버", ["chest"], ["back"], "케이블"],
+  ["g025", "플로어 프레스", ["chest"], ["triceps", "shoulders"], "바벨"],
+  ["g026", "밴드 체스트 프레스", ["chest"], ["shoulders", "triceps"], "밴드"],
+  ["g027", "클로즈 그립 벤치프레스", ["chest"], ["triceps", "shoulders"], "바벨"],
+  ["g028", "원 암 덤벨 벤치프레스", ["chest"], ["triceps", "shoulders"], "덤벨"],
+  ["g029", "덤벨 트위스트 프레스", ["chest"], ["triceps", "shoulders"], "덤벨"],
+  ["g030", "플라이오 푸시업", ["chest"], ["triceps", "shoulders"], "맨몸"],
+  ["g031", "랫 풀다운 (와이드 그립)", ["back"], ["biceps"], "머신"],
+  ["g032", "랫 풀다운 (언더그립 내로우)", ["back"], ["biceps"], "머신"],
+  ["g033", "랫 풀다운 (뉴트럴 그립)", ["back"], ["biceps"], "머신"],
+  ["g034", "원 암 랫 풀다운", ["back"], ["biceps"], "케이블"],
+  ["g036", "친업", ["back"], ["biceps"], "맨몸"],
+  ["g037", "뉴트럴 그립 풀업", ["back"], ["biceps"], "맨몸"],
+  ["g038", "어시스트 풀업 머신", ["back"], ["biceps"], "머신"],
+  ["g039", "네거티브 풀업", ["back"], ["biceps"], "맨몸"],
+  ["g040", "인버티드 로우", ["back"], ["biceps"], "맨몸"],
+  ["g042", "펜들레이 로우", ["back"], ["biceps"], "바벨"],
+  ["g043", "원 암 덤벨 로우", ["back"], ["biceps"], "덤벨"],
+  ["g044", "덤벨 벤트오버 로우", ["back"], ["biceps"], "덤벨"],
+  ["g045", "시티드 케이블 로우", ["back"], ["biceps"], "케이블"],
+  ["g046", "와이드 그립 시티드 로우", ["back"], ["biceps"], "케이블"],
+  ["g047", "체스트 서포티드 로우 머신", ["back"], ["biceps"], "머신"],
+  ["g048", "T바 로우", ["back"], ["biceps"], "바벨"],
+  ["g049", "랜드마인 원 암 로우", ["back"], ["biceps"], "바벨"],
+  ["g050", "스트레이트 암 풀다운", ["back"], [], "케이블"],
+  ["g051", "케이블 풀오버 (등 버전)", ["back"], [], "케이블"],
+  ["g052", "페이스 풀", ["shoulders"], ["back"], "케이블"],
+  ["g053", "바벨 슈러그", ["back"], [], "바벨"],
+  ["g054", "덤벨 슈러그", ["back"], [], "덤벨"],
+  ["g055", "머신 슈러그", ["back"], [], "머신"],
+  ["g056", "백 익스텐션 (로만 체어)", ["back"], ["glutes"], "맨몸"],
+  ["g057", "굿모닝", ["back"], ["glutes"], "바벨"],
+  ["g058", "원 암 케이블 풀다운 (하프 니링)", ["back"], ["biceps"], "케이블"],
+  ["g059", "인클라인 덤벨 로우", ["back"], ["biceps"], "덤벨"],
+  ["g060", "밴드 시티드 로우", ["back"], ["biceps"], "밴드"],
+  ["g061", "스캐퓰러 풀업", ["back"], [], "맨몸"],
+  ["g062", "파머스 워크", ["back"], ["forearms"], "덤벨"],
+  ["g064", "시티드 바벨 숄더 프레스", ["shoulders"], ["triceps"], "바벨"],
+  ["g065", "시티드 덤벨 숄더 프레스", ["shoulders"], ["triceps"], "덤벨"],
+  ["g066", "스탠딩 덤벨 숄더 프레스", ["shoulders"], ["triceps"], "덤벨"],
+  ["g067", "머신 숄더 프레스", ["shoulders"], ["triceps"], "머신"],
+  ["g068", "아놀드 프레스", ["shoulders"], ["triceps"], "덤벨"],
+  ["g069", "랜드마인 프레스", ["shoulders"], ["triceps"], "바벨"],
+  ["g071", "케이블 사이드 레터럴 레이즈", ["shoulders"], [], "케이블"],
+  ["g072", "머신 사이드 레터럴 레이즈", ["shoulders"], ["back"], "머신"],
+  ["g073", "인클라인 원암 사이드 레터럴 레이즈", ["shoulders"], [], "덤벨"],
+  ["g074", "덤벨 프런트 레이즈", ["shoulders"], [], "덤벨"],
+  ["g075", "플레이트 프런트 레이즈", ["shoulders"], [], "플레이트"],
+  ["g076", "케이블 프런트 레이즈", ["shoulders"], [], "케이블"],
+  ["g077", "벤트오버 덤벨 리어 델트 레이즈", ["shoulders"], ["back"], "덤벨"],
+  ["g078", "리버스 펙덱 플라이", ["shoulders"], ["back"], "머신"],
+  ["g079", "케이블 리어 델트 플라이", ["shoulders"], ["back"], "케이블"],
+  ["g080", "바벨 업라이트 로우", ["shoulders"], ["back"], "바벨"],
+  ["g081", "덤벨 업라이트 로우", ["shoulders"], ["back"], "덤벨"],
+  ["g082", "케이블 페이스 풀 (어깨 편)", ["shoulders"], [], "케이블"],
+  ["g083", "핸드스탠드 푸시업", ["shoulders"], ["triceps"], "맨몸"],
+  ["g084", "밴드 익스터널 로테이션", ["shoulders"], [], "밴드"],
+  ["g085", "사이드 라잉 덤벨 익스터널 로테이션", ["shoulders"], [], "덤벨"],
+  ["g086", "케이블 인터널 로테이션", ["shoulders"], ["chest"], "케이블"],
+  ["g087", "덤벨 암 서클", ["shoulders"], [], "덤벨"],
+  ["g088", "하이 케이블 리어 델트 풀", ["shoulders"], ["back"], "케이블"],
+  ["g090", "EZ바 컬", ["biceps"], [], "바벨"],
+  ["g091", "덤벨 얼터네이트 컬", ["biceps"], [], "덤벨"],
+  ["g092", "해머 컬", ["biceps"], ["forearms"], "덤벨"],
+  ["g093", "인클라인 덤벨 컬", ["biceps"], [], "덤벨"],
+  ["g094", "프리처 컬", ["biceps"], [], "바벨"],
+  ["g095", "컨센트레이션 컬", ["biceps"], [], "덤벨"],
+  ["g096", "케이블 컬", ["biceps"], [], "케이블"],
+  ["g097", "하이 케이블 더블 바이셉스 컬", ["biceps"], [], "케이블"],
+  ["g098", "스파이더 컬", ["biceps"], [], "덤벨"],
+  ["g099", "리버스 컬", ["forearms"], ["biceps"], "바벨"],
+  ["g100", "조트맨 컬", ["biceps"], ["forearms"], "덤벨"],
+  ["g101", "머신 컬", ["biceps"], [], "머신"],
+  ["g102", "밴드 컬", ["biceps"], [], "밴드"],
+  ["g103", "원암 프리처 컬", ["biceps"], [], "덤벨"],
+  ["g104", "드래그 컬", ["biceps"], [], "바벨"],
+  ["g105", "케이블 로프 푸시다운", ["triceps"], [], "케이블"],
+  ["g106", "케이블 스트레이트바 푸시다운", ["triceps"], [], "케이블"],
+  ["g107", "케이블 V바 푸시다운", ["triceps"], [], "케이블"],
+  ["g108", "케이블 오버헤드 트라이셉스 익스텐션", ["triceps"], [], "케이블"],
+  ["g109", "프렌치 프레스", ["triceps"], [], "바벨"],
+  ["g110", "덤벨 오버헤드 익스텐션", ["triceps"], [], "덤벨"],
+  ["g111", "원암 덤벨 오버헤드 익스텐션", ["triceps"], [], "덤벨"],
+  ["g112", "덤벨 킥백", ["triceps"], [], "덤벨"],
+  ["g113", "케이블 킥백 (삼두)", ["triceps"], [], "케이블"],
+  ["g114", "딥스 (삼두 버전)", ["triceps"], ["chest", "shoulders"], "맨몸"],
+  ["g115", "벤치 딥스", ["triceps"], ["chest", "shoulders"], "맨몸"],
+  ["g116", "JM 프레스", ["triceps"], ["chest"], "바벨"],
+  ["g117", "라잉 트라이셉스 익스텐션", ["triceps"], [], "바벨"],
+  ["g118", "머신 트라이셉스 푸시다운", ["triceps"], [], "머신"],
+  ["g119", "다이아몬드 푸시업 (삼두 버전)", ["triceps"], ["chest"], "맨몸"],
+  ["g120", "밴드 트라이셉스 푸시다운", ["triceps"], [], "밴드"],
+  ["g122", "프론트 스쿼트", ["quads"], ["glutes"], "바벨"],
+  ["g123", "고블릿 스쿼트", ["quads"], ["glutes"], "덤벨"],
+  ["g124", "스미스 머신 스쿼트", ["quads"], ["glutes"], "머신"],
+  ["g125", "핵 스쿼트 머신", ["quads"], ["glutes"], "머신"],
+  ["g127", "내로우 레그 프레스", ["quads"], ["glutes"], "머신"],
+  ["g128", "원레그 레그 프레스", ["quads"], ["glutes"], "머신"],
+  ["g129", "레그 익스텐션", ["quads"], [], "머신"],
+  ["g130", "원레그 레그 익스텐션", ["quads"], [], "머신"],
+  ["g131", "제자리 런지", ["quads"], ["glutes"], "덤벨"],
+  ["g132", "워킹 런지", ["quads"], ["glutes"], "덤벨"],
+  ["g133", "리버스 런지", ["quads"], ["glutes"], "덤벨"],
+  ["g134", "불가리안 스플릿 스쿼트", ["quads"], ["glutes"], "덤벨"],
+  ["g135", "스텝업", ["quads"], ["glutes"], "덤벨"],
+  ["g136", "사이드 런지", ["quads"], ["glutes"], "덤벨"],
+  ["g137", "코사크 스쿼트", ["quads"], ["glutes"], "맨몸"],
+  ["g138", "시시 스쿼트", ["quads"], ["abs"], "맨몸"],
+  ["g139", "피스톨 스쿼트", ["quads"], ["glutes"], "맨몸"],
+  ["g140", "맨몸 스쿼트", ["quads"], ["glutes"], "맨몸"],
+  ["g141", "월 싯", ["quads"], ["glutes"], "맨몸"],
+  ["g142", "박스 점프", ["quads"], ["glutes"], "맨몸"],
+  ["g143", "바벨 박스 스쿼트", ["quads"], ["glutes"], "바벨"],
+  ["g144", "포즈 스쿼트", ["quads"], ["glutes"], "바벨"],
+  ["g145", "세이프티 바 스쿼트", ["quads"], ["glutes"], "바벨"],
+  ["g146", "랜드마인 스쿼트", ["quads"], ["glutes"], "바벨"],
+  ["g147", "밴드 스쿼트", ["quads"], ["glutes"], "밴드"],
+  ["g148", "스모 스쿼트", ["quads"], ["adductors", "glutes"], "덤벨"],
+  ["g151", "스모 데드리프트", ["glutes"], ["adductors", "quads", "back"], "바벨"],
+  ["g152", "싱글 레그 루마니안 데드리프트", ["hamstrings"], ["glutes", "back"], "덤벨"],
+  ["g153", "덤벨 루마니안 데드리프트", ["hamstrings"], ["glutes", "back"], "덤벨"],
+  ["g154", "트랩바 데드리프트", ["glutes"], ["quads", "back"], "바벨"],
+  ["g156", "힙 쓰러스트 머신", ["glutes"], ["hamstrings"], "머신"],
+  ["g157", "싱글 레그 힙 쓰러스트", ["glutes"], ["hamstrings"], "맨몸"],
+  ["g158", "글루트 브릿지", ["glutes"], ["hamstrings"], "맨몸"],
+  ["g159", "라잉 레그 컬", ["hamstrings"], ["calves"], "머신"],
+  ["g160", "시티드 레그 컬", ["hamstrings"], ["calves"], "머신"],
+  ["g161", "스탠딩 싱글 레그 컬", ["hamstrings"], ["calves"], "머신"],
+  ["g162", "노르딕 햄스트링 컬", ["hamstrings"], ["glutes"], "맨몸"],
+  ["g163", "굿모닝 (햄스트링·엉덩이)", ["hamstrings"], ["glutes"], "바벨"],
+  ["g164", "머신 힙 익스텐션", ["glutes"], ["hamstrings"], "머신"],
+  ["g165", "케이블 킥백 (둔근)", ["glutes"], ["hamstrings"], "케이블"],
+  ["g166", "머신 힙 어브덕션", ["glutes"], [], "머신"],
+  ["g167", "머신 힙 어덕션", ["adductors"], [], "머신"],
+  ["g168", "밴드 클램셸", ["glutes"], [], "밴드"],
+  ["g169", "밴드 사이드 워크", ["glutes"], [], "밴드"],
+  ["g170", "케이블 데드리프트", ["glutes"], ["hamstrings"], "케이블"],
+  ["g171", "백 익스텐션 (엉덩이·햄스트링)", ["glutes"], ["hamstrings"], "맨몸"],
+  ["g172", "리버스 하이퍼익스텐션", ["glutes"], ["hamstrings"], "머신"],
+  ["g173", "버드 독", ["glutes"], ["back"], "맨몸"],
+  ["g174", "싱글 레그 글루트 브릿지", ["glutes"], ["hamstrings"], "맨몸"],
+  ["g175", "케틀벨 스윙", ["glutes"], ["hamstrings"], "케틀벨"],
+  ["g176", "케이블 스트레이트 레그 킥백", ["glutes"], ["hamstrings"], "케이블"],
+  ["g177", "스탠딩 카프 레이즈 머신", ["calves"], [], "머신"],
+  ["g178", "시티드 카프 레이즈 머신", ["calves"], [], "머신"],
+  ["g179", "레그 프레스 카프 레이즈", ["calves"], [], "머신"],
+  ["g180", "싱글 레그 카프 레이즈", ["calves"], [], "맨몸"],
+  ["g181", "스미스 머신 카프 레이즈", ["calves"], [], "머신"],
+  ["g182", "덤벨 카프 레이즈", ["calves"], [], "덤벨"],
+  ["g183", "동키 카프 레이즈", ["calves"], [], "머신"],
+  ["g184", "익스플로시브 카프 레이즈", ["calves"], [], "맨몸"],
+  ["g185", "시티드 싱글 레그 카프 레이즈", ["calves"], [], "덤벨"],
+  ["g186", "밴드 카프 레이즈", ["calves"], [], "밴드"],
+  ["g187", "플랭크", ["abs"], [], "맨몸"],
+  ["g188", "사이드 플랭크", ["abs"], [], "맨몸"],
+  ["g189", "플랭크 암 리치", ["abs"], [], "맨몸"],
+  ["g190", "크런치", ["abs"], [], "맨몸"],
+  ["g191", "디클라인 크런치", ["abs"], [], "맨몸"],
+  ["g193", "머신 크런치", ["abs"], [], "머신"],
+  ["g194", "라잉 레그 레이즈", ["abs"], [], "맨몸"],
+  ["g195", "행잉 레그 레이즈", ["abs"], [], "맨몸"],
+  ["g196", "행잉 니 레이즈", ["abs"], [], "맨몸"],
+  ["g197", "앱 롤아웃", ["abs"], [], "기타"],
+  ["g198", "데드버그", ["abs"], [], "맨몸"],
+  ["g199", "케이블 우드 찹", ["abs"], [], "케이블"],
+  ["g200", "팔로프 프레스", ["abs"], [], "케이블"],
+  ["g201", "러시안 트위스트", ["abs"], [], "맨몸"],
+  ["g202", "브이업", ["abs"], [], "맨몸"],
+  ["g203", "바이시클 크런치", ["abs"], [], "맨몸"],
+  ["g204", "마운틴 클라이머", ["abs"], [], "맨몸"],
+  ["g205", "파머스 워크 (코어 버전)", ["abs"], [], "덤벨"],
+  ["g206", "수트케이스 캐리", ["abs"], [], "덤벨"],
+  ["g207", "드래곤 플래그", ["abs"], [], "맨몸"],
+  ["g208", "리버스 크런치", ["abs"], [], "맨몸"],
+  ["g209", "밴드 안티로테이션", ["abs"], [], "밴드"],
+  ["g210", "덤벨 사이드 벤드", ["abs"], [], "덤벨"],
+  ["g211", "바벨 리스트 컬", ["forearms"], [], "바벨"],
+  ["g212", "바벨 리버스 리스트 컬", ["forearms"], [], "바벨"],
+  ["g213", "덤벨 리스트 컬", ["forearms"], [], "덤벨"],
+  ["g214", "핸드 그립 트레이닝", ["forearms"], [], "기타"],
+  ["g215", "타월 행", ["forearms"], [], "맨몸"],
+  ["g216", "데드행", ["forearms"], [], "맨몸"],
+  ["g217", "팻 바 홀드", ["forearms"], [], "바벨"],
+  ["g218", "플레이트 핀치", ["forearms"], [], "플레이트"],
+  ["g219", "리스트 롤러", ["forearms"], ["shoulders"], "기타"],
+  ["g220", "덤벨 리스트 데비에이션", ["forearms"], [], "덤벨"],
+  ["g221", "리버스 바벨 컬 (전완 버전)", ["forearms"], ["biceps"], "바벨"],
+  ["g222", "밴드 핑거 익스텐션", ["forearms"], [], "밴드"],
+  ["g223", "바벨 클린 앤 저크", ["glutes"], ["quads", "shoulders"], "바벨"],
+  ["g224", "바벨 하이 풀", ["glutes"], ["quads", "back"], "바벨"],
+  ["g225", "덤벨 스내치", ["glutes"], ["quads", "shoulders"], "덤벨"],
+  ["g226", "버피", ["quads"], ["chest"], "맨몸"],
+  ["g227", "케틀벨 터키시 겟업", ["abs"], ["shoulders"], "케틀벨"],
+  ["g228", "슬레드 푸시", ["quads"], ["glutes"], "기타"],
+  ["g229", "배틀 로프", ["shoulders"], ["back"], "기타"],
+  ["g236", "슬레드 푸시 스프린트", ["glutes"], ["quads", "calves"], "기타"],
+  ["g237", "덤벨 쓰러스터", ["quads"], ["glutes", "shoulders"], "덤벨"],
+  ["g238", "랜드마인 로테이셔널 프레스", ["shoulders"], ["abs"], "바벨"],
+  ["g239", "메디신볼 슬램", ["back"], ["abs"], "기타"],
+  ["g240", "마운틴 클라이머 스프린트", ["abs"], [], "맨몸"],
+].map(([id, name, p, s, eq, note = ""]) => ({ id, name, p, s, eq, cat: "gym", note, media: [] }));
 // 기본 운동 (서버의 운동 목록 표에도 같은 id로 들어 있음). p = 주 부위, s = 보조 부위, eq = 도구
 const DEFAULT_EXERCISES = [
   { id: "bench", name: "벤치프레스", p: ["chest"], s: ["triceps", "shoulders"], eq: "바벨" },
@@ -78,7 +302,7 @@ const DEFAULT_EXERCISES = [
   { id: "legcurl", name: "레그 컬", p: ["hamstrings"], s: [], eq: "머신" },
   { id: "calf", name: "카프 레이즈", p: ["calves"], s: [], eq: "머신" },
   { id: "cablecrunch", name: "케이블 크런치", p: ["abs"], s: [], eq: "케이블" },
-].map((e) => ({ ...e, cat: "gym", note: "", media: [] })).concat([
+].map((e) => ({ ...e, cat: "gym", note: "", media: [] })).concat(CATALOG, [
   { id: "pi_footwork", name: "풋워크", p: ["quads", "glutes"], s: ["calves"], eq: "리포머" },
   { id: "pi_hundred", name: "헌드레드", p: ["abs"], s: [], eq: "매트" },
   { id: "pi_rollup", name: "롤업", p: ["abs"], s: [], eq: "매트" },
@@ -310,8 +534,8 @@ function derive(db, memberId) {
   });
   sessions.filter((s) => sessionTime(s) >= since7).forEach((s) => s.entries.forEach((en) => {
     if (en.kind !== "strength") return; const ex = exDef(en); if (!ex) return;
-    ex.p.forEach((k) => { weekly[k].sets += en.sets.length; weekly[k].days.add(s.date); });
-    ex.s.forEach((k) => { weekly[k].sets += 0.5 * en.sets.length; });
+    ex.p.forEach((k) => { if (!weekly[k]) return; weekly[k].sets += en.sets.length; weekly[k].days.add(s.date); });
+    ex.s.forEach((k) => { if (!weekly[k]) return; weekly[k].sets += 0.5 * en.sets.length; });
   }));
 
   // 유산소: 평균 심박 → 존 (심박 탭의 존 정의를 그대로 사용)
@@ -379,7 +603,9 @@ const Store = createContext(null);
 function loadDB() {
   try { const raw = localStorage.getItem(KEY); if (raw) { const x = JSON.parse(raw); if (!x.exercises) x.exercises = DEFAULT_EXERCISES.map((e) => ({ ...e }));
       else if (!x.pilatesSeeded) { const have = new Set(x.exercises.map((e) => e.id)); x.exercises = x.exercises.map((e) => ({ ...e, cat: e.cat || "gym" })).concat(DEFAULT_EXERCISES.filter((e) => e.cat === "pilates" && !have.has(e.id)).map((e) => ({ ...e }))); }
-      x.pilatesSeeded = true; return x; } } catch (e) {}
+      x.pilatesSeeded = true;
+      if (!x.catalogSeeded) { const nk = (e) => e.name.replace(/\s/g, ""), have = new Set(x.exercises.flatMap((e) => [e.id, nk(e)])); x.exercises = x.exercises.concat(CATALOG.filter((e) => !have.has(e.id) && !have.has(nk(e))).map((e) => ({ ...e }))); }
+      x.catalogSeeded = true; return x; } } catch (e) {}
   return sampleDB();
 }
 function useStore() { return useContext(Store); }
@@ -967,8 +1193,10 @@ const TERMS = {
   mu_shoulders: { t: "어깨 (삼각근)", d: "어깨를 둥글게 감싼 근육이에요. 팔을 앞·옆·뒤로 들어 올릴 때 써요(오버헤드프레스·레터럴 레이즈)." },
   mu_biceps: { t: "이두 (위팔 두갈래근)", d: "위팔 앞쪽, 흔히 ‘알통’이라 부르는 근육이에요. 팔꿈치를 굽힐 때 써요(바벨 컬·로우·풀업 보조)." },
   mu_triceps: { t: "삼두 (위팔 세갈래근)", d: "위팔 뒤쪽 근육으로, 팔 굵기의 절반 이상을 차지해요. 팔꿈치를 펼 때 써요(푸시다운·딥스·벤치프레스 보조)." },
+  mu_forearms: { t: "전완 (팔꿈치 아래 팔)", d: "팔꿈치와 손목 사이 근육이에요. 무언가를 꽉 쥐거나 손목을 굽히고 펼 때 써요(리스트 컬·데드행·파머스 워크)." },
   mu_quads: { t: "대퇴사두 (허벅지 앞쪽)", d: "허벅지 앞쪽의 네 갈래 근육이에요. 무릎을 펼 때 써요(스쿼트·런지·레그 익스텐션)." },
   mu_hamstrings: { t: "햄스트링 (허벅지 뒤쪽)", d: "허벅지 뒤쪽 근육이에요. 무릎을 굽히고 상체를 세울 때 써요(데드리프트·레그 컬)." },
+  mu_adductors: { t: "내전근 (허벅지 안쪽)", d: "허벅지 안쪽 근육이에요. 벌린 다리를 모으고 골반을 잡아 줄 때 써요(힙 어덕션·스모 스쿼트·스모 데드리프트)." },
   mu_glutes: { t: "둔근 (엉덩이 근육)", d: "엉덩이 근육이에요. 다리를 뒤로 밀고 골반을 세울 때 써요(힙 쓰러스트·스쿼트·데드리프트)." },
   mu_calves: { t: "종아리 (비복근·가자미근)", d: "무릎 아래 다리 뒤쪽 근육이에요. 발끝으로 설 때 써요(카프 레이즈·걷기·달리기)." },
   mu_abs: { t: "복근 (복직근·복사근)", d: "배 앞쪽과 옆쪽 근육이에요. 몸통을 굽히고 버틸 때 써요(크런치·플랭크)." },
@@ -1004,8 +1232,8 @@ function tx(s) {
 }
 /* 신체도 (앞·뒤). 직접 그린 도형, 부위 키는 MUSCLES와 같음. fill: {부위: 색}, on: 고른 부위, onPick: 누르면 */
 const BODY = { base: "<circle cx=\"60\" cy=\"18\" r=\"12\"/><rect x=\"53\" y=\"28\" width=\"14\" height=\"12\" rx=\"4\"/><path d=\"M30 44 Q60 34 90 44 L92 70 Q88 96 84 118 L80 138 Q60 146 40 138 L36 118 Q32 96 28 70 Z\"/><path d=\"M27 48 Q18 52 19 70 L17 100 Q15 118 17 134 L25 134 Q28 116 30 100 L36 70 Z\"/><path d=\"M93 48 Q102 52 101 70 L103 100 Q105 118 103 134 L95 134 Q92 116 90 100 L84 70 Z\"/><path d=\"M40 134 Q60 142 80 134 L82 150 Q80 190 76 212 L74 252 L64 252 Q62 210 60 160 Q58 210 56 252 L46 252 L44 212 Q40 190 38 150 Z\"/>", lines: { f: "<path d=\"M60 77 V117 M52 88 H68 M52 99 H68 M52 109 H68\"/>", b: "<path d=\"M60 44 V110\"/>" },
-  f: {"shoulders":"<ellipse cx=\"31\" cy=\"52\" rx=\"9\" ry=\"10\"/><ellipse cx=\"89\" cy=\"52\" rx=\"9\" ry=\"10\"/>","chest":"<path d=\"M59 47 Q46 45 38 52 Q37 66 44 71 Q53 73 59 69 Z\"/><path d=\"M61 47 Q74 45 82 52 Q83 66 76 71 Q67 73 61 69 Z\"/>","biceps":"<ellipse cx=\"26\" cy=\"78\" rx=\"6\" ry=\"14\" transform=\"rotate(8 26 78)\"/><ellipse cx=\"94\" cy=\"78\" rx=\"6\" ry=\"14\" transform=\"rotate(-8 94 78)\"/>","abs":"<rect x=\"51\" y=\"75\" width=\"18\" height=\"44\" rx=\"6\"/><path d=\"M45 78 Q49 96 49 118 L44 114 Q41 96 42 80 Z\"/><path d=\"M75 78 Q71 96 71 118 L76 114 Q79 96 78 80 Z\"/>","quads":"<path d=\"M42 146 Q51 142 58 150 Q59 176 55 200 Q49 206 45 200 Q39 176 42 146 Z\"/><path d=\"M78 146 Q69 142 62 150 Q61 176 65 200 Q71 206 75 200 Q81 176 78 146 Z\"/>","calves":"<path d=\"M46 214 Q50 208 54 214 Q55 230 53 244 L48 244 Q45 228 46 214 Z\"/><path d=\"M74 214 Q70 208 66 214 Q65 230 67 244 L72 244 Q75 228 74 214 Z\"/>"},
-  b: {"back":"<path d=\"M44 42 Q60 36 76 42 L72 56 Q60 60 48 56 Z\"/><path d=\"M40 58 Q60 64 80 58 Q83 80 74 104 Q66 112 60 112 Q54 112 46 104 Q37 80 40 58 Z\"/>","shoulders":"<ellipse cx=\"31\" cy=\"52\" rx=\"9\" ry=\"10\"/><ellipse cx=\"89\" cy=\"52\" rx=\"9\" ry=\"10\"/>","triceps":"<ellipse cx=\"25\" cy=\"79\" rx=\"6\" ry=\"14\" transform=\"rotate(8 25 79)\"/><ellipse cx=\"95\" cy=\"79\" rx=\"6\" ry=\"14\" transform=\"rotate(-8 95 79)\"/>","glutes":"<path d=\"M41 128 Q50 120 59 126 L59 146 Q50 152 42 146 Q38 136 41 128 Z\"/><path d=\"M79 128 Q70 120 61 126 L61 146 Q70 152 78 146 Q82 136 79 128 Z\"/>","hamstrings":"<path d=\"M43 154 Q51 150 58 156 Q58 180 55 200 Q49 204 46 200 Q41 178 43 154 Z\"/><path d=\"M77 154 Q69 150 62 156 Q62 180 65 200 Q71 204 74 200 Q79 178 77 154 Z\"/>","calves":"<path d=\"M46 212 Q51 206 55 212 Q57 228 54 240 L48 240 Q44 226 46 212 Z\"/><path d=\"M74 212 Q69 206 65 212 Q63 228 66 240 L72 240 Q76 226 74 212 Z\"/>"} };
+  f: {"shoulders":"<ellipse cx=\"31\" cy=\"52\" rx=\"9\" ry=\"10\"/><ellipse cx=\"89\" cy=\"52\" rx=\"9\" ry=\"10\"/>","chest":"<path d=\"M59 47 Q46 45 38 52 Q37 66 44 71 Q53 73 59 69 Z\"/><path d=\"M61 47 Q74 45 82 52 Q83 66 76 71 Q67 73 61 69 Z\"/>","biceps":"<ellipse cx=\"26\" cy=\"78\" rx=\"6\" ry=\"14\" transform=\"rotate(8 26 78)\"/><ellipse cx=\"94\" cy=\"78\" rx=\"6\" ry=\"14\" transform=\"rotate(-8 94 78)\"/>","forearms":"<ellipse cx=\"22.5\" cy=\"113\" rx=\"5\" ry=\"16\" transform=\"rotate(4 22.5 113)\"/><ellipse cx=\"97.5\" cy=\"113\" rx=\"5\" ry=\"16\" transform=\"rotate(-4 97.5 113)\"/>","abs":"<rect x=\"51\" y=\"75\" width=\"18\" height=\"44\" rx=\"6\"/><path d=\"M45 78 Q49 96 49 118 L44 114 Q41 96 42 80 Z\"/><path d=\"M75 78 Q71 96 71 118 L76 114 Q79 96 78 80 Z\"/>","quads":"<path d=\"M42 146 Q51 142 58 150 Q59 176 55 200 Q49 206 45 200 Q39 176 42 146 Z\"/><path d=\"M78 146 Q69 142 62 150 Q61 176 65 200 Q71 206 75 200 Q81 176 78 146 Z\"/>","adductors":"<path d=\"M59.4 147 Q55 143 50 146 Q53 166 58 184 Q59.4 166 59.4 147 Z\"/><path d=\"M60.6 147 Q65 143 70 146 Q67 166 62 184 Q60.6 166 60.6 147 Z\"/>","calves":"<path d=\"M46 214 Q50 208 54 214 Q55 230 53 244 L48 244 Q45 228 46 214 Z\"/><path d=\"M74 214 Q70 208 66 214 Q65 230 67 244 L72 244 Q75 228 74 214 Z\"/>"},
+  b: {"back":"<path d=\"M44 42 Q60 36 76 42 L72 56 Q60 60 48 56 Z\"/><path d=\"M40 58 Q60 64 80 58 Q83 80 74 104 Q66 112 60 112 Q54 112 46 104 Q37 80 40 58 Z\"/>","shoulders":"<ellipse cx=\"31\" cy=\"52\" rx=\"9\" ry=\"10\"/><ellipse cx=\"89\" cy=\"52\" rx=\"9\" ry=\"10\"/>","triceps":"<ellipse cx=\"25\" cy=\"79\" rx=\"6\" ry=\"14\" transform=\"rotate(8 25 79)\"/><ellipse cx=\"95\" cy=\"79\" rx=\"6\" ry=\"14\" transform=\"rotate(-8 95 79)\"/>","forearms":"<ellipse cx=\"22.5\" cy=\"113\" rx=\"5\" ry=\"16\" transform=\"rotate(4 22.5 113)\"/><ellipse cx=\"97.5\" cy=\"113\" rx=\"5\" ry=\"16\" transform=\"rotate(-4 97.5 113)\"/>","glutes":"<path d=\"M41 128 Q50 120 59 126 L59 146 Q50 152 42 146 Q38 136 41 128 Z\"/><path d=\"M79 128 Q70 120 61 126 L61 146 Q70 152 78 146 Q82 136 79 128 Z\"/>","hamstrings":"<path d=\"M43 154 Q51 150 58 156 Q58 180 55 200 Q49 204 46 200 Q41 178 43 154 Z\"/><path d=\"M77 154 Q69 150 62 156 Q62 180 65 200 Q71 204 74 200 Q79 178 77 154 Z\"/>","calves":"<path d=\"M46 212 Q51 206 55 212 Q57 228 54 240 L48 240 Q44 226 46 212 Z\"/><path d=\"M74 212 Q69 206 65 212 Q63 228 66 240 L72 240 Q76 226 74 212 Z\"/>"} };
 function BodyMap({ fill = {}, on, onPick, small, id }) {
   const fig = (side, dx) => <g transform={"translate(" + dx + " 0)"}>
     <g className="bm-base" dangerouslySetInnerHTML={{ __html: BODY.base }} />
@@ -1098,7 +1326,7 @@ function Home({ d, go }) {
   const resting = Object.keys(MUSCLES).filter((k) => recovery[k] && recovery[k].pct < 1);
   const tpl = HR_TEMPLATES[GOALS[m.goal].hr];
   const cardioWeek = zoneMin.reduce((a, b) => a + b, 0);
-  const lowVol = Object.entries(weekly).filter(([, v]) => v.sets < 10).map(([k]) => MUSCLES[k].name);
+  const lowVol = Object.entries(weekly).filter(([k, v]) => v.sets < 10 && !MUSCLES[k].aux).map(([k]) => MUSCLES[k].name);
   return (
     <div className="stack">
       <div className="hero">
@@ -1127,7 +1355,7 @@ function Home({ d, go }) {
         </Card>
       </div>
 
-      <Card title="부위별 회복 상태" onClick={() => go("recovery")} right={<span className="muted small">운동 가능 {ready.length}/10</span>}>
+      <Card title="부위별 회복 상태" onClick={() => go("recovery")} right={<span className="muted small">운동 가능 {ready.length}/{Object.keys(MUSCLES).length}</span>}>
         <div className="chips">
           {ready.map((k) => <span key={k} className="chip ok">{MUSCLES[k].name}</span>)}
           {resting.map((k) => <span key={k} className="chip wait">{MUSCLES[k].name} {Math.round(recovery[k].pct * 100)}%</span>)}
@@ -1521,6 +1749,10 @@ const exBy = (srv, e) => {
   if (!srv || e.by === srv.user.id) return cn + "내가 추가";
   const p = PEOPLE[e.by]; return cn + `${p?.name || "다른 사람"} ${ROLE_NAME[p?.role] || ""} 추가`.replace(/\s+추가$/, " 추가");
 };
+const usesMus = (e, mus) => !mus || (e.p || []).includes(mus) || (e.s || []).includes(mus);
+function MusFilter({ id, value, onChange }) {
+  return <select id={id} aria-label="부위로 좁혀 보기" value={value} onChange={(e) => onChange(e.target.value)}><option value="">모든 부위</option>{Object.entries(MUSCLES).map(([k, v]) => <option key={k} value={k}>{v.name}</option>)}</select>;
+}
 function MusclePicks({ value, onChange, other = [] }) {
   return <div className="chips">{Object.entries(MUSCLES).map(([k, v]) => (
     <button key={k} type="button" className={"chip tog" + (value.includes(k) ? " on" : "")} aria-pressed={value.includes(k)} disabled={other.includes(k)}
@@ -1561,7 +1793,7 @@ function ExerciseLibrary({ d, cat = "gym" }) {
   const all = (db.exercises || []).filter((e) => exCat(e) === cat);
   const catName = cat === "pilates" ? "필라테스" : "헬스";
   useEffect(() => { setEq(""); setOpen(null); }, [cat]);
-  const list0 = sortMembers(all.filter((e) => (!q.trim() || e.name.toLowerCase().includes(q.trim().toLowerCase())) && (!eq || e.eq === eq) && (!mus || (e.p || []).includes(mus) || (e.s || []).includes(mus))));
+  const list0 = sortMembers(all.filter((e) => (!q.trim() || e.name.toLowerCase().replace(/\s/g, "").includes(q.toLowerCase().replace(/\s/g, ""))) && (!eq || e.eq === eq) && usesMus(e, mus)));
   const list = [...list0.filter((e) => favs.includes(e.id)), ...list0.filter((e) => !favs.includes(e.id))];
   const favN = all.filter((e) => favs.includes(e.id)).length;
   const star = (e) => { const okk = toggleFav(e); setFavMsg(okk ? "" : `즐겨찾기는 ${catName} ${FAV_MAX}개까지예요. 다른 운동의 별을 먼저 빼 주세요.`); };
@@ -1585,7 +1817,7 @@ function ExerciseLibrary({ d, cat = "gym" }) {
         {favMsg && <p className="warn small" id="fav-msg">{favMsg}</p>}
         <input id="ex-q" className="search" type="search" placeholder="운동 이름 검색" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="row wrap exfilter">
-          <select id="ex-fmus" value={mus} onChange={(e) => setMus(e.target.value)}><option value="">모든 부위</option>{Object.entries(MUSCLES).map(([k, v]) => <option key={k} value={k}>{v.name}</option>)}</select>
+          <MusFilter id="ex-fmus" value={mus} onChange={setMus} />
           <select id="ex-feq" value={eq} onChange={(e) => setEq(e.target.value)}><option value="">모든 도구</option>{eqFor(cat).map((x) => <option key={x}>{x}</option>)}</select>
         </div>
         {list.length === 0 && <p className="small muted center">조건에 맞는 운동이 없습니다.</p>}
@@ -1690,13 +1922,15 @@ function LogView({ d, preset, clearPreset, editId, clearEdit }) {
   const [mode, setMode] = useState("strength");
   const pcat = mode === "pilates" ? "pilates" : "gym";
   const { favs = [] } = useStore();
-  const favList = favs.map((id) => EX[id]).filter((e) => e && exCat(e) === pcat);
+  const [exMus, setExMus] = useState(""); // 고를 운동을 주 부위로 좁힘
+  const inMus = (e) => !exMus || (e.p || []).includes(exMus);
+  const favList = favs.map((id) => EX[id]).filter((e) => e && exCat(e) === pcat && inMus(e));
   const groups = useMemo(() => {
-    const g = {}; sortMembers((db.exercises || []).filter((e) => exCat(e) === pcat)).forEach((e) => (g[e.eq || "기타·미정"] = g[e.eq || "기타·미정"] || []).push(e));
+    const g = {}; sortMembers((db.exercises || []).filter((e) => exCat(e) === pcat && inMus(e))).forEach((e) => (g[e.eq || "기타·미정"] = g[e.eq || "기타·미정"] || []).push(e));
     return [...eqFor(pcat), "기타·미정"].filter((k) => g[k]).map((k) => [k, g[k]]);
-  }, [db.exercises, pcat]);
+  }, [db.exercises, pcat, exMus]);
   // 헬스/필라테스를 바꾸면 그 종류의 첫 운동을 고름
-  useEffect(() => { if (mode === "cardio") return; if (exId !== "__new" && exCat(EX[exId]) === pcat) return; setExId(groups[0]?.[1][0]?.id || "__new"); }, [pcat]);
+  useEffect(() => { if (mode === "cardio") return; if (exId !== "__new" && exCat(EX[exId]) === pcat && inMus(EX[exId] || {})) return; setExId(groups[0]?.[1][0]?.id || "__new"); }, [pcat, exMus]);
   const [cardio, setCardio] = useState({ mode: "달리기", minutes: 30, avgHR: "" });
   const [cardioOwn, setCardioOwn] = useState(false); // 목록에 없는 종목 직접 입력
   // 직접 입력한 운동은 운동 목록에도 추가해서 다음부터 바로 고를 수 있게
@@ -1747,8 +1981,9 @@ function LogView({ d, preset, clearPreset, editId, clearEdit }) {
           <div className="chips" id="s-trainers">{tCands.map((t) => <button key={t.id} type="button" className={"chip tog" + (draft.trainerIds.includes(t.id) ? " on" : "")} aria-pressed={draft.trainerIds.includes(t.id)} onClick={() => toggleT(t.id)}>{t.name}</button>)}</div>
           <em>{draft.trainerIds.filter((id) => tCands.some((t) => t.id === id)).length ? "고른 강사와의 수업으로 기록됩니다" : "아무도 고르지 않으면 개인 운동으로 기록됩니다"}</em></div>}
         <Field label="수업 내용 · 메모"><textarea id="s-note" rows="2" placeholder="예: 힙힌지 패턴 교정, 다음 시간 데드리프트 진도" value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} /></Field>
-        <div id="s-mode"><Seg value={mode} options={[["strength", "헬스"], ["pilates", "필라테스"], ["cardio", "유산소"]]} onChange={setMode} small /></div>
+        <div id="s-mode"><Seg value={mode} options={[["strength", "헬스"], ["pilates", "필라테스"], ["cardio", "유산소"]]} onChange={(v) => { setMode(v); setExMus(""); }} small /></div>
         {mode !== "cardio" ? <div style={{ marginTop: 10 }}>
+          <div className="row wrap exfilter"><MusFilter id="s-exmus" value={exMus} onChange={setExMus} /></div>
           <div className="row wrap">
             <select id="s-ex" value={exId} onChange={(e) => setExId(e.target.value)} className="grow">
               {favList.length > 0 && <optgroup label="★ 즐겨찾기">{favList.map((e) => <option key={"f" + e.id} value={e.id}>★ {e.name}</option>)}</optgroup>}
@@ -2748,9 +2983,9 @@ function ScheduleSheet({ id, draft, onClose }) {
 /* 미리 할 운동 · 과제 운동 고르기: 운동 목록에서 여러 개 체크 → 운동마다 무게·횟수·RIR 세트 */
 function PlanEditor({ items, onChange }) {
   const { db } = useStore();
-  const [cat, setCat] = useState("gym"), [q, setQ] = useState(""), [pick, setPick] = useState(false);
+  const [cat, setCat] = useState("gym"), [q, setQ] = useState(""), [mus, setMus] = useState(""), [pick, setPick] = useState(false);
   const has = new Set(items.map((x) => x.exId));
-  const lib = sortMembers((db.exercises || []).filter((e) => exCat(e) === cat && (!q.trim() || e.name.replace(/\s/g, "").includes(q.replace(/\s/g, "")))));
+  const lib = sortMembers((db.exercises || []).filter((e) => exCat(e) === cat && usesMus(e, mus) && (!q.trim() || e.name.toLowerCase().replace(/\s/g, "").includes(q.toLowerCase().replace(/\s/g, "")))));
   const toggle = (e) => {
     if (has.has(e.id)) onChange(items.filter((x) => x.exId !== e.id));
     else onChange([...items, { id: uid(), kind: "strength", cat: exCat(e), exId: e.id, name: e.name, mus: e.p || [], sets: [cat === "pilates" ? { w: "", r: 10, rir: 3 } : { w: e.eq === "맨몸" ? 0 : 20, r: 10, rir: 2 }] }]);
@@ -2776,6 +3011,8 @@ function PlanEditor({ items, onChange }) {
       ))}
       {!pick ? <button type="button" className="btn ghost small" id="plan-add" onClick={() => setPick(true)}>{items.length ? "+ 운동 더 고르기" : "+ 운동 고르기"}</button> : <div className="plan-pick">
         <div className="row wrap"><Seg value={cat} options={CATS} onChange={setCat} small /><input className="search grow" type="search" placeholder="운동 이름 검색" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <div className="row wrap exfilter"><MusFilter id="plan-mus" value={mus} onChange={setMus} /></div>
+        {!lib.length && <p className="small muted center">조건에 맞는 운동이 없습니다.</p>}
         <ul className="pick-list" id="plan-lib">{lib.map((e) => <li key={e.id}><label className="check" data-ex={e.name}><input type="checkbox" checked={has.has(e.id)} onChange={() => toggle(e)} /><span>{e.name}</span><small className="muted">{musNames(e.p)}{e.eq ? " · " + e.eq : ""}</small></label></li>)}</ul>
         <button type="button" className="btn small" id="plan-done" onClick={() => setPick(false)}>고르기 끝</button>
       </div>}
