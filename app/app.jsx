@@ -697,7 +697,8 @@ const OAUTH_KEY = KEY + ".oauth";
 const IOS_APP = STORE_APP && !!window.Capacitor.getPlatform && window.Capacitor.getPlatform() === "ios";
 const socialOn = () => {
   const c = serverCfg(), L = ((c && Array.isArray(c.social) && c.social) || SOCIAL_LOGINS).filter((k) => SOCIAL[k]);
-  return IOS_APP && L.includes("apple") ? ["apple", ...L.filter((k) => k !== "apple")] : L;
+  const rest = L.filter((k) => k !== "apple");
+  return IOS_APP && L.includes("apple") ? ["apple", ...rest] : rest; // 애플은 아이폰 앱에만(심사 규정 4.8), 웹·안드로이드에는 안 보임
 };
 const socialKeyOf = (id) => Object.keys(SOCIAL).find((k) => SOCIAL[k].id === id || k === id);
 const appPlugin = (name) => (STORE_APP && window.Capacitor.registerPlugin ? (appPlugin[name] = appPlugin[name] || window.Capacitor.registerPlugin(name)) : null);
@@ -828,13 +829,14 @@ function FinishSignup({ sb, user, profile, onDone, onLogout, onRemoved }) {
 /* 계정 · 저장 창: 로그인 방법 보기 · 연결 · 해제 (모든 계정 유형) */
 function LoginMethodsCard({ srv, note }) {
   const [ids, setIds] = useState(null), [busy, setBusy] = useState(""), [ask, setAsk] = useState(""), [msg, setMsg] = useState(note || null);
-  const list = socialOn(), { sb } = srv;
+  const on = socialOn(), { sb } = srv;
   const load = async () => { const { data, error } = await sb.auth.getUserIdentities(); if (error) setMsg({ err: true, t: errMsg(error) }); else setIds(data.identities || []); };
-  useEffect(() => { if (list.length) load(); }, []);
+  useEffect(() => { if (on.length) load(); }, []);
   useEffect(() => { if (note) { setMsg(note); setBusy(""); load(); } }, [note]);
   useEffect(() => { const f = () => setBusy(""); window.addEventListener("pageshow", f); window.addEventListener("focus", f); return () => { window.removeEventListener("pageshow", f); window.removeEventListener("focus", f); }; }, []);
-  if (!list.length) return null;
+  if (!on.length) return null;
   const mail = (ids || []).find((x) => x.provider === "email"), of = (k) => (ids || []).find((x) => socialKeyOf(x.provider) === k);
+  const list = on.includes("apple") || !of("apple") ? on : [...on, "apple"]; // 아이폰에서 연결한 애플은 웹·안드로이드에서도 보고 해제할 수 있음
   const link = async (k) => { setBusy(k); setMsg(null); try { await srv.flush(); await socialStart(sb, k, true); } catch (e) { setBusy(""); setMsg({ err: true, t: /manual linking/i.test(e.message || "") ? "지금은 연결할 수 없어요. 잠시 뒤 다시 시도해 주세요." : errMsg(e) }); } };
   const unlink = async (k) => {
     setBusy(k); setMsg(null);

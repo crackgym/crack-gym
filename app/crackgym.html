@@ -1461,7 +1461,8 @@ const OAUTH_KEY = KEY + ".oauth";
 const IOS_APP = STORE_APP && !!window.Capacitor.getPlatform && window.Capacitor.getPlatform() === "ios";
 const socialOn = () => {
   const c = serverCfg(), L = (c && Array.isArray(c.social) && c.social || SOCIAL_LOGINS).filter((k) => SOCIAL[k]);
-  return IOS_APP && L.includes("apple") ? ["apple", ...L.filter((k) => k !== "apple")] : L;
+  const rest = L.filter((k) => k !== "apple");
+  return IOS_APP && L.includes("apple") ? ["apple", ...rest] : rest;
 };
 const socialKeyOf = (id) => Object.keys(SOCIAL).find((k) => SOCIAL[k].id === id || k === id);
 const appPlugin = (name) => STORE_APP && window.Capacitor.registerPlugin ? appPlugin[name] = appPlugin[name] || window.Capacitor.registerPlugin(name) : null;
@@ -1618,14 +1619,14 @@ function FinishSignup({ sb, user, profile, onDone, onLogout, onRemoved }) {
 }
 function LoginMethodsCard({ srv, note }) {
   const [ids, setIds] = useState(null), [busy, setBusy] = useState(""), [ask, setAsk] = useState(""), [msg, setMsg] = useState(note || null);
-  const list = socialOn(), { sb } = srv;
+  const on = socialOn(), { sb } = srv;
   const load = async () => {
     const { data, error } = await sb.auth.getUserIdentities();
     if (error) setMsg({ err: true, t: errMsg(error) });
     else setIds(data.identities || []);
   };
   useEffect(() => {
-    if (list.length) load();
+    if (on.length) load();
   }, []);
   useEffect(() => {
     if (note) {
@@ -1643,8 +1644,9 @@ function LoginMethodsCard({ srv, note }) {
       window.removeEventListener("focus", f);
     };
   }, []);
-  if (!list.length) return null;
+  if (!on.length) return null;
   const mail = (ids || []).find((x) => x.provider === "email"), of = (k) => (ids || []).find((x) => socialKeyOf(x.provider) === k);
+  const list = on.includes("apple") || !of("apple") ? on : [...on, "apple"];
   const link = async (k) => {
     setBusy(k);
     setMsg(null);

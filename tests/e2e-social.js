@@ -97,6 +97,7 @@ async function servers() {
   await servers();
   const browser = await chromium.launch();
 
+  const back = async (p) => { const [, b] = await handle("GET", await p.evaluate(() => window.__n.opened.at(-1)), {}, null); await p.evaluate((u) => window.__n.url({ url: u }), b.location); return b.location; };
   // ── 1. 꺼져 있으면 예전 그대로
   const off = await open(browser, { list: null });
   ok(!(await off.$("#a-social")), "SOCIAL_LOGINS가 비어 있으면 간편 로그인 버튼 없음");
@@ -106,7 +107,7 @@ async function servers() {
 
   // ── 2. 카카오로 처음 → 회원
   const K = await open(browser, { width: 320 });
-  ok((await K.$$eval("#a-social .sbtn", (b) => b.map((x) => x.textContent))).join() === "카카오로 계속하기,네이버로 계속하기,Google로 계속하기,Apple로 계속하기", "버튼 네 개");
+  ok((await K.$$eval("#a-social .sbtn", (b) => b.map((x) => x.textContent))).join() === "카카오로 계속하기,네이버로 계속하기,Google로 계속하기", "웹: 버튼 세 개, 애플 없음");
   await fits(K, "320px 로그인"); await K.screenshot({ path: SHOTS + "/login-320.png" });
   social.next = null; await K.click('[data-social="kakao"]'); await K.waitForSelector("#a-msg");
   ok((await K.textContent("#a-msg")).includes("취소") && K.url() === PAGE, "취소하면 로그인 화면에 안내, 주소는 깨끗함");
@@ -152,11 +153,15 @@ async function servers() {
   await E.screenshot({ path: SHOTS + "/methods-440.png" }); await fits(E, "440px 로그인 방법");
   await E.click(row("naver") + ' >> text=연결 해제'); await E.click(row("naver") + ' >> text=해제하기'); await E.waitForSelector(row("naver") + ' >> text=/^연결$/');
   ok(true, "연결 해제");
-  // 애플 연결(웹) → 보관, 해제 → 애플 쪽도 해제
-  social.next = { sub: "a1" }; await E.click(row("apple") + " button"); await E.waitForSelector(row("apple") + ' >> text=연결 해제'); await wait(200);
-  ok(social.calls.some((c) => c.action === "save" && c.refresh_token === "apple-web-refresh"), "애플(웹): 해제에 쓸 값을 서버에 맡김");
-  await E.click(row("apple") + ' >> text=연결 해제'); await E.click(row("apple") + ' >> text=해제하기'); await E.waitForSelector(row("apple") + ' >> text=/^연결$/');
-  ok(social.calls.at(-1).action === "revoke", "애플 연결 해제 → 애플 쪽 연결도 해제"); await E.context().close();
+  ok(!(await E.$(row("apple"))), "웹: 로그인 방법에 애플 연결 없음");
+  // 아이폰에서 애플을 연결한 계정은 웹에서도 보고 해제할 수 있음 → 애플 쪽도 해제
+  const E2 = await open(browser, { native: "ios" }); await E2.fill("#a-email", "old@test.kr"); await E2.fill("#a-pw", "secret12"); await E2.click("button[type=submit]"); await E2.waitForSelector("nav.nav"); await acct(E2);
+  social.next = { sub: "a1" }; await E2.click(row("apple") + " button"); await E2.waitForFunction(() => window.__n.opened.length);
+  await back(E2); await E2.waitForSelector(row("apple") + ' >> text=연결 해제'); await wait(200);
+  ok(social.calls.some((c) => c.action === "save" && c.refresh_token === "apple-web-refresh"), "아이폰: 애플 연결, 해제에 쓸 값을 서버에 맡김"); await E2.context().close();
+  await E.reload(); await E.waitForSelector("nav.nav"); await acct(E);
+  await E.waitForSelector(row("apple") + ' >> text=연결 해제'); await E.click(row("apple") + ' >> text=연결 해제'); await E.click(row("apple") + ' >> text=해제하기'); await E.waitForSelector(row("apple"), { state: "detached" });
+  ok(social.calls.at(-1).action === "revoke", "애플 연결 해제 → 애플 쪽 연결도 해제, 웹 목록에서 사라짐"); await E.context().close();
 
   // ── 5. 이메일 계정이 있는데 새로 만들어진 경우
   const D = await open(browser); social.next = { sub: "n9", name: "실수계정" }; await D.click('[data-social="naver"]'); await D.waitForSelector("#finish");
@@ -165,8 +170,8 @@ async function servers() {
 
   // ── 6. 안드로이드 앱: 브라우저 창 → 앱으로 복귀
   const A = await open(browser, { native: "android" }); social.next = { sub: "g7", email: "g7@test.kr", name: "안드회원" };
+  ok(!(await A.$('[data-social="apple"]')), "안드로이드 앱: 애플 버튼 없음");
   await A.click('[data-social="google"]'); await A.waitForFunction(() => window.__n.opened.length);
-  const back = async (p) => { const [, b] = await handle("GET", await p.evaluate(() => window.__n.opened.at(-1)), {}, null); await p.evaluate((u) => window.__n.url({ url: u }), b.location); return b.location; };
   await A.evaluate(() => window.__n.url({ url: "com.crackgym.app://other?code=zz" }));
   ok(/^com\.crackgym\.app:\/\/login\?code=/.test(await back(A)), "앱: com.crackgym.app://login 으로 돌아옴");
   await A.waitForSelector("#finish"); ok((await A.evaluate(() => window.__n.closed)) === 1 && !(await A.evaluate(() => window.__n.push)), "앱: 브라우저 창을 닫고, 가입을 마치기 전에는 푸시 허락을 묻지 않음");
