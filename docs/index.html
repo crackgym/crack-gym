@@ -1455,18 +1455,18 @@ const authStore = {
   }
 };
 const SOCIAL_LOGINS = [];
-const SOCIAL = { kakao: { id: "kakao", name: "\uCE74\uCE74\uC624" }, naver: { id: "custom:naver", name: "\uB124\uC774\uBC84" }, google: { id: "google", name: "Google" }, apple: { id: "apple", name: "Apple" } };
+const SOCIAL = { kakao: { id: "kakao", name: "\uCE74\uCE74\uC624" }, naver: { id: "custom:naver", name: "\uB124\uC774\uBC84" }, google: { id: "google", name: "Google" } };
 const APP_LOGIN_URL = "com.crackgym.app://login";
 const OAUTH_KEY = KEY + ".oauth";
 const IOS_APP = STORE_APP && !!window.Capacitor.getPlatform && window.Capacitor.getPlatform() === "ios";
 const socialOn = () => {
-  const c = serverCfg(), L = (c && Array.isArray(c.social) && c.social || SOCIAL_LOGINS).filter((k) => SOCIAL[k]);
-  const rest = L.filter((k) => k !== "apple");
-  return IOS_APP && L.includes("apple") ? ["apple", ...rest] : rest;
+  if (IOS_APP) return [];
+  const c = serverCfg();
+  return (c && Array.isArray(c.social) && c.social || SOCIAL_LOGINS).filter((k) => SOCIAL[k]);
 };
 const socialKeyOf = (id) => Object.keys(SOCIAL).find((k) => SOCIAL[k].id === id || k === id);
 const appPlugin = (name) => STORE_APP && window.Capacitor.registerPlugin ? appPlugin[name] = appPlugin[name] || window.Capacitor.registerPlugin(name) : null;
-const social = { back: null, name: "", key: "" };
+const social = { back: null };
 function socialMsg(key, text) {
   const nm = SOCIAL[key] ? SOCIAL[key].name : "\uAC04\uD3B8";
   if (/access_denied|cancel/i.test(text)) return `${nm} \uB85C\uADF8\uC778\uC744 \uCDE8\uC18C\uD588\uC5B4\uC694.`;
@@ -1488,34 +1488,16 @@ function socialRead(href) {
 }
 if (typeof window !== "undefined" && !STORE_APP) try {
   social.back = socialRead(window.location.href);
-  if (social.back) social.key = social.back.key;
   if (social.back && !social.back.ok) window.history.replaceState(null, "", window.location.pathname);
 } catch (e) {
 }
 async function socialStart(sb, key, link) {
-  if (key === "apple" && !link && IOS_APP) {
-    await appleNative(sb);
-    return;
-  }
   const arg = { provider: SOCIAL[key].id, options: { redirectTo: STORE_APP ? APP_LOGIN_URL : window.location.origin + window.location.pathname, skipBrowserRedirect: true, ...key === "google" ? { queryParams: { prompt: "select_account" } } : {} } };
   const { data, error } = link ? await sb.auth.linkIdentity(arg) : await sb.auth.signInWithOAuth(arg);
   if (error) throw error;
   lsSet(OAUTH_KEY, JSON.stringify({ key, link: !!link }));
   if (STORE_APP) await appPlugin("Browser").open({ url: data.url });
   else window.location.assign(data.url);
-}
-async function appleNative(sb) {
-  let r;
-  try {
-    r = await appPlugin("AppleSignIn").authorize();
-  } catch (e) {
-    throw new Error(socialMsg("apple", String(e && (e.code || e.message) || "")));
-  }
-  social.name = r.name || "";
-  social.key = "";
-  const { error } = await sb.auth.signInWithIdToken({ provider: "apple", token: r.identityToken, nonce: r.nonce });
-  if (error) throw error;
-  appleCall(sb, { action: "save", code: r.authorizationCode });
 }
 async function socialReturn(sb, url) {
   if (!String(url || "").startsWith(APP_LOGIN_URL)) return null;
@@ -1525,25 +1507,14 @@ async function socialReturn(sb, url) {
   } catch (e) {
   }
   if (!b || !b.ok) return b;
-  social.key = b.key;
   const { error } = await sb.auth.exchangeCodeForSession(b.code);
   return error ? { ...b, ok: false, msg: socialMsg(b.key, "") } : b;
 }
-async function appleCall(sb, body) {
-  try {
-    const { data, error } = await sb.functions.invoke("apple", { body });
-    return error ? null : data;
-  } catch (e) {
-    return null;
-  }
-}
-const usesApple = (user) => ((user && user.app_metadata || {}).providers || []).includes("apple");
 const loginLabel = (user) => user.email || (((user.app_metadata || {}).providers || []).map(socialKeyOf).filter(Boolean).map((k) => SOCIAL[k].name + " \uB85C\uADF8\uC778")[0] || "\uAC04\uD3B8 \uB85C\uADF8\uC778");
 const SOCIAL_ICON = {
   kakao: /* @__PURE__ */ React.createElement("path", { fill: "#000", d: "M12 3C6.5 3 2 6.5 2 10.8c0 2.8 1.9 5.2 4.7 6.6l-1 3.6c-.1.4.3.6.6.4l4.2-2.8c.5.1 1 .1 1.5.1 5.5 0 10-3.5 10-7.9S17.5 3 12 3z" }),
   naver: /* @__PURE__ */ React.createElement("path", { fill: "#fff", transform: "translate(4 4) scale(.667)", d: "M16.273 12.845 7.376 0H0v24h7.726V11.156L16.624 24H24V0h-7.727v12.845Z" }),
-  google: /* @__PURE__ */ React.createElement("g", { transform: "scale(.5)" }, /* @__PURE__ */ React.createElement("path", { fill: "#EA4335", d: "M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" }), /* @__PURE__ */ React.createElement("path", { fill: "#4285F4", d: "M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" }), /* @__PURE__ */ React.createElement("path", { fill: "#FBBC05", d: "M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" }), /* @__PURE__ */ React.createElement("path", { fill: "#34A853", d: "M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" })),
-  apple: /* @__PURE__ */ React.createElement("path", { fill: "#000", d: "M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701" })
+  google: /* @__PURE__ */ React.createElement("g", { transform: "scale(.5)" }, /* @__PURE__ */ React.createElement("path", { fill: "#EA4335", d: "M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" }), /* @__PURE__ */ React.createElement("path", { fill: "#4285F4", d: "M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" }), /* @__PURE__ */ React.createElement("path", { fill: "#FBBC05", d: "M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" }), /* @__PURE__ */ React.createElement("path", { fill: "#34A853", d: "M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" }))
 };
 const SocialIcon = ({ k, size = 20 }) => /* @__PURE__ */ React.createElement("svg", { viewBox: "0 0 24 24", width: size, height: size, "aria-hidden": "true" }, SOCIAL_ICON[k]);
 function SocialButtons({ sb, onMsg, remember }) {
@@ -1571,7 +1542,6 @@ function SocialButtons({ sb, onMsg, remember }) {
     setRemember(remember);
     try {
       await socialStart(sb, k);
-      if (k === "apple" && IOS_APP) setBusy("");
     } catch (e) {
       setBusy("");
       onMsg({ err: true, t: errMsg(e) });
@@ -1580,7 +1550,7 @@ function SocialButtons({ sb, onMsg, remember }) {
   return /* @__PURE__ */ React.createElement("div", { className: "social", id: "a-social" }, list.map((k) => /* @__PURE__ */ React.createElement("button", { key: k, type: "button", className: "sbtn " + k, "data-social": k, disabled: !!busy, onClick: () => go(k) }, /* @__PURE__ */ React.createElement(SocialIcon, { k }), /* @__PURE__ */ React.createElement("span", null, busy === k ? "\uC7A0\uC2DC\uB9CC\uC694\u2026" : `${SOCIAL[k].name}\uB85C \uACC4\uC18D\uD558\uAE30`))), /* @__PURE__ */ React.createElement("p", { className: "small muted center" }, "\uC774\uBBF8 \uC774\uBA54\uC77C\uB85C \uAC00\uC785\uD588\uB2E4\uBA74 \uC774\uBA54\uC77C\uB85C \uB85C\uADF8\uC778\uD55C \uB4A4 \uACC4\uC815 \xB7 \uC800\uC7A5 \uCC3D\uC5D0\uC11C \uC5F0\uACB0\uD558\uC138\uC694."), /* @__PURE__ */ React.createElement("div", { className: "ordiv" }, /* @__PURE__ */ React.createElement("span", null, "\uB610\uB294 \uC774\uBA54\uC77C\uB85C")));
 }
 function FinishSignup({ sb, user, profile, onDone, onLogout, onRemoved }) {
-  const [role, setRole] = useState(""), [name, setName] = useState(profile.display_name || social.name || "");
+  const [role, setRole] = useState(""), [name, setName] = useState(profile.display_name || "");
   const [busy, setBusy] = useState(false), [msg, setMsg] = useState(""), [old, setOld] = useState(false);
   const save = async (e) => {
     e.preventDefault();
@@ -1606,7 +1576,6 @@ function FinishSignup({ sb, user, profile, onDone, onLogout, onRemoved }) {
   const drop = async () => {
     setBusy(true);
     setMsg("");
-    if (usesApple(user)) await appleCall(sb, { action: "revoke" });
     const { error } = await sb.rpc("delete_my_account");
     if (error) {
       setMsg(errMsg(error));
@@ -1619,14 +1588,14 @@ function FinishSignup({ sb, user, profile, onDone, onLogout, onRemoved }) {
 }
 function LoginMethodsCard({ srv, note }) {
   const [ids, setIds] = useState(null), [busy, setBusy] = useState(""), [ask, setAsk] = useState(""), [msg, setMsg] = useState(note || null);
-  const on = socialOn(), { sb } = srv;
+  const list = socialOn(), { sb } = srv;
   const load = async () => {
     const { data, error } = await sb.auth.getUserIdentities();
     if (error) setMsg({ err: true, t: errMsg(error) });
     else setIds(data.identities || []);
   };
   useEffect(() => {
-    if (on.length) load();
+    if (list.length) load();
   }, []);
   useEffect(() => {
     if (note) {
@@ -1644,9 +1613,8 @@ function LoginMethodsCard({ srv, note }) {
       window.removeEventListener("focus", f);
     };
   }, []);
-  if (!on.length) return null;
+  if (!list.length) return null;
   const mail = (ids || []).find((x) => x.provider === "email"), of = (k) => (ids || []).find((x) => socialKeyOf(x.provider) === k);
-  const list = on.includes("apple") || !of("apple") ? on : [...on, "apple"];
   const link = async (k) => {
     setBusy(k);
     setMsg(null);
@@ -1664,7 +1632,6 @@ function LoginMethodsCard({ srv, note }) {
     const { error } = await sb.auth.unlinkIdentity(of(k));
     if (error) setMsg({ err: true, t: errMsg(error) });
     else {
-      if (k === "apple") await appleCall(sb, { action: "revoke" });
       await load();
       setMsg({ t: `${SOCIAL[k].name} \uB85C\uADF8\uC778 \uC5F0\uACB0\uC744 \uD574\uC81C\uD588\uC5B4\uC694.` });
     }
@@ -2088,7 +2055,6 @@ function DeleteAccountCard({ srv, deleted }) {
   const go = async () => {
     setBusy(true);
     setMsg("");
-    if (usesApple(srv.user)) await appleCall(srv.sb, { action: "revoke" });
     const { error } = await srv.sb.rpc("delete_my_account");
     setBusy(false);
     if (error) {
@@ -2097,7 +2063,7 @@ function DeleteAccountCard({ srv, deleted }) {
     }
     deleted && deleted();
   };
-  return /* @__PURE__ */ React.createElement(Card, { title: "\uACC4\uC815 \uC0AD\uC81C" }, !open ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("p", { className: "small muted" }, "\uACC4\uC815\uACFC \uAC1C\uC778 \uAE30\uB85D\uC744 \uC9C0\uC6B0\uACE0 Crack GYM\uC744 \uADF8\uB9CC \uC368\uC694."), /* @__PURE__ */ React.createElement("button", { className: "btn ghost small", id: "acct-del", onClick: () => setOpen(true) }, "\uACC4\uC815 \uC0AD\uC81C\uD558\uAE30")) : /* @__PURE__ */ React.createElement("div", { className: "stack", id: "acct-del-ask" }, /* @__PURE__ */ React.createElement("ul", { className: "small dellist" }, /* @__PURE__ */ React.createElement("li", null, "\uB85C\uADF8\uC778 \uACC4\uC815, \uD504\uB85C\uD544, \uC54C\uB9BC, \uCC44\uD305\uBC29\uC774 \uC9C0\uC6CC\uC838\uC694."), trainer ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("li", null, "\uC5F0\uACB0\uB41C \uD68C\uC6D0\uC5D0\uAC8C \uC54C\uB9BC\uC774 \uAC00\uACE0, \uC55E\uC73C\uB85C \uC7A1\uD78C \uC218\uC5C5\uACFC \uB300\uAE30 \uC911\uC778 \uC694\uCCAD\uC774 \uC9C0\uC6CC\uC838\uC694."), /* @__PURE__ */ React.createElement("li", null, "\uC571 \uACC4\uC815\uC774 \uC5C6\uB294 \uD68C\uC6D0 \uAE30\uB85D\uC740 \uD568\uAED8 \uC9C0\uC6CC\uC838\uC694. \uD68C\uC6D0 \uBCF8\uC778 \uACC4\uC815\uC774 \uC788\uB294 \uAE30\uB85D\uC740 \uD68C\uC6D0\uC5D0\uAC8C \uB0A8\uC544\uC694."), /* @__PURE__ */ React.createElement("li", null, "\uAD6C\uB3C5 \uC911\uC774\uBA74 \uC790\uB3D9 \uACB0\uC81C\uAC00 \uBA48\uCD94\uACE0 \uB0A8\uC740 \uAE30\uAC04\uB3C4 \uD568\uAED8 \uC0AC\uB77C\uC838\uC694. \uACB0\uC81C \uAE30\uB85D\uB9CC \uBC95\uC5D0 \uB530\uB77C 5\uB144 \uBCF4\uAD00\uD574\uC694.")) : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("li", null, "\uC5F0\uACB0\uB41C \uAC15\uC0AC\uAC00 \uC5C6\uC73C\uBA74 \uC778\uBC14\uB514\xB7\uC6B4\uB3D9 \uAE30\uB85D\uC774 \uBAA8\uB450 \uC9C0\uC6CC\uC838\uC694."), /* @__PURE__ */ React.createElement("li", null, "\uC5F0\uACB0\uB41C \uAC15\uC0AC\uAC00 \uC788\uC73C\uBA74 \uADF8 \uAC15\uC0AC\uC758 \uD68C\uC6D0 \uAE30\uB85D\uC73C\uB85C\uB9CC \uB0A8\uACE0, \uB0B4 \uACC4\uC815\uACFC\uB294 \uB04A\uC5B4\uC838\uC694.")), usesApple(srv.user) && /* @__PURE__ */ React.createElement("li", null, "Apple \uB85C\uADF8\uC778 \uC5F0\uACB0\uB3C4 \uD568\uAED8 \uB04A\uC5B4\uC694. \uC544\uC774\uD3F0 \uC124\uC815\uC758 \u2018Apple\uB85C \uB85C\uADF8\uC778\u2019 \uBAA9\uB85D\uC5D0 \uB0A8\uC544 \uC788\uC73C\uBA74 \uAC70\uAE30\uC11C \uC9C0\uC6CC \uC8FC\uC138\uC694."), /* @__PURE__ */ React.createElement("li", null, "\uC9C0\uC6B4 \uACC4\uC815\uC740 \uB418\uC0B4\uB9B4 \uC218 \uC5C6\uC5B4\uC694.")), /* @__PURE__ */ React.createElement("label", { className: "small", htmlFor: "acct-del-word" }, "\uACC4\uC18D\uD558\uB824\uBA74 ", /* @__PURE__ */ React.createElement("b", null, "\uC0AD\uC81C"), "\uB77C\uACE0 \uC801\uC5B4 \uC8FC\uC138\uC694."), /* @__PURE__ */ React.createElement("input", { id: "acct-del-word", value: word, onChange: (e) => setWord(e.target.value), autoComplete: "off" }), /* @__PURE__ */ React.createElement("div", { className: "row wrap" }, /* @__PURE__ */ React.createElement("button", { className: "btn danger small", id: "acct-del-ok", disabled: busy || word.trim() !== "\uC0AD\uC81C", onClick: go }, busy ? "\uC9C0\uC6B0\uB294 \uC911\u2026" : "\uACC4\uC815 \uC601\uAD6C \uC0AD\uC81C"), /* @__PURE__ */ React.createElement("button", { className: "btn ghost small", disabled: busy, onClick: () => {
+  return /* @__PURE__ */ React.createElement(Card, { title: "\uACC4\uC815 \uC0AD\uC81C" }, !open ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("p", { className: "small muted" }, "\uACC4\uC815\uACFC \uAC1C\uC778 \uAE30\uB85D\uC744 \uC9C0\uC6B0\uACE0 Crack GYM\uC744 \uADF8\uB9CC \uC368\uC694."), /* @__PURE__ */ React.createElement("button", { className: "btn ghost small", id: "acct-del", onClick: () => setOpen(true) }, "\uACC4\uC815 \uC0AD\uC81C\uD558\uAE30")) : /* @__PURE__ */ React.createElement("div", { className: "stack", id: "acct-del-ask" }, /* @__PURE__ */ React.createElement("ul", { className: "small dellist" }, /* @__PURE__ */ React.createElement("li", null, "\uB85C\uADF8\uC778 \uACC4\uC815, \uD504\uB85C\uD544, \uC54C\uB9BC, \uCC44\uD305\uBC29\uC774 \uC9C0\uC6CC\uC838\uC694."), trainer ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("li", null, "\uC5F0\uACB0\uB41C \uD68C\uC6D0\uC5D0\uAC8C \uC54C\uB9BC\uC774 \uAC00\uACE0, \uC55E\uC73C\uB85C \uC7A1\uD78C \uC218\uC5C5\uACFC \uB300\uAE30 \uC911\uC778 \uC694\uCCAD\uC774 \uC9C0\uC6CC\uC838\uC694."), /* @__PURE__ */ React.createElement("li", null, "\uC571 \uACC4\uC815\uC774 \uC5C6\uB294 \uD68C\uC6D0 \uAE30\uB85D\uC740 \uD568\uAED8 \uC9C0\uC6CC\uC838\uC694. \uD68C\uC6D0 \uBCF8\uC778 \uACC4\uC815\uC774 \uC788\uB294 \uAE30\uB85D\uC740 \uD68C\uC6D0\uC5D0\uAC8C \uB0A8\uC544\uC694."), /* @__PURE__ */ React.createElement("li", null, "\uAD6C\uB3C5 \uC911\uC774\uBA74 \uC790\uB3D9 \uACB0\uC81C\uAC00 \uBA48\uCD94\uACE0 \uB0A8\uC740 \uAE30\uAC04\uB3C4 \uD568\uAED8 \uC0AC\uB77C\uC838\uC694. \uACB0\uC81C \uAE30\uB85D\uB9CC \uBC95\uC5D0 \uB530\uB77C 5\uB144 \uBCF4\uAD00\uD574\uC694.")) : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("li", null, "\uC5F0\uACB0\uB41C \uAC15\uC0AC\uAC00 \uC5C6\uC73C\uBA74 \uC778\uBC14\uB514\xB7\uC6B4\uB3D9 \uAE30\uB85D\uC774 \uBAA8\uB450 \uC9C0\uC6CC\uC838\uC694."), /* @__PURE__ */ React.createElement("li", null, "\uC5F0\uACB0\uB41C \uAC15\uC0AC\uAC00 \uC788\uC73C\uBA74 \uADF8 \uAC15\uC0AC\uC758 \uD68C\uC6D0 \uAE30\uB85D\uC73C\uB85C\uB9CC \uB0A8\uACE0, \uB0B4 \uACC4\uC815\uACFC\uB294 \uB04A\uC5B4\uC838\uC694.")), /* @__PURE__ */ React.createElement("li", null, "\uC9C0\uC6B4 \uACC4\uC815\uC740 \uB418\uC0B4\uB9B4 \uC218 \uC5C6\uC5B4\uC694.")), /* @__PURE__ */ React.createElement("label", { className: "small", htmlFor: "acct-del-word" }, "\uACC4\uC18D\uD558\uB824\uBA74 ", /* @__PURE__ */ React.createElement("b", null, "\uC0AD\uC81C"), "\uB77C\uACE0 \uC801\uC5B4 \uC8FC\uC138\uC694."), /* @__PURE__ */ React.createElement("input", { id: "acct-del-word", value: word, onChange: (e) => setWord(e.target.value), autoComplete: "off" }), /* @__PURE__ */ React.createElement("div", { className: "row wrap" }, /* @__PURE__ */ React.createElement("button", { className: "btn danger small", id: "acct-del-ok", disabled: busy || word.trim() !== "\uC0AD\uC81C", onClick: go }, busy ? "\uC9C0\uC6B0\uB294 \uC911\u2026" : "\uACC4\uC815 \uC601\uAD6C \uC0AD\uC81C"), /* @__PURE__ */ React.createElement("button", { className: "btn ghost small", disabled: busy, onClick: () => {
     setOpen(false);
     setWord("");
   } }, "\uCDE8\uC18C")), msg && /* @__PURE__ */ React.createElement("p", { className: "small errtxt", role: "status" }, msg)));
@@ -4687,11 +4653,6 @@ function App() {
     }).catch(() => alive && setSession(null));
     const { data } = sb.auth.onAuthStateChange((_e, s) => {
       if (alive) setSession(s || null);
-      if (s && s.provider_refresh_token && social.key === "apple") {
-        const t = s.provider_refresh_token;
-        social.key = "";
-        setTimeout(() => appleCall(sb, { action: "save", refresh_token: t }), 0);
-      }
     });
     return () => {
       var _a2;

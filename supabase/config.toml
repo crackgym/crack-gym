@@ -7,6 +7,3 @@ verify_jwt = false
 
 [functions.naver-userinfo]
 verify_jwt = false
-
-[functions.apple]
-verify_jwt = false
