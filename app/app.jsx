@@ -824,7 +824,7 @@ function PasswordForm({ sb, user, onDone, onCancel }) {
     const { data, error } = await sb.auth.updateUser({ password: pw, data: { pw: true }, ...(user.email ? {} : { email: m }) });
     setBusy(false);
     if (error) { setErr(/already.*registered/i.test(error.message || "") ? "이 이메일은 다른 Crack GYM 계정에서 쓰고 있어요. 다른 이메일을 넣어 주세요." : errMsg(error)); return; }
-    onDone(data.user, user.email ? "비밀번호를 저장했어요. 이제 이메일과 비밀번호로도 로그인할 수 있어요." : `${m}로 보낸 메일의 링크를 누르면 이메일로도 로그인할 수 있어요.`);
+    onDone(data.user, user.email ? "비밀번호를 저장했어요. 이제 이메일과 비밀번호로도 로그인할 수 있어요." : `${m}로 보낸 메일의 링크를 누르면 이메일로도 로그인할 수 있어요. 메일이 안 보이면 스팸함도 확인해 주세요.`);
   };
   return (
     <form className="form" onSubmit={save} noValidate id="pw-form">
@@ -888,7 +888,7 @@ function errMsg(e) {
   if (/fetch|network|load failed/i.test(s)) return "서버에 연결할 수 없습니다. 인터넷 연결과 서버 주소를 확인하세요.";
   if (/does not exist|PGRST20[25]|schema cache/i.test(s) || (e && (e.code === "42P01" || e.code === "PGRST205"))) return "서버에 표가 아직 없습니다. 안내서대로 schema.sql을 SQL Editor에서 실행하세요.";
   if (/Invalid login credentials/i.test(s)) return "이메일 또는 비밀번호가 맞지 않습니다.";
-  if (/Email not confirmed/i.test(s)) return "메일 인증이 아직 안 됐습니다. 메일함의 인증 링크를 누른 뒤 다시 로그인하세요.";
+  if (/Email not confirmed/i.test(s)) return "메일 인증이 아직 안 됐습니다. 메일함이나 스팸함의 인증 링크를 누른 뒤 다시 로그인하세요.";
   if (/already registered|already been registered/i.test(s)) return "이미 가입된 이메일입니다. 로그인해 주세요.";
   if (/rate limit|too many/i.test(s)) return "잠시 뒤에 다시 시도해 주세요. 짧은 시간에 요청이 너무 많았습니다.";
   if (/Email address .* is invalid|invalid format|validate email/i.test(s)) return "이 이메일 주소는 쓸 수 없습니다. 다른 주소로 가입해 주세요.";
@@ -1060,7 +1060,7 @@ function AuthScreen({ sb, note, onLocal, onSettings }) {
         const data0 = { role: f.role, display_name: f.name.trim() };
         const { data, error } = await sb.auth.signUp({ email, password: f.pw, options: { data: data0 } });
         if (error) throw error;
-        if (!data.session) { setMsg({ t: "가입 완료! 메일함에 온 인증 링크를 누른 뒤 여기서 로그인하세요." }); setTab("in"); }
+        if (!data.session) { setMsg({ t: "가입 완료! 메일함에 온 인증 링크를 누른 뒤 여기서 로그인하세요. 메일이 안 보이면 스팸함도 확인해 주세요." }); setTab("in"); }
       }
     } catch (err) { setMsg({ err: true, t: errMsg(err) }); }
     setBusy(false);
