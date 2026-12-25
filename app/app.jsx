@@ -687,20 +687,22 @@ const authStore = {
   setItem: (k, v) => { try { const on = rememberOn(); (on ? localStorage : sessionStorage).setItem(k, v); (on ? sessionStorage : localStorage).removeItem(k); } catch (e) {} },
   removeItem: (k) => { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch (e) {} },
 };
-/* ── 간편 로그인 (카카오·네이버·구글) ──
+/* ── 간편 로그인 (카카오·네이버·구글·애플) ──
    SOCIAL_LOGINS에 넣은 것만 버튼이 보임. 비어 있으면 이메일 로그인만 (켜는 순서: README 5번).
-   웹은 로그인 페이지로 갔다가 돌아오고, 스토어 앱은 휴대폰의 안전한 브라우저 창을 열었다가 APP_LOGIN_URL로 돌아옴.
-   아이폰 앱은 이메일 로그인만: 다른 회사 로그인을 넣으려면 애플 로그인도 있어야 함(앱스토어 심사 규정 4.8) */
-const SOCIAL_LOGINS = []; // 공개할 때: ["kakao", "naver", "google"]
-const SOCIAL = { kakao: { id: "kakao", name: "카카오" }, naver: { id: "custom:naver", name: "네이버" }, google: { id: "google", name: "Google" } };
+   웹은 로그인 페이지로 갔다가 돌아오고, 스토어 앱은 휴대폰의 안전한 브라우저 창을 열었다가 APP_LOGIN_URL로 돌아옴. 아이폰 앱의 애플 로그인만 아이폰 기본 창(AppleSignIn 플러그인) */
+const SOCIAL_LOGINS = []; // 공개할 때: ["kakao", "naver", "google", "apple"]
+const SOCIAL = { kakao: { id: "kakao", name: "카카오" }, naver: { id: "custom:naver", name: "네이버" }, google: { id: "google", name: "Google" }, apple: { id: "apple", name: "Apple" } };
 const APP_LOGIN_URL = "com.crackgym.app://login";
 const OAUTH_KEY = KEY + ".oauth";
 const IOS_APP = STORE_APP && !!window.Capacitor.getPlatform && window.Capacitor.getPlatform() === "ios";
-const socialAll = () => { const c = serverCfg(); return ((c && Array.isArray(c.social) && c.social) || SOCIAL_LOGINS).filter((k) => SOCIAL[k]); };
-const socialOn = () => (IOS_APP ? [] : socialAll());
+const socialOn = () => {
+  const c = serverCfg(), L = ((c && Array.isArray(c.social) && c.social) || SOCIAL_LOGINS).filter((k) => SOCIAL[k]);
+  const rest = L.filter((k) => k !== "apple");
+  return IOS_APP && L.includes("apple") ? ["apple", ...rest] : rest; // 애플은 아이폰 앱에만(심사 규정 4.8), 웹·안드로이드에는 안 보임
+};
 const socialKeyOf = (id) => Object.keys(SOCIAL).find((k) => SOCIAL[k].id === id || k === id);
 const appPlugin = (name) => (STORE_APP && window.Capacitor.registerPlugin ? (appPlugin[name] = appPlugin[name] || window.Capacitor.registerPlugin(name)) : null);
-const social = { back: null }; // 로그인 페이지에서 돌아온 결과 { key, link, ok, msg }
+const social = { back: null, name: "", key: "" }; // back: 로그인 페이지에서 돌아온 결과 { key, link, ok, msg }, name: 애플이 처음 한 번만 주는 이름, key: 방금 로그인한 서비스
 function socialMsg(key, text) {
   const nm = SOCIAL[key] ? SOCIAL[key].name : "간편";
   if (/access_denied|cancel/i.test(text)) return `${nm} 로그인을 취소했어요.`;
@@ -719,14 +721,23 @@ function socialRead(href) {
 }
 if (typeof window !== "undefined" && !STORE_APP) try {
   social.back = socialRead(window.location.href);
+  if (social.back) social.key = social.back.key;
   if (social.back && !social.back.ok) window.history.replaceState(null, "", window.location.pathname);
 } catch (e) {}
 async function socialStart(sb, key, link) {
+  if (key === "apple" && !link && IOS_APP) { await appleNative(sb); return; }
   const arg = { provider: SOCIAL[key].id, options: { redirectTo: STORE_APP ? APP_LOGIN_URL : window.location.origin + window.location.pathname, skipBrowserRedirect: true, ...(key === "google" ? { queryParams: { prompt: "select_account" } } : {}) } };
   const { data, error } = link ? await sb.auth.linkIdentity(arg) : await sb.auth.signInWithOAuth(arg);
   if (error) throw error;
   lsSet(OAUTH_KEY, JSON.stringify({ key, link: !!link }));
   if (STORE_APP) await appPlugin("Browser").open({ url: data.url }); else window.location.assign(data.url);
+}
+async function appleNative(sb) {
+  let r; try { r = await appPlugin("AppleSignIn").authorize(); } catch (e) { throw new Error(socialMsg("apple", String((e && (e.code || e.message)) || ""))); }
+  social.name = r.name || ""; social.key = "";
+  const { error } = await sb.auth.signInWithIdToken({ provider: "apple", token: r.identityToken, nonce: r.nonce });
+  if (error) throw error;
+  appleCall(sb, { action: "save", code: r.authorizationCode });
 }
 // 스토어 앱: 브라우저 창에서 앱으로 돌아왔을 때
 async function socialReturn(sb, url) {
@@ -734,14 +745,19 @@ async function socialReturn(sb, url) {
   const b = socialRead(url);
   try { await appPlugin("Browser").close(); } catch (e) {}
   if (!b || !b.ok) return b;
+  social.key = b.key;
   const { error } = await sb.auth.exchangeCodeForSession(b.code);
   return error ? { ...b, ok: false, msg: socialMsg(b.key, "") } : b;
 }
+// 애플 연결 보관·해제 (Edge Function apple). 실패해도 로그인·삭제는 계속
+async function appleCall(sb, body) { try { const { data, error } = await sb.functions.invoke("apple", { body }); return error ? null : data; } catch (e) { return null; } }
+const usesApple = (user) => (((user && user.app_metadata) || {}).providers || []).includes("apple");
 const loginLabel = (user) => user.email || ((((user.app_metadata || {}).providers || []).map(socialKeyOf).filter(Boolean).map((k) => SOCIAL[k].name + " 로그인"))[0] || "간편 로그인");
 const SOCIAL_ICON = {
   kakao: <path fill="#000" d="M12 3C6.5 3 2 6.5 2 10.8c0 2.8 1.9 5.2 4.7 6.6l-1 3.6c-.1.4.3.6.6.4l4.2-2.8c.5.1 1 .1 1.5.1 5.5 0 10-3.5 10-7.9S17.5 3 12 3z" />,
   naver: <path fill="#fff" transform="translate(4 4) scale(.667)" d="M16.273 12.845 7.376 0H0v24h7.726V11.156L16.624 24H24V0h-7.727v12.845Z" />,
   google: <g transform="scale(.5)"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" /><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" /><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" /><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" /></g>,
+  apple: <path fill="#000" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701" />,
 };
 const SocialIcon = ({ k, size = 20 }) => <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">{SOCIAL_ICON[k]}</svg>;
 function SocialButtons({ sb, onMsg, remember }) {
@@ -755,7 +771,7 @@ function SocialButtons({ sb, onMsg, remember }) {
   if (!list.length) return null;
   const go = async (k) => {
     setBusy(k); onMsg(null); setRemember(remember);
-    try { await socialStart(sb, k); } catch (e) { setBusy(""); onMsg({ err: true, t: errMsg(e) }); }
+    try { await socialStart(sb, k); if (k === "apple" && IOS_APP) setBusy(""); } catch (e) { setBusy(""); onMsg({ err: true, t: errMsg(e) }); }
   };
   return (
     <div className="social" id="a-social">
@@ -767,7 +783,7 @@ function SocialButtons({ sb, onMsg, remember }) {
 }
 /* 간편 로그인으로 처음 들어온 사람: 회원·강사와 이름을 한 번만 정함 (서버 finish_signup) */
 function FinishSignup({ sb, user, profile, onDone, onLogout, onRemoved }) {
-  const [role, setRole] = useState(""), [name, setName] = useState(profile.display_name || "");
+  const [role, setRole] = useState(""), [name, setName] = useState(profile.display_name || social.name || "");
   const [busy, setBusy] = useState(false), [msg, setMsg] = useState(""), [old, setOld] = useState(false);
   const save = async (e) => {
     e.preventDefault(); setMsg("");
@@ -781,6 +797,7 @@ function FinishSignup({ sb, user, profile, onDone, onLogout, onRemoved }) {
   // 이미 이메일 계정이 있는 사람: 방금 생긴 빈 계정을 지우고 이메일로 로그인하게
   const drop = async () => {
     setBusy(true); setMsg("");
+    if (usesApple(user)) await appleCall(sb, { action: "revoke" });
     const { error } = await sb.rpc("delete_my_account");
     if (error) { setMsg(errMsg(error)); setBusy(false); return; }
     onRemoved();
@@ -809,7 +826,7 @@ function FinishSignup({ sb, user, profile, onDone, onLogout, onRemoved }) {
     </div>
   );
 }
-/* 간편 로그인으로 가입한 사람이 이메일·비밀번호로도 로그인할 수 있게 (아이폰 앱은 이메일 로그인만).
+/* 간편 로그인으로 가입한 사람이 이메일·비밀번호로도 로그인할 수 있게.
    이메일이 없는 계정(네이버)은 이메일도 넣고, 메일의 링크를 눌러야 그 이메일로 로그인됨. 비밀번호를 만들었는지는 user_metadata.pw로 표시(화면 안내용) */
 function PasswordForm({ sb, user, onDone, onCancel }) {
   const [email, setEmail] = useState(user.new_email || ""), [pw, setPw] = useState(""), [pw2, setPw2] = useState("");
@@ -839,28 +856,29 @@ function PasswordForm({ sb, user, onDone, onCancel }) {
 /* 계정 · 저장 창: 로그인 방법 보기 · 연결 · 해제 (모든 계정 유형) */
 function LoginMethodsCard({ srv, note }) {
   const [me, setMe] = useState(null), [pwOpen, setPwOpen] = useState(false), [busy, setBusy] = useState(""), [ask, setAsk] = useState(""), [msg, setMsg] = useState(note || null);
-  const list = socialOn(), { sb } = srv;
+  const on = socialOn(), { sb } = srv;
   const load = async () => { const { data, error } = await sb.auth.getUser(); if (error) setMsg({ err: true, t: errMsg(error) }); else setMe(data.user); };
   const ids = me && (me.identities || []);
-  useEffect(() => { if (list.length) load(); }, []);
+  useEffect(() => { if (on.length) load(); }, []);
   useEffect(() => { if (note) { setMsg(note); setBusy(""); load(); } }, [note]);
   useEffect(() => { const f = () => setBusy(""); window.addEventListener("pageshow", f); window.addEventListener("focus", f); return () => { window.removeEventListener("pageshow", f); window.removeEventListener("focus", f); }; }, []);
-  if (!list.length) return null;
+  if (!on.length) return null;
   const mail = (ids || []).find((x) => x.provider === "email"), of = (k) => (ids || []).find((x) => socialKeyOf(x.provider) === k);
   const hasPw = !!(me && (me.user_metadata || {}).pw);
+  const list = on.includes("apple") || !of("apple") ? on : [...on, "apple"]; // 아이폰에서 연결한 애플은 웹·안드로이드에서도 보고 해제할 수 있음
   const link = async (k) => { setBusy(k); setMsg(null); try { await srv.flush(); await socialStart(sb, k, true); } catch (e) { setBusy(""); setMsg({ err: true, t: /manual linking/i.test(e.message || "") ? "지금은 연결할 수 없어요. 잠시 뒤 다시 시도해 주세요." : errMsg(e) }); } };
   const unlink = async (k) => {
     setBusy(k); setMsg(null);
     const { error } = await sb.auth.unlinkIdentity(of(k));
     if (error) setMsg({ err: true, t: errMsg(error) });
-    else { await load(); setMsg({ t: `${SOCIAL[k].name} 로그인 연결을 해제했어요.` }); }
+    else { if (k === "apple") await appleCall(sb, { action: "revoke" }); await load(); setMsg({ t: `${SOCIAL[k].name} 로그인 연결을 해제했어요.` }); }
     setAsk(""); setBusy("");
   };
   return (
     <Card title="로그인 방법">
       <ul className="loginlist" id="acct-logins">
         {me && (mail ? <li data-login="email"><span className="grow">이메일<small className="muted">{me.email}</small></span><span className="pill ok">사용 중</span></li> :
-          <li data-login="email"><span className="grow">이메일<small className="muted">{!hasPw ? "아이폰 앱에서 로그인할 때 필요해요" : me.email || `${me.new_email || "이메일"} · 메일 인증 기다리는 중`}</small></span>
+          <li data-login="email"><span className="grow">이메일<small className="muted">{!hasPw ? "만들어 두면 이메일로도 로그인돼요" : me.email || `${me.new_email || "이메일"} · 메일 인증 기다리는 중`}</small></span>
             {!pwOpen && <button className={"btn small" + (hasPw ? " ghost" : "")} id="pw-open" disabled={!!busy} onClick={() => { setMsg(null); setPwOpen(true); }}>{!hasPw ? "비밀번호 만들기" : me.email ? "비밀번호 바꾸기" : "메일 다시 받기"}</button>}</li>)}
         {list.map((k) => <li key={k} data-login={k}><span className={"sico " + k}><SocialIcon k={k} size={16} /></span><span className="grow">{SOCIAL[k].name}</span>
           {!ids ? <span className="muted small">확인 중…</span> : !of(k) ? <button className="btn small" disabled={!!busy} onClick={() => link(k)}>{busy === k ? "여는 중…" : "연결"}</button> :
@@ -1072,7 +1090,6 @@ function AuthScreen({ sb, note, onLocal, onSettings }) {
         <div className="stack authwrap">
           <Card title={tab === "in" ? "로그인" : "회원가입"} right={<Seg value={tab} options={[["in", "로그인"], ["up", "가입"]]} onChange={(v) => { setTab(v); setMsg(null); }} small />}>
             <SocialButtons sb={sb} onMsg={setMsg} remember={remember} />
-            {IOS_APP && tab === "in" && socialAll().length > 0 && <p className="small muted" id="a-ios-hint">웹에서 간편 로그인으로 가입했다면, 웹의 계정 · 저장 창에서 비밀번호를 만든 뒤 로그인하세요.</p>}
             <form className="form" onSubmit={submit} noValidate>
               {tab === "up" && <Field label="나는"><Seg value={f.role} options={[["member", "회원"], ["trainer", "강사"]]} onChange={(v) => set("role", v)} small /></Field>}
               {tab === "up" && f.role === "member" && <p className="small muted" id="a-member-hint">회원은 가입한 뒤 강사에게 받은 초대 코드를 넣으면 강사와 연결돼요. 코드가 없어도 혼자 기록할 수 있어요.</p>}
@@ -1293,6 +1310,7 @@ function DeleteAccountCard({ srv, deleted }) {
   if (srv.master) return null;
   const go = async () => {
     setBusy(true); setMsg("");
+    if (usesApple(srv.user)) await appleCall(srv.sb, { action: "revoke" });
     const { error } = await srv.sb.rpc("delete_my_account");
     setBusy(false);
     if (error) { setMsg(errMsg(error)); return; }
@@ -1313,6 +1331,7 @@ function DeleteAccountCard({ srv, deleted }) {
             <li>연결된 강사가 없으면 인바디·운동 기록이 모두 지워져요.</li>
             <li>연결된 강사가 있으면 그 강사의 회원 기록으로만 남고, 내 계정과는 끊어져요.</li>
           </>}
+          {usesApple(srv.user) && <li>Apple 로그인 연결도 함께 끊어요. 아이폰 설정의 ‘Apple로 로그인’ 목록에 남아 있으면 거기서 지워 주세요.</li>}
           <li>지운 계정은 되살릴 수 없어요.</li>
         </ul>
         <label className="small" htmlFor="acct-del-word">계속하려면 <b>삭제</b>라고 적어 주세요.</label>
@@ -4372,6 +4391,7 @@ function App() {
     }).catch(() => alive && setSession(null));
     const { data } = sb.auth.onAuthStateChange((_e, s) => {
       if (alive) setSession(s || null);
+      if (s && s.provider_refresh_token && social.key === "apple") { const t = s.provider_refresh_token; social.key = ""; setTimeout(() => appleCall(sb, { action: "save", refresh_token: t }), 0); }
     });
     return () => { alive = false; data?.subscription?.unsubscribe(); };
   }, [sb]);

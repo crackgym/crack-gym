@@ -1,23 +1,24 @@
-// Crack GYM 간편 로그인 e2e: 버튼·첫 로그인·역할 한 번만·계정 연결/해제·취소·스토어 앱 복귀·아이폰 앱은 이메일만·서버 함수
+// Crack GYM 간편 로그인 e2e: 버튼·첫 로그인·역할 한 번만·계정 연결/해제·취소·스토어 앱 복귀·아이폰 애플·계정 삭제·서버 함수
 // 실행: TZ=Asia/Seoul node tests/e2e-social.js [스크린샷 폴더]   (로컬 Postgres 16 + test-supabase-shim.sql + schema.sql 먼저)
 const { chromium } = require("playwright");
-const fs = require("fs"), path = require("path");
+const fs = require("fs"), path = require("path"), crypto = require("crypto");
 const { handle, pool, ANON, social } = require("./fake");
 const ROOT = path.resolve(__dirname, ".."), SHOTS = process.argv[2] || "/tmp/socialshots", NM = ROOT + "/node_modules/";
 fs.mkdirSync(SHOTS, { recursive: true });
 const PAGE = "https://app.test/crack-gym/", HTML = fs.readFileSync(ROOT + "/app/crackgym.html");
 const LIBS = { "react.production.min.js": NM + "react/umd/react.production.min.js", "react-dom.production.min.js": NM + "react-dom/umd/react-dom.production.min.js", "supabase.js": NM + "@supabase/supabase-js/dist/umd/supabase.js" };
-const ALL = ["kakao", "naver", "google"];
+const ALL = ["kakao", "naver", "google", "apple"];
 let passed = 0; const errors = [];
 const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); passed++; console.log("✓", m); };
 const q1 = async (sql, a) => (await pool.query(sql, a)).rows;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // 스토어 앱 흉내: 브라우저 창은 주소만 기록하고, 테스트가 appUrlOpen으로 돌려보냄
 const NATIVE = (plat) => {
-  window.__n = { opened: [], closed: 0, url: null };
+  window.__n = { opened: [], closed: 0, url: null, apple: null };
   const P = {
     Browser: { open: async (o) => { window.__n.opened.push(o.url); }, close: async () => { window.__n.closed++; }, addListener: async () => ({ remove() {} }) },
     App: { addListener: async (ev, fn) => { if (ev === "appUrlOpen") window.__n.url = fn; return { remove() {} }; }, exitApp() {} },
+    AppleSignIn: { authorize: async () => { if (!window.__n.apple) { const e = new Error("x"); e.code = "canceled"; throw e; } return window.__n.apple; } },
     FirebaseMessaging: { checkPermissions: async () => { window.__n.push = 1; return { receive: "denied" }; } },
   };
   window.Capacitor = { isNativePlatform: () => true, getPlatform: () => plat, registerPlugin: (n) => P[n] || {} };
@@ -72,6 +73,21 @@ async function servers() {
   let r = await naverUserinfo("Bearer t", nv({ resultcode: "00", response: { id: "n1", name: "김네이버", email: "victim@test.kr" } }));
   ok(r.status === 200 && r.body.sub === "n1" && r.body.name === "김네이버" && !("email" in r.body), "네이버 함수: 응답 모양을 바꾸고 이메일은 넘기지 않음");
   ok((await naverUserinfo("Bearer t", nv({ resultcode: "024", message: "x" }, false))).status === 401 && (await naverUserinfo("", nv({}))).status === 401, "네이버 함수: 잘못된 토큰 거절");
+  const { handleApple, appleSecret } = await import(ROOT + "/supabase/functions/apple/core.js");
+  const kp = crypto.generateKeyPairSync("ec", { namedCurve: "P-256" });
+  const cfg = { teamId: "TEAM", keyId: "KEY", privateKey: kp.privateKey.export({ type: "pkcs8", format: "pem" }), serviceId: "web.id", appId: "app.id" };
+  const jwt = (await appleSecret({ ...cfg, clientId: "web.id" })).split(".");
+  ok(crypto.verify("sha256", Buffer.from(jwt[0] + "." + jwt[1]), { key: kp.publicKey, dsaEncoding: "ieee-p1363" }, Buffer.from(jwt[2], "base64url")), "애플 비밀 값: ES256 서명이 맞음");
+  const rows = new Map(), sent = [];
+  const store = { save: async (u, c, t) => rows.set(u + c, { client: c, refresh_token: t }), list: async (u) => [...rows].filter(([k]) => k.startsWith(u)).map(([, v]) => v), remove: async (u, c) => rows.delete(u + c) };
+  let down = false;
+  const fetchFn = async (url, o) => { sent.push([url, Object.fromEntries(o.body)]); return { ok: !down, json: async () => ({ refresh_token: "rt-app" }) }; };
+  ok((await handleApple({ body: { action: "revoke" }, uid: null, cfg, store, fetchFn })).status === 401, "애플 함수: 로그인 안 한 사람 거절");
+  await handleApple({ body: { action: "save", code: "one" }, uid: "u1", cfg, store, fetchFn }); await handleApple({ body: { action: "save", refresh_token: "rt-web" }, uid: "u1", cfg, store, fetchFn });
+  down = true; r = await handleApple({ body: { action: "revoke" }, uid: "u1", cfg, store, fetchFn });
+  ok(r.body.failed === 2 && rows.size === 2, "애플 함수: 해제에 실패하면 값을 남겨 둠");
+  down = false; sent.length = 0; r = await handleApple({ body: { action: "revoke" }, uid: "u1", cfg, store, fetchFn });
+  ok(r.body.revoked === 2 && !rows.size && sent.map((x) => x[1].client_id).sort().join() === "app.id,web.id" && sent.every((x) => /\/auth\/revoke$/.test(x[0])), "애플 함수: 앱·웹 연결을 각각 맞는 ID로 해제");
 }
 
 (async () => {
@@ -84,14 +100,14 @@ async function servers() {
   const back = async (p) => { const [, b] = await handle("GET", await p.evaluate(() => window.__n.opened.at(-1)), {}, null); await p.evaluate((u) => window.__n.url({ url: u }), b.location); return b.location; };
   // ── 1. 꺼져 있으면 예전 그대로
   const off = await open(browser, { list: null });
-  ok(!(await off.$("#a-social, #a-ios-hint")), "SOCIAL_LOGINS가 비어 있으면 간편 로그인 버튼 없음");
+  ok(!(await off.$("#a-social")), "SOCIAL_LOGINS가 비어 있으면 간편 로그인 버튼 없음");
   await emailSignup(off, "회원", "이메일회원", "old@test.kr"); await acct(off);
   ok(!(await off.$("#acct-logins")) && (await prof("이메일회원")).setup_done, "꺼져 있으면 로그인 방법 카드 없음, 이메일 가입은 첫 화면 건너뜀");
   await off.context().close();
 
   // ── 2. 카카오로 처음 → 회원
   const K = await open(browser, { width: 320 });
-  ok((await K.$$eval("#a-social .sbtn", (b) => b.map((x) => x.textContent))).join() === "카카오로 계속하기,네이버로 계속하기,Google로 계속하기", "버튼 세 개");
+  ok((await K.$$eval("#a-social .sbtn", (b) => b.map((x) => x.textContent))).join() === "카카오로 계속하기,네이버로 계속하기,Google로 계속하기", "웹: 버튼 세 개, 애플 없음");
   await fits(K, "320px 로그인"); await K.screenshot({ path: SHOTS + "/login-320.png" });
   social.next = null; await K.click('[data-social="kakao"]'); await K.waitForSelector("#a-msg");
   ok((await K.textContent("#a-msg")).includes("취소") && K.url() === PAGE, "취소하면 로그인 화면에 안내, 주소는 깨끗함");
@@ -108,6 +124,7 @@ async function servers() {
   ok(/already_setup/.test(await rpcAs(me.id, "select public.finish_signup('trainer','x')")), "서버: 역할은 두 번 못 정함");
   await rpcAs(me.id, "update public.profiles set setup_done=false, role='trainer' where id=$1", [me.id]); me = await prof("카카오회원");
   ok(me.setup_done && me.role === "member", "서버: 직접 고쳐서 다시 고르기도 막힘");
+  ok(/permission denied/.test(await rpcAs(me.id, "select * from public.apple_tokens")), "서버: 애플 값은 앱에서 못 읽음");
   // 다시 로그인하면 바로 들어감
   await acct(K); await K.waitForSelector(row("kakao")); ok((await K.textContent(row("kakao"))).includes("사용 중") && !(await K.$(row("kakao") + " button")), "하나뿐인 로그인은 해제 버튼 없음");
   await fits(K, "320px 로그인 방법"); await K.click("#acct-logout"); await K.waitForSelector("#a-social");
@@ -153,7 +170,15 @@ async function servers() {
   await E.screenshot({ path: SHOTS + "/methods-440.png" }); await fits(E, "440px 로그인 방법");
   await E.click(row("naver") + ' >> text=연결 해제'); await E.click(row("naver") + ' >> text=해제하기'); await E.waitForSelector(row("naver") + ' >> text=/^연결$/');
   ok(true, "연결 해제");
-  await E.context().close();
+  ok(!(await E.$(row("apple"))), "웹: 로그인 방법에 애플 연결 없음");
+  // 아이폰에서 애플을 연결한 계정은 웹에서도 보고 해제할 수 있음 → 애플 쪽도 해제
+  const E2 = await open(browser, { native: "ios" }); await E2.fill("#a-email", "old@test.kr"); await E2.fill("#a-pw", "secret12"); await E2.click("button[type=submit]"); await E2.waitForSelector("nav.nav"); await acct(E2);
+  social.next = { sub: "a1" }; await E2.click(row("apple") + " button"); await E2.waitForFunction(() => window.__n.opened.length);
+  await back(E2); await E2.waitForSelector(row("apple") + ' >> text=연결 해제'); await wait(200);
+  ok(social.calls.some((c) => c.action === "save" && c.refresh_token === "apple-web-refresh"), "아이폰: 애플 연결, 해제에 쓸 값을 서버에 맡김"); await E2.context().close();
+  await E.reload(); await E.waitForSelector("nav.nav"); await acct(E);
+  await E.waitForSelector(row("apple") + ' >> text=연결 해제'); await E.click(row("apple") + ' >> text=연결 해제'); await E.click(row("apple") + ' >> text=해제하기'); await E.waitForSelector(row("apple"), { state: "detached" });
+  ok(social.calls.at(-1).action === "revoke", "애플 연결 해제 → 애플 쪽 연결도 해제, 웹 목록에서 사라짐"); await E.context().close();
 
   // ── 5. 이메일 계정이 있는데 새로 만들어진 경우
   const D = await open(browser); social.next = { sub: "n9", name: "실수계정" }; await D.click('[data-social="naver"]'); await D.waitForSelector("#finish");
@@ -162,6 +187,7 @@ async function servers() {
 
   // ── 6. 안드로이드 앱: 브라우저 창 → 앱으로 복귀
   const A = await open(browser, { native: "android" }); social.next = { sub: "g7", email: "g7@test.kr", name: "안드회원" };
+  ok(!(await A.$('[data-social="apple"]')), "안드로이드 앱: 애플 버튼 없음");
   await A.click('[data-social="google"]'); await A.waitForFunction(() => window.__n.opened.length);
   await A.evaluate(() => window.__n.url({ url: "com.crackgym.app://other?code=zz" }));
   ok(/^com\.crackgym\.app:\/\/login\?code=/.test(await back(A)), "앱: com.crackgym.app://login 으로 돌아옴");
@@ -169,11 +195,19 @@ async function servers() {
   await finish(A, "회원"); await wait(100); ok(await A.evaluate(() => window.__n.push === 1), "앱: 가입을 마치면 푸시 허락");
   ok(await A.evaluate(async () => { const id = JSON.parse(localStorage.getItem("crackgym.v1.auth")).user.id; await window.__n.url({ url: "com.crackgym.app://login?code=evil" }); return JSON.parse(localStorage.getItem("crackgym.v1.auth")).user.id === id; }), "앱: 이 기기에서 시작하지 않은 로그인 주소는 무시"); await A.context().close();
 
-  // ── 7. 아이폰 앱: 이메일 로그인만 (앱스토어 심사 규정 4.8)
+  // ── 7. 아이폰 앱: 애플 기본 창, 계정 삭제 때 연결 해제
   const I = await open(browser, { native: "ios", width: 320 });
-  ok(!(await I.$("#a-social")) && !!(await I.$("#a-ios-hint")) && !(await I.$(".ordiv")), "아이폰 앱: 간편 로그인 버튼 없음, 비밀번호 만들기 안내"); await fits(I, "320px 아이폰 로그인"); await I.screenshot({ path: SHOTS + "/ios-320.png" });
-  await I.fill("#a-email", "old@test.kr"); await I.fill("#a-pw", "secret12"); await I.click("button[type=submit]"); await I.waitForSelector("nav.nav"); await acct(I);
-  ok(!(await I.$("#acct-logins")), "아이폰 앱: 이메일로 로그인되고 로그인 방법 카드 없음"); await I.context().close();
+  ok((await I.getAttribute("#a-social .sbtn", "data-social")) === "apple", "아이폰 앱: Apple 버튼이 맨 위");
+  ok((await I.$$eval("#a-social .sbtn", (b) => b.map((x) => x.dataset.social))).join() === "apple,kakao,naver,google", "아이폰 앱: 애플·카카오·네이버·구글 네 개"); await fits(I, "320px 아이폰 로그인 화면"); await I.screenshot({ path: SHOTS + "/ios-login-320.png" });
+  await I.click('[data-social="apple"]'); await I.waitForSelector("#a-msg"); ok((await I.textContent("#a-msg")).includes("취소"), "아이폰: 애플 창을 닫으면 취소 안내");
+  social.next = { sub: "a7", email: "x@privaterelay.appleid.com" }; social.calls.length = 0;
+  await I.evaluate(() => { window.__n.apple = { identityToken: "idt", authorizationCode: "ac7", nonce: "raw-nonce", name: "신애플" }; });
+  await I.click('[data-social="apple"]'); await I.waitForSelector("#finish"); await wait(200);
+  ok((await I.inputValue("#fin-name")) === "신애플" && social.idNonce === "raw-nonce" && !(await I.evaluate(() => window.__n.opened.length)), "아이폰: 브라우저 없이 로그인, 애플이 준 이름을 채움");
+  ok(social.calls.some((c) => c.action === "save" && c.code === "ac7" && c.uid), "아이폰: 해제에 쓸 코드를 서버에 맡김");
+  await finish(I, "회원"); await acct(I); await I.click("#acct-del"); ok((await I.textContent("#acct-del-ask")).includes("Apple 로그인 연결도"), "계정 삭제 안내에 Apple 연결");
+  await I.fill("#acct-del-word", "삭제"); await I.click("#acct-del-ok"); await I.waitForSelector("#a-social");
+  ok(social.calls.at(-1).action === "revoke" && !(await prof("신애플")), "계정 삭제 → 애플 연결 해제 후 계정 삭제");
   await browser.close();
   ok(!errors.length, "화면 오류 없음" + (errors.length ? " → " + errors.slice(0, 4).join(" | ") : ""));
   console.log(`\n${passed}개 통과`); await pool.end();

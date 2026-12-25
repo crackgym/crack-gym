@@ -11,8 +11,8 @@ const tokenUser = (h) => {
   const a = (h["authorization"] || "").replace(/^Bearer /, "");
   try { const p = JSON.parse(Buffer.from(a.split(".")[1], "base64url").toString()); return p.sub || null; } catch (e) { return null; }
 };
-// ── 간편 로그인: social.next가 다음에 로그인할 사람 { sub, email, name }, 비우면 취소.
-const social = { next: null, codes: new Map(), authorize: [] };
+// ── 간편 로그인: social.next가 다음에 로그인할 사람 { sub, email, name }, 비우면 취소. calls는 apple 함수가 받은 요청
+const social = { next: null, codes: new Map(), calls: [], authorize: [], idNonce: null };
 social.confirm = (email) => { const [e, u] = [...users.entries()].find(([, x]) => x.newEmail === email); users.delete(e); u.email = email; delete u.newEmail; users.set(email, u); };
 const byId = (id) => [...users.entries()].find(([, u]) => u.id === id);
 const idsOf = (u, email) => u.identities || (u.identities = [{ identity_id: "i-" + u.id, id: u.id, user_id: u.id, provider: "email", identity_data: { email } }]);
@@ -107,6 +107,7 @@ async function billing(body, uid, cronKey) {
 async function handle(method, url, headers, bodyText, bodyBuf) {
   const u = new URL(url); const p = u.pathname;
   if (p === "/functions/v1/billing") { log.push(method + " " + p); return billing(bodyText ? JSON.parse(bodyText) : {}, tokenUser(headers), headers["x-cron-key"]); }
+  if (p === "/functions/v1/apple") { const b = bodyText ? JSON.parse(bodyText) : {}; social.calls.push({ ...b, uid: tokenUser(headers) }); return [200, b.action === "revoke" ? { revoked: 1, failed: 0 } : { ok: true }]; }
   if (p.startsWith("/storage/v1/")) return storage(method, u, headers, bodyText, bodyBuf);
   const body = bodyText ? JSON.parse(bodyText) : null;
   log.push(method + " " + p + u.search);
@@ -126,8 +127,9 @@ async function handle(method, url, headers, bodyText, bodyBuf) {
     if (p === "/auth/v1/token" && u.searchParams.get("grant_type") === "pkce") {
       const c = social.codes.get(body.auth_code); social.codes.delete(body.auth_code);
       if (!c || !body.code_verifier) return [400, { code: 400, error_code: "bad_code", msg: "invalid code" }];
-      return [200, { ...sessionFor(c.u, c.email), provider_token: "pt" }];
+      return [200, { ...sessionFor(c.u, c.email), provider_token: "pt", ...(c.provider === "apple" ? { provider_refresh_token: "apple-web-refresh" } : {}) }];
     }
+    if (p === "/auth/v1/token" && u.searchParams.get("grant_type") === "id_token") { social.idNonce = body.nonce; const c = await socialUser(body.provider, social.next); return [200, sessionFor(c.u, c.email)]; }
     if (p === "/auth/v1/token") {
       const uu = users.get(body.email);
       if (!uu || uu.password !== body.password) return [400, { error: "invalid_grant", error_description: "Invalid login credentials", code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" }];

@@ -32,7 +32,7 @@ end $$;
 update public.profiles set plan = 'pro' where plan = 'unlimited';   -- 예전 무제한 등급 → 프로
 alter table public.profiles add constraint profiles_plan_check check (plan in ('basic', 'standard', 'pro'));
 
--- 간편 로그인(구글·카카오·네이버)로 처음 들어온 사람은 역할·이름을 아직 안 정함 → 앱에서 한 번 고를 때까지 false (16번 절)
+-- 간편 로그인(구글·카카오·네이버·애플)으로 처음 들어온 사람은 역할·이름을 아직 안 정함 → 앱에서 한 번 고를 때까지 false (16번 절)
 alter table public.profiles add column if not exists setup_done boolean not null default true;
 
 create or replace function public.is_master() returns boolean
@@ -1737,5 +1737,14 @@ end $$;
 revoke all on function public.finish_signup(text, text) from public, anon;
 grant execute on function public.finish_signup(text, text) to authenticated;
 
--- 애플 로그인은 쓰지 않기로 함(2026-12-25): 예전에 만든 표 정리
-drop table if exists public.apple_tokens;
+-- 애플 로그인 연결을 끊을 때 쓰는 값. Edge Function(apple)만 읽고 씀(앱에서는 못 읽음). client: app(아이폰 앱) / web(웹·안드로이드)
+create table if not exists public.apple_tokens (
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  client text not null check (client in ('app', 'web')),
+  refresh_token text not null,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, client)
+);
+alter table public.apple_tokens enable row level security;
+revoke all on public.apple_tokens from anon, authenticated;
+grant all on public.apple_tokens to service_role;
