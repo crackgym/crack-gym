@@ -1,7 +1,7 @@
 // Minimal PostgREST + GoTrue emulator over a real local Postgres (runs as role `authenticated` so RLS applies).
 const { Pool, types } = require("pg");
 types.setTypeParser(1082, (v) => v); // date는 PostgREST처럼 "YYYY-MM-DD" 문자열로
-const pool = new Pool({ host: "localhost", user: "postgres", password: "pg", database: "sb" });
+const pool = new Pool({ host: "localhost", user: "postgres", password: "pg", database: process.env.E2E_DB || "sb" });
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const jwt = (p) => b64({ alg: "HS256", typ: "JWT" }) + "." + b64(p) + ".sig";
 const ANON = jwt({ role: "anon", iss: "supabase" });
@@ -11,9 +11,36 @@ const tokenUser = (h) => {
   const a = (h["authorization"] || "").replace(/^Bearer /, "");
   try { const p = JSON.parse(Buffer.from(a.split(".")[1], "base64url").toString()); return p.sub || null; } catch (e) { return null; }
 };
+// ── 간편 로그인: social.next가 다음에 로그인할 사람 { sub, email, name }, 비우면 취소. calls는 apple 함수가 받은 요청
+const social = { next: null, codes: new Map(), calls: [], authorize: [], idNonce: null };
+social.confirm = (email) => { const [e, u] = [...users.entries()].find(([, x]) => x.newEmail === email); users.delete(e); u.email = email; delete u.newEmail; users.set(email, u); };
+const byId = (id) => [...users.entries()].find(([, u]) => u.id === id);
+const idsOf = (u, email) => u.identities || (u.identities = [{ identity_id: "i-" + u.id, id: u.id, user_id: u.id, provider: "email", identity_data: { email } }]);
+async function socialUser(provider, who, linkTo) {
+  const hit = [...users.entries()].find(([e, u]) => idsOf(u, e).some((i) => i.provider === provider && i.id === who.sub));
+  const mine = { identity_id: "i-" + provider + who.sub, id: who.sub, provider, identity_data: { sub: who.sub, email: who.email, name: who.name } };
+  if (linkTo) {
+    if (hit) return { error: "identity_already_exists", desc: "Identity is already linked to another user" };
+    const [e, u] = byId(linkTo); idsOf(u, e).push(mine); return { u, email: u.email == null ? e : u.email };
+  }
+  if (hit) return { u: hit[1], email: hit[1].email == null ? hit[0] : hit[1].email };
+  if (who.email && users.has(who.email)) { const u = users.get(who.email); idsOf(u, who.email).push(mine); return { u, email: who.email }; }
+  const meta = { ...(who.name ? { name: who.name, full_name: who.name } : {}), sub: who.sub };
+  const row = (await pool.query("insert into auth.users(email, raw_user_meta_data) values ($1, $2) returning id", [who.email || null, meta])).rows[0];
+  const u = { id: row.id, meta, email: who.email || "", identities: [mine] }; users.set(who.email || provider + ":" + who.sub, u);
+  return { u, email: u.email };
+}
+async function authorize(u, linkTo) { // 로그인 페이지에 다녀온 뒤의 주소
+  const provider = u.searchParams.get("provider"), back = new URL(u.searchParams.get("redirect_to")), who = social.next;
+  social.authorize.push({ provider, linkTo: linkTo || null, challenge: u.searchParams.get("code_challenge"), back: back.href });
+  if (!who) { back.searchParams.set("error", "access_denied"); back.searchParams.set("error_description", "User cancelled"); return back.href; }
+  const r = await socialUser(provider, who, linkTo);
+  if (r.error) { back.searchParams.set("error", "server_error"); back.searchParams.set("error_code", r.error); back.searchParams.set("error_description", r.desc); return back.href; }
+  const code = "c" + Math.random().toString(36).slice(2); social.codes.set(code, { ...r, provider }); back.searchParams.set("code", code); return back.href;
+}
 function sessionFor(u, email) {
   const exp = Math.floor(Date.now() / 1000) + 3600;
-  const user = { id: u.id, aud: "authenticated", role: "authenticated", email, user_metadata: u.meta, app_metadata: {}, created_at: new Date().toISOString() };
+  const user = { id: u.id, aud: "authenticated", role: "authenticated", email, ...(u.newEmail ? { new_email: u.newEmail } : {}), user_metadata: u.meta, app_metadata: { providers: idsOf(u, email).map((i) => i.provider) }, identities: idsOf(u, email), created_at: new Date().toISOString() };
   return { access_token: jwt({ sub: u.id, role: "authenticated", exp, email }), token_type: "bearer", expires_in: 3600, expires_at: exp, refresh_token: "r" + u.id, user };
 }
 const qi = (s) => '"' + s.replace(/"/g, "") + '"';
@@ -80,6 +107,7 @@ async function billing(body, uid, cronKey) {
 async function handle(method, url, headers, bodyText, bodyBuf) {
   const u = new URL(url); const p = u.pathname;
   if (p === "/functions/v1/billing") { log.push(method + " " + p); return billing(bodyText ? JSON.parse(bodyText) : {}, tokenUser(headers), headers["x-cron-key"]); }
+  if (p === "/functions/v1/apple") { const b = bodyText ? JSON.parse(bodyText) : {}; social.calls.push({ ...b, uid: tokenUser(headers) }); return [200, b.action === "revoke" ? { revoked: 1, failed: 0 } : { ok: true }]; }
   if (p.startsWith("/storage/v1/")) return storage(method, u, headers, bodyText, bodyBuf);
   const body = bodyText ? JSON.parse(bodyText) : null;
   log.push(method + " " + p + u.search);
@@ -92,13 +120,31 @@ async function handle(method, url, headers, bodyText, bodyBuf) {
       const uu = { id: r.rows[0].id, password: body.password, meta: r.rows[0].raw_user_meta_data }; users.set(body.email, uu);
       return [200, sessionFor(uu, body.email)];
     }
+    if (p === "/auth/v1/authorize") return [302, { location: await authorize(u) }];
+    if (p === "/auth/v1/user/identities/authorize") { const sub = tokenUser(headers); if (!sub) return [401, { msg: "no" }]; const q = new URL(u); social.pendingLink = sub; q.pathname = "/auth/v1/link-page"; return [200, { url: q.href }]; }
+    if (p === "/auth/v1/link-page") return [302, { location: await authorize(u, social.pendingLink) }];
+    if (method === "DELETE" && p.startsWith("/auth/v1/user/identities/")) { const [e, uu] = byId(tokenUser(headers)); if (idsOf(uu, e).length < 2) return [422, { msg: "single identity" }]; uu.identities = uu.identities.filter((i) => i.identity_id !== p.split("/").pop()); return [200, {}]; }
+    if (p === "/auth/v1/token" && u.searchParams.get("grant_type") === "pkce") {
+      const c = social.codes.get(body.auth_code); social.codes.delete(body.auth_code);
+      if (!c || !body.code_verifier) return [400, { code: 400, error_code: "bad_code", msg: "invalid code" }];
+      return [200, { ...sessionFor(c.u, c.email), provider_token: "pt", ...(c.provider === "apple" ? { provider_refresh_token: "apple-web-refresh" } : {}) }];
+    }
+    if (p === "/auth/v1/token" && u.searchParams.get("grant_type") === "id_token") { social.idNonce = body.nonce; const c = await socialUser(body.provider, social.next); return [200, sessionFor(c.u, c.email)]; }
     if (p === "/auth/v1/token") {
       const uu = users.get(body.email);
       if (!uu || uu.password !== body.password) return [400, { error: "invalid_grant", error_description: "Invalid login credentials", code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" }];
       return [200, sessionFor(uu, body.email)];
     }
     if (p === "/auth/v1/logout") return [204, null];
-    if (p === "/auth/v1/user") { const sub = tokenUser(headers); for (const [e, uu] of users) if (uu.id === sub) return [200, sessionFor(uu, e).user]; return [401, { msg: "no" }]; }
+    if (p === "/auth/v1/user" && method === "PUT") { // 비밀번호·이메일 바꾸기. 새 이메일은 social.confirm()으로 메일 링크를 눌러야 바뀜
+      const hit = byId(tokenUser(headers)); if (!hit) return [401, { msg: "no" }];
+      const [e, uu] = hit, cur = uu.email == null ? e : uu.email;
+      if (body.email && body.email !== cur) { if (users.has(body.email)) return [422, { code: 422, error_code: "email_exists", msg: "A user with this email address has already been registered" }]; uu.newEmail = body.email; }
+      if (body.password) uu.password = body.password;
+      uu.meta = { ...uu.meta, ...(body.data || {}) };
+      return [200, sessionFor(uu, cur).user];
+    }
+    if (p === "/auth/v1/user") { const sub = tokenUser(headers); for (const [e, uu] of users) if (uu.id === sub) return [200, sessionFor(uu, uu.email == null ? e : uu.email).user]; return [401, { msg: "no" }]; }
     return [404, { msg: "auth " + p }];
   }
   const sub = tokenUser(headers);
@@ -204,4 +250,4 @@ async function storage(method, u, headers, bodyText, bodyBuf) {
   } catch (e) { return [e.code === "42501" ? 403 : 400, { statusCode: "403", error: "Unauthorized", message: e.message }]; }
   return [404, { message: "storage " + p }];
 }
-module.exports = { handle, pool, ANON, log, toss, billing, serviceRpc };
+module.exports = { handle, pool, ANON, log, toss, social, billing, serviceRpc };

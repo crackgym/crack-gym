@@ -32,6 +32,9 @@ end $$;
 update public.profiles set plan = 'pro' where plan = 'unlimited';   -- 예전 무제한 등급 → 프로
 alter table public.profiles add constraint profiles_plan_check check (plan in ('basic', 'standard', 'pro'));
 
+-- 간편 로그인(구글·카카오·네이버·애플)으로 처음 들어온 사람은 역할·이름을 아직 안 정함 → 앱에서 한 번 고를 때까지 false (16번 절)
+alter table public.profiles add column if not exists setup_done boolean not null default true;
+
 create or replace function public.is_master() returns boolean
 language sql stable security definer set search_path = public as $$
   select coalesce((select p.is_master from public.profiles p where p.id = auth.uid()), false);
@@ -52,10 +55,11 @@ $$;
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  insert into public.profiles (id, role, display_name)
+  insert into public.profiles (id, role, display_name, setup_done)
   values (new.id,
     case when new.raw_user_meta_data->>'role' = 'trainer' then 'trainer' else 'member' end,
-    coalesce(new.raw_user_meta_data->>'display_name', ''))
+    left(coalesce(new.raw_user_meta_data->>'display_name', new.raw_user_meta_data->>'full_name', new.raw_user_meta_data->>'name', ''), 40),
+    coalesce(new.raw_user_meta_data->>'role', '') in ('trainer', 'member'))
   on conflict (id) do nothing;
   return new;
 end $$;
@@ -71,7 +75,7 @@ create or replace function public.profile_guard() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   if coalesce(current_setting('app.admin', true), '') <> '1' and auth.uid() is not null then
-    new.id := old.id; new.role := old.role; new.is_master := old.is_master; new.created_at := old.created_at;
+    new.id := old.id; new.role := old.role; new.is_master := old.is_master; new.created_at := old.created_at; new.setup_done := old.setup_done;
     if not public.is_master() then new.sub_until := old.sub_until; new.plan := old.plan; end if;
   end if;
   return new;
@@ -1716,3 +1720,31 @@ do $$ declare f text; begin
   end loop;
   execute 'grant execute on function public.push_key_ok(text) to service_role';
 end $$;
+
+-- ───────── 16. 간편 로그인 (2026-12-23) ─────────
+-- 처음 들어온 사람이 회원·강사와 이름을 정함. 한 번 정하면 다시 못 바꿈(역할은 가입할 때만 고르는 규칙 그대로).
+create or replace function public.finish_signup(r text, nm text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  if r is null or r not in ('trainer', 'member') then raise exception 'bad_role'; end if;
+  if btrim(coalesce(nm, '')) = '' then raise exception 'name_required'; end if;
+  perform set_config('app.admin', '1', true);
+  update public.profiles set role = r, display_name = left(btrim(nm), 40), setup_done = true where id = auth.uid() and not setup_done;
+  if not found then raise exception 'already_setup'; end if;
+  perform set_config('app.admin', '', true);
+end $$;
+revoke all on function public.finish_signup(text, text) from public, anon;
+grant execute on function public.finish_signup(text, text) to authenticated;
+
+-- 애플 로그인 연결을 끊을 때 쓰는 값. Edge Function(apple)만 읽고 씀(앱에서는 못 읽음). client: app(아이폰 앱) / web(웹·안드로이드)
+create table if not exists public.apple_tokens (
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  client text not null check (client in ('app', 'web')),
+  refresh_token text not null,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, client)
+);
+alter table public.apple_tokens enable row level security;
+revoke all on public.apple_tokens from anon, authenticated;
+grant all on public.apple_tokens to service_role;
