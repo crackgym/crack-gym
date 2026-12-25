@@ -84,7 +84,7 @@ async function servers() {
   const back = async (p) => { const [, b] = await handle("GET", await p.evaluate(() => window.__n.opened.at(-1)), {}, null); await p.evaluate((u) => window.__n.url({ url: u }), b.location); return b.location; };
   // ── 1. 꺼져 있으면 예전 그대로
   const off = await open(browser, { list: null });
-  ok(!(await off.$("#a-social")), "SOCIAL_LOGINS가 비어 있으면 간편 로그인 버튼 없음");
+  ok(!(await off.$("#a-social, #a-ios-hint")), "SOCIAL_LOGINS가 비어 있으면 간편 로그인 버튼 없음");
   await emailSignup(off, "회원", "이메일회원", "old@test.kr"); await acct(off);
   ok(!(await off.$("#acct-logins")) && (await prof("이메일회원")).setup_done, "꺼져 있으면 로그인 방법 카드 없음, 이메일 가입은 첫 화면 건너뜀");
   await off.context().close();
@@ -113,6 +113,17 @@ async function servers() {
   await fits(K, "320px 로그인 방법"); await K.click("#acct-logout"); await K.waitForSelector("#a-social");
   await K.click('[data-social="kakao"]'); await K.waitForSelector("nav.nav"); ok(!(await K.$("#finish")), "두 번째부터는 바로 로그인");
 
+  // 비밀번호 만들기 → 아이폰 앱에서 이메일로 로그인
+  const setPw = async (p, a, b, mail) => { if (mail != null) await p.fill("#pw-email", mail); await p.fill("#pw-new", a); await p.fill("#pw-again", b); await p.click("#pw-save"); };
+  const iosIn = async (email, pw) => { const p = await open(browser, { native: "ios", width: 320 }); await p.fill("#a-email", email); await p.fill("#a-pw", pw); await p.click("button[type=submit]"); await p.waitForSelector("nav.nav, #trainer-lock, #a-msg"); return p; };
+  await acct(K); await K.click("#pw-open"); await setPw(K, "abc", "abc"); ok((await K.textContent("#pw-msg")).includes("6자"), "비밀번호 만들기: 짧으면 안내");
+  await setPw(K, "secret77", "secret78"); ok((await K.textContent("#pw-msg")).includes("서로 달라요"), "비밀번호 만들기: 두 번 입력이 다르면 안내");
+  await fits(K, "320px 비밀번호 만들기"); await K.screenshot({ path: SHOTS + "/pw-320.png" });
+  await setPw(K, "secret77", "secret77"); await K.waitForSelector("#acct-login-msg");
+  ok((await K.textContent(row("email"))).includes("k@test.kr") && (await K.textContent("#pw-open")) === "비밀번호 바꾸기", "카카오 회원: 비밀번호를 만들면 이메일 로그인이 켜짐"); await fits(K, "320px 비밀번호 만든 뒤");
+  let P = await iosIn("k@test.kr", "wrong77"); ok((await P.textContent("#a-msg")).includes("맞지 않습니다"), "아이폰: 비밀번호가 틀리면 거절"); await P.context().close();
+  P = await iosIn("k@test.kr", "secret77"); await acct(P); ok((await P.textContent(".sheet")).includes("카카오회원") && !(await P.$("#finish")), "아이폰: 카카오로 가입한 회원이 이메일로 같은 계정에 로그인"); await P.context().close(); await K.context().close();
+
   // ── 3. 네이버(이메일 없음) → 강사
   const N = await open(browser); social.next = { sub: "n1", name: "" };
   await N.screenshot({ path: SHOTS + "/login-440.png" });
@@ -120,7 +131,13 @@ async function servers() {
   ok(social.authorize.at(-1).provider === "custom:naver", "네이버는 직접 추가한 로그인(custom:naver)");
   await N.click("#fin-go"); await N.screenshot({ path: SHOTS + "/finish-440.png" });
   await finish(N, "강사", "네이버강사"); ok((await prof("네이버강사")).role === "trainer" && !!(await N.$("#trainer-lock, .lockwrap")), "강사로 시작 → 구독 전 잠금 화면 그대로");
-  await acct(N); ok((await N.textContent(".sheet")).includes("네이버 로그인 ·"), "이메일이 없으면 '네이버 로그인'으로 표시"); await N.context().close();
+  await acct(N); ok((await N.textContent(".sheet")).includes("네이버 로그인 ·"), "이메일이 없으면 '네이버 로그인'으로 표시");
+  await N.click("#pw-open"); await setPw(N, "secret88", "secret88", "k@test.kr"); await N.waitForSelector("#pw-msg"); ok((await N.textContent("#pw-msg")).includes("다른 Crack GYM 계정"), "네이버: 이미 쓰는 이메일은 거절");
+  await N.screenshot({ path: SHOTS + "/pw-naver-440.png" });
+  await setPw(N, "secret88", "secret88", "nv@test.kr"); await N.waitForSelector("#acct-login-msg"); ok((await N.textContent(row("email"))).includes("메일 인증 기다리는 중") && (await N.textContent("#acct-login-msg")).includes("nv@test.kr"), "네이버: 메일 링크를 누르기 전에는 기다리는 중");
+  P = await iosIn("nv@test.kr", "secret88"); ok(!!(await P.$("#a-msg")), "네이버: 메일 인증 전에는 이메일로 로그인 안 됨"); await P.context().close();
+  social.confirm("nv@test.kr"); await N.reload(); await N.waitForSelector("#trainer-lock"); await acct(N); await N.waitForSelector(row("email")); ok((await N.textContent("#pw-open")) === "비밀번호 바꾸기", "네이버: 메일 인증 뒤 이메일 로그인 켜짐");
+  P = await iosIn("nv@test.kr", "secret88"); ok(!!(await P.$("#trainer-lock")), "아이폰: 네이버로 가입한 강사가 이메일로 로그인"); await P.context().close(); await N.context().close();
 
   // ── 4. 기존 이메일 회원: 같은 이메일 구글은 같은 계정, 다른 로그인은 연결
   const E = await open(browser); await E.fill("#a-email", "old@test.kr"); await E.fill("#a-pw", "secret12");
@@ -154,7 +171,7 @@ async function servers() {
 
   // ── 7. 아이폰 앱: 이메일 로그인만 (앱스토어 심사 규정 4.8)
   const I = await open(browser, { native: "ios", width: 320 });
-  ok(!(await I.$("#a-social")) && !(await I.$(".ordiv")), "아이폰 앱: 간편 로그인 버튼 없음"); await fits(I, "320px 아이폰 로그인"); await I.screenshot({ path: SHOTS + "/ios-320.png" });
+  ok(!(await I.$("#a-social")) && !!(await I.$("#a-ios-hint")) && !(await I.$(".ordiv")), "아이폰 앱: 간편 로그인 버튼 없음, 비밀번호 만들기 안내"); await fits(I, "320px 아이폰 로그인"); await I.screenshot({ path: SHOTS + "/ios-320.png" });
   await I.fill("#a-email", "old@test.kr"); await I.fill("#a-pw", "secret12"); await I.click("button[type=submit]"); await I.waitForSelector("nav.nav"); await acct(I);
   ok(!(await I.$("#acct-logins")), "아이폰 앱: 이메일로 로그인되고 로그인 방법 카드 없음"); await I.context().close();
   await browser.close();

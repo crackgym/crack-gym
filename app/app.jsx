@@ -696,11 +696,8 @@ const SOCIAL = { kakao: { id: "kakao", name: "카카오" }, naver: { id: "custom
 const APP_LOGIN_URL = "com.crackgym.app://login";
 const OAUTH_KEY = KEY + ".oauth";
 const IOS_APP = STORE_APP && !!window.Capacitor.getPlatform && window.Capacitor.getPlatform() === "ios";
-const socialOn = () => {
-  if (IOS_APP) return [];
-  const c = serverCfg();
-  return ((c && Array.isArray(c.social) && c.social) || SOCIAL_LOGINS).filter((k) => SOCIAL[k]);
-};
+const socialAll = () => { const c = serverCfg(); return ((c && Array.isArray(c.social) && c.social) || SOCIAL_LOGINS).filter((k) => SOCIAL[k]); };
+const socialOn = () => (IOS_APP ? [] : socialAll());
 const socialKeyOf = (id) => Object.keys(SOCIAL).find((k) => SOCIAL[k].id === id || k === id);
 const appPlugin = (name) => (STORE_APP && window.Capacitor.registerPlugin ? (appPlugin[name] = appPlugin[name] || window.Capacitor.registerPlugin(name)) : null);
 const social = { back: null }; // 로그인 페이지에서 돌아온 결과 { key, link, ok, msg }
@@ -812,16 +809,45 @@ function FinishSignup({ sb, user, profile, onDone, onLogout, onRemoved }) {
     </div>
   );
 }
+/* 간편 로그인으로 가입한 사람이 이메일·비밀번호로도 로그인할 수 있게 (아이폰 앱은 이메일 로그인만).
+   이메일이 없는 계정(네이버)은 이메일도 넣고, 메일의 링크를 눌러야 그 이메일로 로그인됨. 비밀번호를 만들었는지는 user_metadata.pw로 표시(화면 안내용) */
+function PasswordForm({ sb, user, onDone, onCancel }) {
+  const [email, setEmail] = useState(user.new_email || ""), [pw, setPw] = useState(""), [pw2, setPw2] = useState("");
+  const [busy, setBusy] = useState(false), [err, setErr] = useState("");
+  const save = async (e) => {
+    e.preventDefault(); setErr("");
+    const m = email.replace(/\s+/g, "");
+    if (!user.email && !/^[^@]+@[^@]+\.[^@]+$/.test(m)) { setErr("이메일 주소를 정확히 입력하세요. 예: name@gmail.com"); return; }
+    if (pw.length < 6) { setErr("비밀번호는 6자 이상으로 입력하세요."); return; }
+    if (pw !== pw2) { setErr("두 비밀번호가 서로 달라요."); return; }
+    setBusy(true);
+    const { data, error } = await sb.auth.updateUser({ password: pw, data: { pw: true }, ...(user.email ? {} : { email: m }) });
+    setBusy(false);
+    if (error) { setErr(/already.*registered/i.test(error.message || "") ? "이 이메일은 다른 Crack GYM 계정에서 쓰고 있어요. 다른 이메일을 넣어 주세요." : errMsg(error)); return; }
+    onDone(data.user, user.email ? "비밀번호를 저장했어요. 이제 이메일과 비밀번호로도 로그인할 수 있어요." : `${m}로 보낸 메일의 링크를 누르면 이메일로도 로그인할 수 있어요.`);
+  };
+  return (
+    <form className="form" onSubmit={save} noValidate id="pw-form">
+      {user.email ? <p className="small muted">로그인할 이메일: {user.email}</p> : <Field label="이메일"><input id="pw-email" type="email" inputMode="email" autoCapitalize="off" autoCorrect="off" spellCheck="false" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" /></Field>}
+      <Field label="새 비밀번호" hint="6자 이상"><input id="pw-new" type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" /></Field>
+      <Field label="한 번 더 입력"><input id="pw-again" type="password" value={pw2} onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" /></Field>
+      {err && <p className="small errtxt" id="pw-msg" role="status">{err}</p>}
+      <div className="row"><button className="btn small" type="submit" id="pw-save" disabled={busy}>{busy ? "잠시만요…" : "저장"}</button><button className="btn ghost small" type="button" disabled={busy} onClick={onCancel}>취소</button></div>
+    </form>
+  );
+}
 /* 계정 · 저장 창: 로그인 방법 보기 · 연결 · 해제 (모든 계정 유형) */
 function LoginMethodsCard({ srv, note }) {
-  const [ids, setIds] = useState(null), [busy, setBusy] = useState(""), [ask, setAsk] = useState(""), [msg, setMsg] = useState(note || null);
+  const [me, setMe] = useState(null), [pwOpen, setPwOpen] = useState(false), [busy, setBusy] = useState(""), [ask, setAsk] = useState(""), [msg, setMsg] = useState(note || null);
   const list = socialOn(), { sb } = srv;
-  const load = async () => { const { data, error } = await sb.auth.getUserIdentities(); if (error) setMsg({ err: true, t: errMsg(error) }); else setIds(data.identities || []); };
+  const load = async () => { const { data, error } = await sb.auth.getUser(); if (error) setMsg({ err: true, t: errMsg(error) }); else setMe(data.user); };
+  const ids = me && (me.identities || []);
   useEffect(() => { if (list.length) load(); }, []);
   useEffect(() => { if (note) { setMsg(note); setBusy(""); load(); } }, [note]);
   useEffect(() => { const f = () => setBusy(""); window.addEventListener("pageshow", f); window.addEventListener("focus", f); return () => { window.removeEventListener("pageshow", f); window.removeEventListener("focus", f); }; }, []);
   if (!list.length) return null;
   const mail = (ids || []).find((x) => x.provider === "email"), of = (k) => (ids || []).find((x) => socialKeyOf(x.provider) === k);
+  const hasPw = !!(me && (me.user_metadata || {}).pw);
   const link = async (k) => { setBusy(k); setMsg(null); try { await srv.flush(); await socialStart(sb, k, true); } catch (e) { setBusy(""); setMsg({ err: true, t: /manual linking/i.test(e.message || "") ? "지금은 연결할 수 없어요. 잠시 뒤 다시 시도해 주세요." : errMsg(e) }); } };
   const unlink = async (k) => {
     setBusy(k); setMsg(null);
@@ -833,12 +859,15 @@ function LoginMethodsCard({ srv, note }) {
   return (
     <Card title="로그인 방법">
       <ul className="loginlist" id="acct-logins">
-        {mail && <li><span className="grow">이메일<small className="muted">{srv.user.email}</small></span><span className="pill ok">사용 중</span></li>}
+        {me && (mail ? <li data-login="email"><span className="grow">이메일<small className="muted">{me.email}</small></span><span className="pill ok">사용 중</span></li> :
+          <li data-login="email"><span className="grow">이메일<small className="muted">{!hasPw ? "아이폰 앱에서 로그인할 때 필요해요" : me.email || `${me.new_email || "이메일"} · 메일 인증 기다리는 중`}</small></span>
+            {!pwOpen && <button className={"btn small" + (hasPw ? " ghost" : "")} id="pw-open" disabled={!!busy} onClick={() => { setMsg(null); setPwOpen(true); }}>{!hasPw ? "비밀번호 만들기" : me.email ? "비밀번호 바꾸기" : "메일 다시 받기"}</button>}</li>)}
         {list.map((k) => <li key={k} data-login={k}><span className={"sico " + k}><SocialIcon k={k} size={16} /></span><span className="grow">{SOCIAL[k].name}</span>
           {!ids ? <span className="muted small">확인 중…</span> : !of(k) ? <button className="btn small" disabled={!!busy} onClick={() => link(k)}>{busy === k ? "여는 중…" : "연결"}</button> :
             ids.length < 2 ? <span className="pill ok">사용 중</span> : ask === k ? <><button className="btn danger small" disabled={!!busy} onClick={() => unlink(k)}>해제하기</button><button className="btn ghost small" disabled={!!busy} onClick={() => setAsk("")}>취소</button></> :
             <button className="btn ghost small" disabled={!!busy} onClick={() => setAsk(k)}>연결 해제</button>}</li>)}
       </ul>
+      {pwOpen && <PasswordForm sb={sb} user={me} onCancel={() => setPwOpen(false)} onDone={(u, t) => { setPwOpen(false); if (u) setMe(u); setMsg({ t }); }} />}
       {msg && <p className={"small" + (msg.err ? " errtxt" : "")} id="acct-login-msg" role="status">{msg.t}</p>}
       <p className="small muted">연결해 두면 어느 쪽으로 로그인해도 같은 계정이 열려요.</p>
     </Card>
@@ -864,6 +893,8 @@ function errMsg(e) {
   if (/rate limit|too many/i.test(s)) return "잠시 뒤에 다시 시도해 주세요. 짧은 시간에 요청이 너무 많았습니다.";
   if (/Email address .* is invalid|invalid format|validate email/i.test(s)) return "이 이메일 주소는 쓸 수 없습니다. 다른 주소로 가입해 주세요.";
   if (/Signups not allowed/i.test(s)) return "지금은 새 가입이 막혀 있습니다. 잠시 뒤 다시 시도하세요.";
+  if (/different from the old password/i.test(s)) return "지금 쓰는 비밀번호와 다르게 정해 주세요.";
+  if (/not authorized|Error sending/i.test(s)) return "인증 메일을 보내지 못했어요. 잠시 뒤 다시 시도해 주세요.";
   if (/Password should be/i.test(s)) return "비밀번호는 6자 이상이어야 합니다.";
   if (/master_only/.test(s)) return "마스터만 할 수 있는 작업이에요.";
   if (/not_billable/.test(s)) return "결제할 수 있는 강사 계정이 아니에요.";
@@ -1041,6 +1072,7 @@ function AuthScreen({ sb, note, onLocal, onSettings }) {
         <div className="stack authwrap">
           <Card title={tab === "in" ? "로그인" : "회원가입"} right={<Seg value={tab} options={[["in", "로그인"], ["up", "가입"]]} onChange={(v) => { setTab(v); setMsg(null); }} small />}>
             <SocialButtons sb={sb} onMsg={setMsg} remember={remember} />
+            {IOS_APP && tab === "in" && socialAll().length > 0 && <p className="small muted" id="a-ios-hint">웹에서 간편 로그인으로 가입했다면, 웹의 계정 · 저장 창에서 비밀번호를 만든 뒤 로그인하세요.</p>}
             <form className="form" onSubmit={submit} noValidate>
               {tab === "up" && <Field label="나는"><Seg value={f.role} options={[["member", "회원"], ["trainer", "강사"]]} onChange={(v) => set("role", v)} small /></Field>}
               {tab === "up" && f.role === "member" && <p className="small muted" id="a-member-hint">회원은 가입한 뒤 강사에게 받은 초대 코드를 넣으면 강사와 연결돼요. 코드가 없어도 혼자 기록할 수 있어요.</p>}

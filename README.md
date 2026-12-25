@@ -45,7 +45,7 @@ TZ=Asia/Seoul node tests/e2e-billing.js /tmp/billshots
 ```bash
 TZ=Asia/Seoul node tests/e2e-social.js /tmp/socialshots
 ```
-가짜 로그인 서버로 간편 로그인 버튼·첫 로그인·계정 연결과 해제·앱 복귀·서버 함수를 확인합니다 (36개). 여러 테스트를 동시에 돌릴 때는 `E2E_DB=<DB 이름>`으로 DB를 나눕니다.
+가짜 로그인 서버로 간편 로그인 버튼·첫 로그인·계정 연결과 해제·앱 복귀·비밀번호 만들기·서버 함수를 확인합니다 (48개). 여러 테스트를 동시에 돌릴 때는 `E2E_DB=<DB 이름>`으로 DB를 나눕니다.
 
 ## 4. 강사 구독 결제 켜기 (토스페이먼츠 자동결제)
 
@@ -67,7 +67,7 @@ TZ=Asia/Seoul node tests/e2e-social.js /tmp/socialshots
 
 ## 5. 간편 로그인 켜기 (카카오·네이버·구글)
 
-`app/app.jsx`의 `SOCIAL_LOGINS`가 비어 있으면 이메일 로그인만 보입니다. **아이폰 앱에는 켜도 버튼이 보이지 않습니다**: 다른 회사 로그인을 넣으려면 애플 로그인도 있어야 해서(심사 규정 4.8) 이메일 로그인만 둡니다. 간편 로그인으로만 가입한 사람은 아이폰 앱에 로그인할 수 없습니다. 비밀 키는 Supabase에만 넣고 저장소·채팅에는 넣지 않습니다.
+`app/app.jsx`의 `SOCIAL_LOGINS`가 비어 있으면 이메일 로그인만 보입니다. **아이폰 앱에는 켜도 버튼이 보이지 않습니다**: 다른 회사 로그인을 넣으려면 애플 로그인도 있어야 해서(심사 규정 4.8) 이메일 로그인만 둡니다. 간편 로그인으로 가입한 사람은 웹이나 안드로이드의 [로그인 방법]에서 비밀번호를 만들면 아이폰 앱에 이메일로 로그인할 수 있습니다(네이버는 이메일 등록과 메일 인증까지). 비밀 키는 Supabase에만 넣고 저장소·채팅에는 넣지 않습니다.
 
 1. SQL Editor에서 `supabase/schema.sql`을 다시 실행합니다.
 2. Supabase **Authentication**
@@ -80,7 +80,8 @@ TZ=Asia/Seoul node tests/e2e-social.js /tmp/socialshots
    - **네이버**: 네이버 로그인 앱(제공 정보는 이름만) → Supabase에서 직접 추가(OAuth2, 이름 `custom:naver`, Issuer URL 칸도 필수라 `https://nid.naver.com`): `https://nid.naver.com/oauth2.0/authorize`, `https://nid.naver.com/oauth2.0/token`, UserInfo는 아래 함수 주소, **이메일 없이 허용** 켬. 네이버 검수를 통과해야 모두가 쓸 수 있습니다.
 4. Edge Function `naver-userinfo`(index.ts, core.js)를 배포합니다(**Verify JWT 끔**).
 5. 공개 전 확인: 브라우저 콘솔에서 `crackgym.v1.server`에 `{"url":…,"key":…,"social":["kakao","naver","google"]}`을 넣으면 그 기기에서만 버튼이 보입니다.
-6. `SOCIAL_LOGINS = ["kakao", "naver", "google"]`로 바꾸고 빌드·배포합니다.
+6. 공개 전에 Supabase **Emails › SMTP Settings**에 메일 발송 서비스를 연결합니다. 기본 메일 서버는 시간당 2통까지라 가입·이메일 등록 인증 메일이 막힐 수 있습니다.
+7. `SOCIAL_LOGINS = ["kakao", "naver", "google"]`로 바꾸고 빌드·배포합니다.
 
 규칙: 처음 들어온 사람은 회원·강사와 이름을 한 번만 정함(`finish_signup`, 서버에서도 한 번만). 구글·카카오는 같은 이메일이면 기존 계정으로, 네이버는 이메일을 받지 않고 [로그인 방법]에서만 연결.
 

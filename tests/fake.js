@@ -13,6 +13,7 @@ const tokenUser = (h) => {
 };
 // ── 간편 로그인: social.next가 다음에 로그인할 사람 { sub, email, name }, 비우면 취소.
 const social = { next: null, codes: new Map(), authorize: [] };
+social.confirm = (email) => { const [e, u] = [...users.entries()].find(([, x]) => x.newEmail === email); users.delete(e); u.email = email; delete u.newEmail; users.set(email, u); };
 const byId = (id) => [...users.entries()].find(([, u]) => u.id === id);
 const idsOf = (u, email) => u.identities || (u.identities = [{ identity_id: "i-" + u.id, id: u.id, user_id: u.id, provider: "email", identity_data: { email } }]);
 async function socialUser(provider, who, linkTo) {
@@ -39,7 +40,7 @@ async function authorize(u, linkTo) { // 로그인 페이지에 다녀온 뒤의
 }
 function sessionFor(u, email) {
   const exp = Math.floor(Date.now() / 1000) + 3600;
-  const user = { id: u.id, aud: "authenticated", role: "authenticated", email, user_metadata: u.meta, app_metadata: { providers: idsOf(u, email).map((i) => i.provider) }, identities: idsOf(u, email), created_at: new Date().toISOString() };
+  const user = { id: u.id, aud: "authenticated", role: "authenticated", email, ...(u.newEmail ? { new_email: u.newEmail } : {}), user_metadata: u.meta, app_metadata: { providers: idsOf(u, email).map((i) => i.provider) }, identities: idsOf(u, email), created_at: new Date().toISOString() };
   return { access_token: jwt({ sub: u.id, role: "authenticated", exp, email }), token_type: "bearer", expires_in: 3600, expires_at: exp, refresh_token: "r" + u.id, user };
 }
 const qi = (s) => '"' + s.replace(/"/g, "") + '"';
@@ -133,6 +134,14 @@ async function handle(method, url, headers, bodyText, bodyBuf) {
       return [200, sessionFor(uu, body.email)];
     }
     if (p === "/auth/v1/logout") return [204, null];
+    if (p === "/auth/v1/user" && method === "PUT") { // 비밀번호·이메일 바꾸기. 새 이메일은 social.confirm()으로 메일 링크를 눌러야 바뀜
+      const hit = byId(tokenUser(headers)); if (!hit) return [401, { msg: "no" }];
+      const [e, uu] = hit, cur = uu.email == null ? e : uu.email;
+      if (body.email && body.email !== cur) { if (users.has(body.email)) return [422, { code: 422, error_code: "email_exists", msg: "A user with this email address has already been registered" }]; uu.newEmail = body.email; }
+      if (body.password) uu.password = body.password;
+      uu.meta = { ...uu.meta, ...(body.data || {}) };
+      return [200, sessionFor(uu, cur).user];
+    }
     if (p === "/auth/v1/user") { const sub = tokenUser(headers); for (const [e, uu] of users) if (uu.id === sub) return [200, sessionFor(uu, uu.email == null ? e : uu.email).user]; return [401, { msg: "no" }]; }
     return [404, { msg: "auth " + p }];
   }
