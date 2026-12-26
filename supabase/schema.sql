@@ -582,7 +582,11 @@ begin
   if tg_op = 'INSERT' then
     if auth.uid() is not null and not public.is_master() then new.trainer_id := auth.uid(); end if;
     new.created_at := now();
-  else new.trainer_id := old.trainer_id; new.member_id := old.member_id; new.created_at := old.created_at; end if;
+  else
+    new.trainer_id := old.trainer_id; new.created_at := old.created_at;
+    -- 초대 코드로 기록을 합칠 때(claim_member)만 회원을 바꿀 수 있음. 여기서 막으면 옛 회원 기록과 함께 패키지가 지워짐
+    if coalesce(current_setting('app.admin', true), '') <> '1' then new.member_id := old.member_id; end if;
+  end if;
   return new;
 end $$;
 drop trigger if exists packages_stamp on public.packages;

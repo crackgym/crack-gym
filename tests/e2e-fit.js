@@ -628,6 +628,21 @@ async function overflowCheck(p, tag) {
     await M3.setViewportSize({ width: 440, height: 956 }); await T.setViewportSize({ width: 440, height: 956 });
   }
 
+  // ── 이미 자기 기록이 있는 회원이 초대 코드로 합치기: 강사가 개설한 수업과 일정 연결이 그대로 넘어옴
+  const [ct, cm] = (await q1(`insert into auth.users(email, raw_user_meta_data) values ('ct@test.kr', '{"role":"trainer","display_name":"합치기강사"}'), ('cm@test.kr', '{"role":"member","display_name":"합치기회원"}') returning id`)).map((r) => r.id);
+  await q1("update profiles set plan = 'pro', sub_until = current_date + 30 where id = $1", [ct]);
+  await asRoleCommit(ct, "insert into public.members(id, name, trainer_id) values ('mg-old', '합치기회원', $1)", [ct]);
+  await asRoleCommit(ct, "insert into public.packages(id, member_id, total, expires_on, note) values ('mg-pk', 'mg-old', 10, current_date + 90, '메모')");
+  await asRoleCommit(ct, "insert into public.schedules(id, member_id, starts_at) values ('mg-past', 'mg-old', now() - interval '2 days'), ('mg-next', 'mg-old', now() + interval '2 days')");
+  await asRoleCommit(cm, "insert into public.members(id, name, user_id) values ('mg-own', '합치기회원', $1)", [cm]);
+  await asRoleCommit(ct, "update public.packages set member_id = $1 where id = 'mg-pk'", [mid]).catch(() => {});
+  ok((await q1("select member_id from packages where id='mg-pk'"))[0].member_id === "mg-old", "서버: 강사가 개설한 수업을 다른 회원에게 옮길 수 없음");
+  const mgCode = (await q1("select invite_code from members where id='mg-old'"))[0].invite_code;
+  await asRoleCommit(cm, "select public.claim_member($1)", [mgCode]);
+  const mgp = (await q1("select member_id, total, note from packages where id='mg-pk'"))[0];
+  ok(mgp && mgp.member_id === "mg-own" && mgp.total === 10 && mgp.note === "메모", "초대 코드로 기록 합치기 → 개설한 수업이 내 기록으로 넘어옴");
+  ok((await count("schedules where id in ('mg-past', 'mg-next') and member_id='mg-own' and package_id='mg-pk'")) === 2, "초대 코드로 기록 합치기 → 수업 일정이 개설한 수업에 그대로 연결됨");
+
   // ── 화면 검사: 440px(아이폰 17 Pro Max) · 320px, 강사·회원·마스터
   const views = [["T", T, ["home", "schedule", "assign", "member", "usage", "inbox", "workout", "nutrition", "stats"]], ["M", M, ["home", "schedule", "assign", "trainers", "workout", "nutrition", "stats", "member"]], ["MS", T2, ["master", "schedule"]]];
   for (const w of [440, 320]) {
