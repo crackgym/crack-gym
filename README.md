@@ -36,7 +36,7 @@ GitHub 저장소 Settings → Pages → *Deploy from a branch* → `main` / `/do
 ```bash
 TZ=Asia/Seoul node tests/e2e-fit.js /tmp/fitshots
 ```
-강사·회원·두 번째 강사·마스터 계정으로 연결, 수업 개설, 일정(일간·주간·월간·일괄), 요청 승인, 노쇼, 세션 복구, 과제 도장, 알림, 구독, 서버 권한(RLS), 440px·320px 화면 넘침까지 확인합니다 (147개).
+강사·회원·두 번째 강사·마스터 계정으로 연결, 수업 개설, 일정(일간·주간·월간·일괄), 요청 승인, 노쇼, 세션 복구, 과제 도장, 알림, 구독, 서버 권한(RLS), 440px·320px 화면 넘침, 초대 코드로 기록 합치기(개설한 수업 유지)까지 확인합니다 (265개).
 ```bash
 TZ=Asia/Seoul node tests/e2e-billing.js /tmp/billshots
 ```
