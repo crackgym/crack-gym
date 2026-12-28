@@ -1,7 +1,7 @@
 // Minimal PostgREST + GoTrue emulator over a real local Postgres (runs as role `authenticated` so RLS applies).
 const { Pool, types } = require("pg");
 types.setTypeParser(1082, (v) => v); // date는 PostgREST처럼 "YYYY-MM-DD" 문자열로
-const pool = new Pool({ host: "localhost", user: "postgres", password: "pg", database: "sb" });
+const pool = new Pool({ host: "localhost", user: "postgres", password: "pg", database: process.env.E2E_DB || "sb" });
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const jwt = (p) => b64({ alg: "HS256", typ: "JWT" }) + "." + b64(p) + ".sig";
 const ANON = jwt({ role: "anon", iss: "supabase" });
@@ -98,6 +98,9 @@ async function handle(method, url, headers, bodyText, bodyBuf) {
       return [200, sessionFor(uu, body.email)];
     }
     if (p === "/auth/v1/logout") return [204, null];
+    if (p === "/auth/v1/user" && method === "PUT") { // 계정 설정 저장 (화면 모드·달력 설정)
+      const sub = tokenUser(headers); for (const [e, uu] of users) if (uu.id === sub) { uu.meta = { ...uu.meta, ...((body || {}).data || {}) }; return [200, sessionFor(uu, e).user]; } return [401, { msg: "no" }];
+    }
     if (p === "/auth/v1/user") { const sub = tokenUser(headers); for (const [e, uu] of users) if (uu.id === sub) return [200, sessionFor(uu, e).user]; return [401, { msg: "no" }]; }
     return [404, { msg: "auth " + p }];
   }
