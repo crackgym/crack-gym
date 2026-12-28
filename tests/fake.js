@@ -1,7 +1,7 @@
 // Minimal PostgREST + GoTrue emulator over a real local Postgres (runs as role `authenticated` so RLS applies).
 const { Pool, types } = require("pg");
 types.setTypeParser(1082, (v) => v); // date는 PostgREST처럼 "YYYY-MM-DD" 문자열로
-const pool = new Pool({ host: "localhost", user: "postgres", password: "pg", database: "sb" });
+const pool = new Pool({ host: "localhost", user: "postgres", password: "pg", database: process.env.E2E_DB || "sb" });
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const jwt = (p) => b64({ alg: "HS256", typ: "JWT" }) + "." + b64(p) + ".sig";
 const ANON = jwt({ role: "anon", iss: "supabase" });

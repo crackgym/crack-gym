@@ -60,6 +60,16 @@ TZ=Asia/Seoul node tests/e2e-billing.js /tmp/billshots
 
 규칙: 결제일부터 한 달(11.29 → 12.28), 다음 결제는 12.29 아침. 실패하면 3일 동안 하루 한 번 다시 시도하고, 그래도 안 되면 잠김(회원·기록은 그대로). 올리기는 바로 + 남은 기간 차액, 내리기는 다음 결제일부터. 해지해도 결제한 기간 끝까지 사용. 첫 결제 7일 안 + 회원 연결 없음이면 전액 환불. 빌링키는 `billing_keys`(앱에서 못 읽음), 결제 상태는 서버 함수만 바꿈.
 
+## 5. TEMPT PT와 음식 공유 켜기
+
+회원이 식단에 직접 입력해 공유한 음식(`shared_foods`)만 TEMPT PT와 함께 씁니다. TEMPT PT 서버가 `supabase/functions/food-link`를 부르고, 이 함수는 음식 검색·공유·사용·신고·탈퇴 정리 다섯 가지만 합니다. 회원 정보에는 닿지 않고, TEMPT PT 회원은 익명 번호로만 셉니다.
+
+1. SQL Editor에서 `supabase/schema.sql`을 다시 실행합니다 (기존 데이터 그대로).
+2. Edge Functions에 `food-link`(`index.ts`, `core.js`)를 배포합니다. **Verify JWT는 끕니다** (비밀 키로 직접 확인).
+3. Edge Functions → Secrets에 `FOOD_LINK_KEY` = 긴 무작위 글자. TEMPT PT 서버에도 같은 값을 넣습니다. 지우면 연결만 끊깁니다.
+
+시험: `E2E_DB=<새 시험 DB> node tests/food-link.js`
+
 ## 원칙
 
 - 권한은 화면과 서버(RLS) 둘 다에서 막습니다. 역할: 마스터 / 강사 / 회원.

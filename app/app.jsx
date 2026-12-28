@@ -2365,8 +2365,8 @@ function MealLog({ d, e }) {
           {f.base && <Field label={`먹은 양 (1회 = ${f.unit})`}><Seg value={f.amount} options={AMOUNTS.map((a) => [a, a === 1 ? "1회" : a + "배"])} onChange={setAmt} small /></Field>}
           <div className="form cols4">{num("kcal", "열량 kcal")}{num("carb", "탄수화물 g")}{num("protein", "단백질 g")}{num("fat", "지방 g")}</div>
           {!f.base && <label className="row small"><input type="checkbox" checked={save} onChange={(ev) => setSave(ev.target.checked)} /> 내 음식에 저장 (다음에 검색하면 ★로 나와요)</label>}
-          {!f.base && canShare && <label className="row small"><input id="fd-share" type="checkbox" checked={share} onChange={(ev) => setShare(ev.target.checked)} /> 다른 회원과 공유 (이름은 안 보이고, 2명 이상 쓰면 검색에 나와요)</label>}
-          {f.base && f.base.shared && <p className="small muted" id="fd-shared">다른 회원이 입력한 값이에요({f.base.users}명이 씀). {reported ? <span id="fd-reported">신고했어요. 3명이 신고하면 목록에서 숨겨져요.</span> : <button type="button" className="linkbtn" id="fd-report" onClick={() => report(f.base.sid)}>값이 이상해요 · 신고</button>}</p>}
+          {!f.base && canShare && <label className="row small"><input id="fd-share" type="checkbox" checked={share} onChange={(ev) => setShare(ev.target.checked)} /> Crack GYM·TEMPT PT 회원과 공유 (이름은 안 보이고, 2명 이상 쓰면 검색에 나와요)</label>}
+          {f.base && f.base.shared && <p className="small muted" id="fd-shared">Crack GYM·TEMPT PT 회원이 입력한 값이에요({f.base.users}명이 씀). {reported ? <span id="fd-reported">신고했어요. 3명이 신고하면 목록에서 숨겨져요.</span> : <button type="button" className="linkbtn" id="fd-report" onClick={() => report(f.base.sid)}>값이 이상해요 · 신고</button>}</p>}
           <button className="btn" id="food-add" onClick={add} disabled={!f.name.trim() || f.kcal === ""}>{SLOTS.find(([k]) => k === slot)[1]}에 추가</button>
         </div>}
       </div> : <p className="small muted" id="meal-ro">식단은 회원이 직접 적어요. 강사는 보기만 할 수 있어요.</p>}

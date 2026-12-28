@@ -1755,10 +1755,52 @@ alter table public.shared_food_uses enable row level security;
 alter table public.shared_food_reports enable row level security;
 -- 정책 없음 = 직접 읽기·쓰기 불가. 아래 함수만 사용
 
+-- 자매 앱(TEMPT PT) 회원이 쓰고 신고한 기록. 그 회원이 누구인지는 모르고 익명 번호('tempt:' + 해시)만 받음
+alter table public.shared_foods add column if not exists created_ext text;   -- 자매 앱에서 올렸으면 그 익명 번호 (created_by는 빈칸)
+create table if not exists public.shared_food_ext_uses (
+  food_id uuid not null references public.shared_foods(id) on delete cascade,
+  ext_id text not null check (ext_id ~ '^[a-z]{2,12}:[0-9a-f]{64}$'),
+  created_at timestamptz not null default now(),
+  primary key (food_id, ext_id)
+);
+create table if not exists public.shared_food_ext_reports (
+  food_id uuid not null references public.shared_foods(id) on delete cascade,
+  ext_id text not null check (ext_id ~ '^[a-z]{2,12}:[0-9a-f]{64}$'),
+  created_at timestamptz not null default now(),
+  primary key (food_id, ext_id)
+);
+alter table public.shared_food_ext_uses enable row level security;
+alter table public.shared_food_ext_reports enable row level security;
+
+-- 쓴 사람·신고한 사람 수: 두 앱을 합쳐서 셈
+create or replace function public.shared_food_users(fid uuid) returns int
+language sql stable security definer set search_path = public as $$
+  select ((select count(*) from public.shared_food_uses where food_id = fid) + (select count(*) from public.shared_food_ext_uses where food_id = fid))::int $$;
+create or replace function public.shared_food_report_count(fid uuid) returns int
+language sql stable security definer set search_path = public as $$
+  select ((select count(*) from public.shared_food_reports where food_id = fid) + (select count(*) from public.shared_food_ext_reports where food_id = fid))::int $$;
+
 create or replace function public.food_key(n text) returns text
 language sql immutable as $$ select lower(regexp_replace(coalesce(n, ''), '\s', '', 'g')) $$;
 
--- 공유하기: 같은 이름·같은 값(열량 ±1kcal, 탄단지 ±0.5g)이 있으면 그 음식에 '쓴 사람'만 더함
+-- 같은 이름·같은 값(열량 ±1kcal, 탄단지 ±0.5g)인 음식을 찾고, 없으면 새로 넣음 (아래 공유 함수들이 안에서만 씀)
+create or replace function public.put_shared_food(p_name text, p_unit text, p_kcal numeric, p_carb numeric, p_protein numeric, p_fat numeric, p_uid uuid, p_ext text) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare fid uuid; k text := public.food_key(p_name);
+begin
+  select id into fid from public.shared_foods
+   where name_key = k and not hidden and abs(kcal - p_kcal) <= 1 and abs(carb - coalesce(p_carb, 0)) <= 0.5
+     and abs(protein - coalesce(p_protein, 0)) <= 0.5 and abs(fat - coalesce(p_fat, 0)) <= 0.5
+   order by created_at limit 1;
+  if fid is null then
+    insert into public.shared_foods(name, name_key, unit, kcal, carb, protein, fat, created_by, created_ext)
+    values (left(btrim(p_name), 40), k, coalesce(nullif(left(btrim(coalesce(p_unit, '')), 30), ''), '1회'), round(p_kcal, 1), round(coalesce(p_carb, 0), 1), round(coalesce(p_protein, 0), 1), round(coalesce(p_fat, 0), 1), p_uid, p_ext)
+    returning id into fid;
+  end if;
+  return fid;
+end $$;
+
+-- 공유하기: 같은 음식이 있으면 그 음식에 '쓴 사람'만 더함
 create or replace function public.share_food(p_name text, p_unit text, p_kcal numeric, p_carb numeric, p_protein numeric, p_fat numeric) returns uuid
 language plpgsql security definer set search_path = public as $$
 declare fid uuid; k text := public.food_key(p_name);
@@ -1766,15 +1808,7 @@ begin
   if auth.uid() is null or (select role from public.profiles where id = auth.uid()) <> 'member' then raise exception 'member_only'; end if;
   if k = '' then raise exception 'name_required'; end if;
   if (select count(*) from public.shared_foods where created_by = auth.uid() and created_at > now() - interval '1 day') >= 30 then raise exception 'too_many'; end if;
-  select id into fid from public.shared_foods
-   where name_key = k and not hidden and abs(kcal - p_kcal) <= 1 and abs(carb - coalesce(p_carb, 0)) <= 0.5
-     and abs(protein - coalesce(p_protein, 0)) <= 0.5 and abs(fat - coalesce(p_fat, 0)) <= 0.5
-   order by created_at limit 1;
-  if fid is null then
-    insert into public.shared_foods(name, name_key, unit, kcal, carb, protein, fat, created_by)
-    values (left(btrim(p_name), 40), k, coalesce(nullif(left(btrim(coalesce(p_unit, '')), 30), ''), '1회'), round(p_kcal, 1), round(coalesce(p_carb, 0), 1), round(coalesce(p_protein, 0), 1), round(coalesce(p_fat, 0), 1), auth.uid())
-    returning id into fid;
-  end if;
+  fid := public.put_shared_food(p_name, p_unit, p_kcal, p_carb, p_protein, p_fat, auth.uid(), null);
   insert into public.shared_food_uses(food_id, user_id) values (fid, auth.uid()) on conflict do nothing;
   return fid;
 end $$;
@@ -1793,7 +1827,7 @@ returns table(id uuid, name text, unit text, kcal numeric, carb numeric, protein
 language sql stable security definer set search_path = public as $$
   select f.id, f.name, f.unit, f.kcal, f.carb, f.protein, f.fat, u.n::int
   from public.shared_foods f
-  join lateral (select count(*) n from public.shared_food_uses where food_id = f.id) u on true
+  join lateral (select public.shared_food_users(f.id) n) u on true
   where auth.uid() is not null and not f.hidden and public.food_key(q) <> ''
     and f.name_key like '%' || replace(replace(public.food_key(q), '%', ''), '_', '\_') || '%' and u.n >= 2
   order by u.n desc, f.name limit 8;
@@ -1805,7 +1839,48 @@ language plpgsql security definer set search_path = public as $$
 begin
   if auth.uid() is null then raise exception 'login_required'; end if;
   insert into public.shared_food_reports(food_id, user_id) select id, auth.uid() from public.shared_foods where id = fid on conflict do nothing;
-  update public.shared_foods set hidden = true where id = fid and (select count(*) from public.shared_food_reports where food_id = fid) >= 3;
+  update public.shared_foods set hidden = true where id = fid and public.shared_food_report_count(fid) >= 3;
+end $$;
+
+-- ── 자매 앱용: food-link 서버 함수(service_role)만 부를 수 있음. 음식 표 말고는 아무것도 읽거나 쓰지 않음
+create or replace function public.ext_search_shared_foods(q text)
+returns table(id uuid, name text, unit text, kcal numeric, carb numeric, protein numeric, fat numeric, users int)
+language sql stable security definer set search_path = public as $$
+  select f.id, f.name, f.unit, f.kcal, f.carb, f.protein, f.fat, u.n
+  from public.shared_foods f
+  join lateral (select public.shared_food_users(f.id) n) u on true
+  where not f.hidden and public.food_key(q) <> ''
+    and f.name_key like '%' || replace(replace(public.food_key(q), '%', ''), '_', '\_') || '%' and u.n >= 2
+  order by u.n desc, f.name limit 8;
+$$;
+create or replace function public.ext_share_food(p_ext text, p_name text, p_unit text, p_kcal numeric, p_carb numeric, p_protein numeric, p_fat numeric) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare fid uuid;
+begin
+  if public.food_key(p_name) = '' then raise exception 'name_required'; end if;
+  if (select count(*) from public.shared_foods where created_ext = p_ext and created_at > now() - interval '1 day') >= 30
+     or (select count(*) from public.shared_foods where created_ext is not null and created_at > now() - interval '1 day') >= 1000 then raise exception 'too_many'; end if;
+  fid := public.put_shared_food(p_name, p_unit, p_kcal, p_carb, p_protein, p_fat, null, p_ext);
+  insert into public.shared_food_ext_uses(food_id, ext_id) values (fid, p_ext) on conflict do nothing;
+  return fid;
+end $$;
+create or replace function public.ext_use_shared_food(p_ext text, fid uuid) returns void
+language sql security definer set search_path = public as $$
+  insert into public.shared_food_ext_uses(food_id, ext_id) select id, p_ext from public.shared_foods where id = fid and not hidden on conflict do nothing;
+$$;
+create or replace function public.ext_report_shared_food(p_ext text, fid uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.shared_food_ext_reports(food_id, ext_id) select id, p_ext from public.shared_foods where id = fid on conflict do nothing;
+  update public.shared_foods set hidden = true where id = fid and public.shared_food_report_count(fid) >= 3;
+end $$;
+-- 자매 앱에서 탈퇴한 회원의 익명 번호를 지움 (음식 값은 남음)
+create or replace function public.ext_forget_shared_food_user(p_ext text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  delete from public.shared_food_ext_uses where ext_id = p_ext;
+  delete from public.shared_food_ext_reports where ext_id = p_ext;
+  update public.shared_foods set created_ext = null where created_ext = p_ext;
 end $$;
 
 -- 마스터: 신고된 음식 목록, 지우기·되살리기
@@ -1815,9 +1890,8 @@ language plpgsql stable security definer set search_path = public as $$
 begin
   if not public.is_master() then raise exception 'master_only'; end if;
   return query select f.id, f.name, f.unit, f.kcal, f.carb, f.protein, f.fat,
-    (select count(*) from public.shared_food_uses where food_id = f.id)::int,
-    (select count(*) from public.shared_food_reports where food_id = f.id)::int, f.hidden
-  from public.shared_foods f where exists (select 1 from public.shared_food_reports where food_id = f.id)
+    public.shared_food_users(f.id), public.shared_food_report_count(f.id), f.hidden
+  from public.shared_foods f where public.shared_food_report_count(f.id) > 0
   order by 9 desc, f.name;
 end $$;
 create or replace function public.moderate_shared_food(fid uuid, act text) returns void
@@ -1825,7 +1899,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   if not public.is_master() then raise exception 'master_only'; end if;
   if act = 'delete' then delete from public.shared_foods where id = fid;
-  elsif act = 'restore' then update public.shared_foods set hidden = false where id = fid; delete from public.shared_food_reports where food_id = fid;
+  elsif act = 'restore' then update public.shared_foods set hidden = false where id = fid; delete from public.shared_food_reports where food_id = fid; delete from public.shared_food_ext_reports where food_id = fid;
   else raise exception 'bad_action'; end if;
 end $$;
 do $$ declare f text; begin
@@ -1833,5 +1907,15 @@ do $$ declare f text; begin
                            'report_shared_food(uuid)', 'reported_shared_foods()', 'moderate_shared_food(uuid, text)'] loop
     execute format('revoke all on function public.%s from public, anon', f);
     execute format('grant execute on function public.%s to authenticated', f);
+  end loop;
+  -- 안에서만 쓰거나 food-link 서버 함수만 쓰는 것: 앱에서는 못 부름
+  foreach f in array array['put_shared_food(text, text, numeric, numeric, numeric, numeric, uuid, text)', 'shared_food_users(uuid)', 'shared_food_report_count(uuid)',
+                           'ext_search_shared_foods(text)', 'ext_share_food(text, text, text, numeric, numeric, numeric, numeric)', 'ext_use_shared_food(text, uuid)',
+                           'ext_report_shared_food(text, uuid)', 'ext_forget_shared_food_user(text)'] loop
+    execute format('revoke all on function public.%s from public, anon, authenticated', f);
+  end loop;
+  foreach f in array array['ext_search_shared_foods(text)', 'ext_share_food(text, text, text, numeric, numeric, numeric, numeric)', 'ext_use_shared_food(text, uuid)',
+                           'ext_report_shared_food(text, uuid)', 'ext_forget_shared_food_user(text)'] loop
+    execute format('grant execute on function public.%s to service_role', f);
   end loop;
 end $$;

@@ -60,6 +60,11 @@ async function signup(p, role, name, email) {
   await p.waitForSelector("nav.nav, #trainer-lock");
 }
 const asRoleCommit = async (sub, sql, a) => { const c = await pool.connect(); try { await c.query("begin"); await c.query("set local role authenticated"); await c.query("select set_config('request.jwt.claim.sub', $1, true)", [sub]); const r = await c.query(sql, a); await c.query("commit"); return r; } finally { c.release(); } };
+// 새로고침. 테스트용 브라우저가 직후에 localStorage를 통째로 빈 것으로 줄 때가 있음(다시 열면 그대로 돌아옴) → 그때만 다시 엶
+async function reopen(p) {
+  const has = () => p.evaluate(() => localStorage.getItem("crackgym.v1.remember") !== null), had = await has();
+  await p.reload(); for (let i = 0; had && i < 4 && !(await has()); i++) { await wait(500); await p.reload(); }
+}
 async function refresh(p) {
   while (await p.$(".modal-bg")) { await p.keyboard.press("Escape"); await wait(150); }
   await p.click('button[aria-label="계정과 저장 상태"]');
@@ -253,7 +258,7 @@ async function overflowCheck(p, tag) {
 
   // 첫 로그인 사용법: 할지 묻기 → 탭 둘러보기 → 안내서 위치. 한 번 끝나면 다시 안 뜸, 계정 창에서 다시 보기
   await M.evaluate(() => { sessionStorage.setItem("cg-tour", "1"); localStorage.removeItem("crackgym.v1.tour"); });
-  await M.reload(); await M.waitForSelector("#tour-yes");
+  await reopen(M); await M.waitForSelector("#tour-yes");
   ok((await M.textContent("#tour")).includes("둘러볼까요"), "첫 로그인: 사용법 둘러볼지 물어봄");
   await M.click("#tour-yes"); await M.waitForSelector("#tour-next");
   const seen = [];
@@ -261,7 +266,7 @@ async function overflowCheck(p, tag) {
   ok(seen.join() === "home,schedule,workout,nutrition,stats,member", "둘러보기: 탭을 하나씩 열며 설명 " + seen.join());
   ok((await M.textContent("#tour-guide")).includes("회원용 안내서") && (await M.textContent("#tour-guide")).includes("용어집"), "마지막: 안내서·용어집 위치 안내");
   await shot(M, "m-tour-guide");
-  await M.click("#tour-done"); await M.reload(); await M.waitForSelector("nav.nav"); await wait(400);
+  await M.click("#tour-done"); await reopen(M); await M.waitForSelector("nav.nav"); await wait(400);
   ok(!(await M.$("#tour")), "한 번 끝내면 다시 안 뜸");
   await M.click('button[aria-label="계정과 저장 상태"]'); await M.click("#acct-tour"); await M.waitForSelector("#tour-no");
   await M.click("#tour-no"); ok(!!(await M.$("#tour-guide")), "‘괜찮아요’를 눌러도 안내서 위치는 알려 줌");
@@ -532,7 +537,7 @@ async function overflowCheck(p, tag) {
   // 회원이 직접 입력한 음식 공유: 2명 이상 쓴 음식만 검색, 올린 사람은 안 보임, 신고 3건이면 숨김, 마스터가 되살리기
   await tab(M, "nutrition"); await M.waitForSelector("#food-q");
   await M.fill("#food-q", "우리집 김치찌개"); await M.click("#food-own");
-  ok(await M.isChecked("#fd-share"), "직접 입력: ‘다른 회원과 공유’ 기본으로 켜짐");
+  ok(await M.isChecked("#fd-share"), "직접 입력: ‘Crack GYM·TEMPT PT 회원과 공유’ 기본으로 켜짐");
   await M.fill("#fd-kcal", "450"); await M.fill("#fd-carb", "20"); await M.fill("#fd-protein", "25"); await M.fill("#fd-fat", "28");
   await M.click("#food-add"); await wait(1500);
   const sf = await q1("select f.*, (select count(*) from shared_food_uses where food_id=f.id)::int n from shared_foods f where name='우리집 김치찌개'");
