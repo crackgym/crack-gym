@@ -2930,20 +2930,54 @@ function MealLog({ d, e }) {
   const [q, setQ] = useState("");
   const [f, setF] = useState(null);
   const [save, setSave] = useState(false);
+  const [share, setShare] = useState(true);
+  const [shared, setShared] = useState([]);
+  const [reported, setReported] = useState(false);
+  const canShare = !!srv && canEdit;
+  useEffect(() => {
+    if (!canShare || !q.trim()) {
+      setShared([]);
+      return;
+    }
+    let live = true;
+    const t = setTimeout(() => {
+      srv.sb.rpc("search_shared_foods", { q: q.trim() }).then(({ data, error }) => {
+        if (live) setShared(error || !data ? [] : data.map((x) => ({ id: "sh" + x.id, sid: x.id, shared: true, users: x.users, name: x.name, unit: x.unit, kcal: +x.kcal, carb: +x.carb, protein: +x.protein, fat: +x.fat })));
+      }, () => live && setShared([]));
+    }, 250);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [q, canShare]);
   const list = mealsOn(db, m.id, day);
   const sum = mealSum(list);
   const myFoods = m.myFoods || [];
   const all = [...myFoods.map((x) => ({ ...x, mine: true })), ...FOODS];
-  const hits = q.trim() ? all.filter((x) => x.name.replace(/\s/g, "").includes(q.replace(/\s/g, ""))).slice(0, 8) : [];
+  const nk = (n) => n.replace(/\s/g, "").toLowerCase();
+  const local = q.trim() ? all.filter((x) => nk(x.name).includes(nk(q))).slice(0, 8) : [];
+  const hits = [...local, ...shared.filter((x) => !local.some((y) => nk(y.name) === nk(x.name))).slice(0, 5)];
   const pick = (x) => {
-    setF({ foodId: x.mine ? null : x.id, name: x.name, unit: x.unit, base: x, amount: 1, kcal: x.kcal, carb: x.carb, protein: x.protein, fat: x.fat });
+    setF({ foodId: x.mine || x.shared ? null : x.id, name: x.name, unit: x.unit, base: x, amount: 1, kcal: x.kcal, carb: x.carb, protein: x.protein, fat: x.fat });
     setQ("");
     setSave(false);
+    setReported(false);
   };
   const own = () => {
     setF({ foodId: null, name: q.trim(), unit: "", base: null, amount: 1, kcal: "", carb: "", protein: "", fat: "" });
     setQ("");
     setSave(true);
+    setShare(true);
+  };
+  const report = async (sid) => {
+    let error;
+    try {
+      ({ error } = await srv.sb.rpc("report_shared_food", { fid: sid }));
+    } catch (er) {
+      error = er;
+    }
+    if (error) alertMsg(errMsg(error));
+    else setReported(true);
   };
   const setAmt = (a) => setF((x) => x.base ? { ...x, amount: a, kcal: r1(x.base.kcal * a), carb: r1(x.base.carb * a), protein: r1(x.base.protein * a), fat: r1(x.base.fat * a) } : { ...x, amount: a });
   const add = () => {
@@ -2952,6 +2986,12 @@ function MealLog({ d, e }) {
     update((x) => {
       x.meals = [...x.meals || [], row];
       if (save && !f.base) x.members = x.members.map((mm) => mm.id !== m.id ? mm : { ...mm, myFoods: [{ id: "my" + uid(), name: row.name, unit: row.unit || "1\uD68C", kcal: row.kcal / row.amount, carb: row.carb / row.amount, protein: row.protein / row.amount, fat: row.fat / row.amount }, ...(mm.myFoods || []).filter((y) => y.name !== row.name)].slice(0, 30) });
+    });
+    if (canShare && f.base && f.base.shared) srv.sb.rpc("use_shared_food", { fid: f.base.sid }).then(() => {
+    }, () => {
+    });
+    if (canShare && !f.base && share) srv.sb.rpc("share_food", { p_name: row.name, p_unit: row.unit || "1\uD68C", p_kcal: row.kcal / row.amount, p_carb: row.carb / row.amount, p_protein: row.protein / row.amount, p_fat: row.fat / row.amount }).then(() => {
+    }, () => {
     });
     setF(null);
   };
@@ -2966,7 +3006,7 @@ function MealLog({ d, e }) {
     if (!L.length) return null;
     const t = mealSum(L);
     return /* @__PURE__ */ React.createElement("div", { key: k, className: "meal-slot" }, /* @__PURE__ */ React.createElement("div", { className: "row between" }, /* @__PURE__ */ React.createElement("b", null, l), /* @__PURE__ */ React.createElement("span", { className: "small muted num" }, fmt(t.kcal), "kcal")), L.map((x) => /* @__PURE__ */ React.createElement("div", { key: x.id, className: "meal-it", "data-meal": x.name }, /* @__PURE__ */ React.createElement("span", { className: "grow" }, x.name, /* @__PURE__ */ React.createElement("small", { className: "muted" }, " ", x.amount !== 1 ? `${x.amount}\xD7` : "", x.unit)), /* @__PURE__ */ React.createElement("span", { className: "num small" }, fmt(x.kcal), "kcal \xB7 \uD0C4", fmt(x.carb), " \uB2E8", fmt(x.protein), " \uC9C0", fmt(x.fat)), canEdit && /* @__PURE__ */ React.createElement("button", { className: "x", "aria-label": "\uBE7C\uAE30", onClick: () => del(x.id) }, "\xD7"))));
-  }), !list.length && /* @__PURE__ */ React.createElement("p", { className: "small muted" }, canEdit ? "\uC544\uC9C1 \uC801\uC740 \uC74C\uC2DD\uC774 \uC5C6\uC5B4\uC694. \uC544\uB798\uC5D0\uC11C \uBA39\uC740 \uC74C\uC2DD\uC744 \uCC3E\uC544 \uCD94\uAC00\uD558\uC138\uC694." : "\uC774 \uB0A0 \uD68C\uC6D0\uC774 \uC801\uC740 \uC2DD\uB2E8\uC774 \uC5C6\uC5B4\uC694.")), canEdit ? /* @__PURE__ */ React.createElement("div", { className: "meal-add", id: "meal-add" }, /* @__PURE__ */ React.createElement(Seg, { value: slot, options: SLOTS, onChange: setSlot, small: true }), !f ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("input", { id: "food-q", placeholder: "\uC74C\uC2DD \uCC3E\uAE30 (\uC608: \uB2ED\uAC00\uC2B4\uC0B4, \uAE40\uBC25)", value: q, onChange: (ev) => setQ(ev.target.value) }), q.trim() && /* @__PURE__ */ React.createElement("div", { className: "food-hits", id: "food-hits" }, hits.map((x) => /* @__PURE__ */ React.createElement("button", { key: (x.mine ? "m" : "") + x.id, type: "button", className: "food-hit", onClick: () => pick(x) }, /* @__PURE__ */ React.createElement("span", { className: "grow" }, x.mine ? "\u2605 " : "", x.name, " ", /* @__PURE__ */ React.createElement("small", { className: "muted" }, x.unit, x.est ? " \xB7 \uB300\uD45C\uAC12" : "")), /* @__PURE__ */ React.createElement("span", { className: "num small" }, fmt(x.kcal), "kcal"))), /* @__PURE__ */ React.createElement("button", { type: "button", className: "food-hit own", id: "food-own", onClick: own }, "+ \u2018", q.trim(), "\u2019 \uC9C1\uC811 \uC785\uB825 (\uC131\uBD84\uD45C \uBCF4\uACE0)")), /* @__PURE__ */ React.createElement("div", { className: "small muted stack tight", id: "food-src" }, /* @__PURE__ */ React.createElement("p", null, "\uC81C\uC2DC\uB418\uB294 \uC74C\uC2DD\uC758 \uC601\uC591\uC131\uBD84\uACFC \uCE7C\uB85C\uB9AC\uB294 \uC81C\uD488\uB9C8\uB2E4 \uCC28\uC774\uAC00 \uC788\uC744 \uC218 \uC788\uC5B4\uC694. \uD3EC\uC7A5 \uC81C\uD488\uC740 \uB4B7\uBA74 \uC131\uBD84\uD45C\uB97C \uCC38\uACE0\uD574 \uC9C1\uC811 \uC785\uB825\uD558\uAC70\uB098, \uACE0\uB978 \uB4A4 \uC22B\uC790\uB97C \uACE0\uCE60 \uC218 \uC788\uC5B4\uC694."), /* @__PURE__ */ React.createElement("p", null, "\uBAA9\uB85D\uC758 \uAC12\uC740 ", /* @__PURE__ */ React.createElement(Term, { k: "fooddb" }, "\uC2DD\uC57D\uCC98 \uC2DD\uD488\uC601\uC591\uC131\uBD84 DB"), "\uC758 100g\uB2F9 \uAC12\uC744 1\uD68C \uC591\uC73C\uB85C \uACC4\uC0B0\uD55C \uAC70\uC608\uC694(\u2018\uB300\uD45C\uAC12\u2019\uC740 DB\uC5D0 \uB9DE\uB294 \uD56D\uBAA9\uC774 \uC5C6\uC5B4 \uD3C9\uADE0\uC73C\uB85C \uB123\uC740 \uAC83). \uBAA9\uB85D\uC5D0 \uC5C6\uB294 \uC74C\uC2DD\uC740 DB\uC5D0\uC11C \uCC3E\uC544 \uC9C1\uC811 \uC785\uB825\uD574\uC694. ", /* @__PURE__ */ React.createElement("a", { id: "fooddb-link", href: FOODDB_URL, target: "_blank", rel: "noopener" }, "\uC2DD\uD488\uC601\uC591\uC131\uBD84 DB\uC5D0\uC11C \uCC3E\uAE30 \u2197")))) : /* @__PURE__ */ React.createElement("div", { className: "stack tight", id: "food-form" }, /* @__PURE__ */ React.createElement("div", { className: "row between" }, /* @__PURE__ */ React.createElement("b", null, f.base ? f.name : "\uC9C1\uC811 \uC785\uB825"), /* @__PURE__ */ React.createElement("button", { className: "btn ghost small", onClick: () => setF(null) }, "\uCDE8\uC18C")), !f.base && /* @__PURE__ */ React.createElement(Field, { label: "\uC74C\uC2DD \uC774\uB984" }, /* @__PURE__ */ React.createElement("input", { id: "fd-name", value: f.name, onChange: (ev) => setF({ ...f, name: ev.target.value }) })), f.base && /* @__PURE__ */ React.createElement(Field, { label: `\uBA39\uC740 \uC591 (1\uD68C = ${f.unit})` }, /* @__PURE__ */ React.createElement(Seg, { value: f.amount, options: AMOUNTS.map((a) => [a, a === 1 ? "1\uD68C" : a + "\uBC30"]), onChange: setAmt, small: true })), /* @__PURE__ */ React.createElement("div", { className: "form cols4" }, num("kcal", "\uC5F4\uB7C9 kcal"), num("carb", "\uD0C4\uC218\uD654\uBB3C g"), num("protein", "\uB2E8\uBC31\uC9C8 g"), num("fat", "\uC9C0\uBC29 g")), !f.base && /* @__PURE__ */ React.createElement("label", { className: "row small" }, /* @__PURE__ */ React.createElement("input", { type: "checkbox", checked: save, onChange: (ev) => setSave(ev.target.checked) }), " \uB0B4 \uC74C\uC2DD\uC5D0 \uC800\uC7A5 (\uB2E4\uC74C\uC5D0 \uAC80\uC0C9\uD558\uBA74 \u2605\uB85C \uB098\uC640\uC694)"), /* @__PURE__ */ React.createElement("button", { className: "btn", id: "food-add", onClick: add, disabled: !f.name.trim() || f.kcal === "" }, SLOTS.find(([k]) => k === slot)[1], "\uC5D0 \uCD94\uAC00"))) : /* @__PURE__ */ React.createElement("p", { className: "small muted", id: "meal-ro" }, "\uC2DD\uB2E8\uC740 \uD68C\uC6D0\uC774 \uC9C1\uC811 \uC801\uC5B4\uC694. \uAC15\uC0AC\uB294 \uBCF4\uAE30\uB9CC \uD560 \uC218 \uC788\uC5B4\uC694."));
+  }), !list.length && /* @__PURE__ */ React.createElement("p", { className: "small muted" }, canEdit ? "\uC544\uC9C1 \uC801\uC740 \uC74C\uC2DD\uC774 \uC5C6\uC5B4\uC694. \uC544\uB798\uC5D0\uC11C \uBA39\uC740 \uC74C\uC2DD\uC744 \uCC3E\uC544 \uCD94\uAC00\uD558\uC138\uC694." : "\uC774 \uB0A0 \uD68C\uC6D0\uC774 \uC801\uC740 \uC2DD\uB2E8\uC774 \uC5C6\uC5B4\uC694.")), canEdit ? /* @__PURE__ */ React.createElement("div", { className: "meal-add", id: "meal-add" }, /* @__PURE__ */ React.createElement(Seg, { value: slot, options: SLOTS, onChange: setSlot, small: true }), !f ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("input", { id: "food-q", placeholder: "\uC74C\uC2DD \uCC3E\uAE30 (\uC608: \uB2ED\uAC00\uC2B4\uC0B4, \uAE40\uBC25)", value: q, onChange: (ev) => setQ(ev.target.value) }), q.trim() && /* @__PURE__ */ React.createElement("div", { className: "food-hits", id: "food-hits" }, hits.map((x) => /* @__PURE__ */ React.createElement("button", { key: (x.mine ? "m" : "") + x.id, type: "button", className: "food-hit", onClick: () => pick(x) }, /* @__PURE__ */ React.createElement("span", { className: "grow" }, x.mine ? "\u2605 " : "", x.name, " ", /* @__PURE__ */ React.createElement("small", { className: "muted" }, x.unit, x.est ? " \xB7 \uB300\uD45C\uAC12" : "", x.shared ? ` \xB7 \uD68C\uC6D0 \uC785\uB825 ${x.users}\uBA85` : "")), /* @__PURE__ */ React.createElement("span", { className: "num small" }, fmt(x.kcal), "kcal"))), /* @__PURE__ */ React.createElement("button", { type: "button", className: "food-hit own", id: "food-own", onClick: own }, "+ \u2018", q.trim(), "\u2019 \uC9C1\uC811 \uC785\uB825 (\uC131\uBD84\uD45C \uBCF4\uACE0)")), /* @__PURE__ */ React.createElement("div", { className: "small muted stack tight", id: "food-src" }, /* @__PURE__ */ React.createElement("p", null, "\uC81C\uC2DC\uB418\uB294 \uC74C\uC2DD\uC758 \uC601\uC591\uC131\uBD84\uACFC \uCE7C\uB85C\uB9AC\uB294 \uC81C\uD488\uB9C8\uB2E4 \uCC28\uC774\uAC00 \uC788\uC744 \uC218 \uC788\uC5B4\uC694. \uD3EC\uC7A5 \uC81C\uD488\uC740 \uB4B7\uBA74 \uC131\uBD84\uD45C\uB97C \uCC38\uACE0\uD574 \uC9C1\uC811 \uC785\uB825\uD558\uAC70\uB098, \uACE0\uB978 \uB4A4 \uC22B\uC790\uB97C \uACE0\uCE60 \uC218 \uC788\uC5B4\uC694."), /* @__PURE__ */ React.createElement("p", null, "\uBAA9\uB85D\uC758 \uAC12\uC740 ", /* @__PURE__ */ React.createElement(Term, { k: "fooddb" }, "\uC2DD\uC57D\uCC98 \uC2DD\uD488\uC601\uC591\uC131\uBD84 DB"), "\uC758 100g\uB2F9 \uAC12\uC744 1\uD68C \uC591\uC73C\uB85C \uACC4\uC0B0\uD55C \uAC70\uC608\uC694(\u2018\uB300\uD45C\uAC12\u2019\uC740 DB\uC5D0 \uB9DE\uB294 \uD56D\uBAA9\uC774 \uC5C6\uC5B4 \uD3C9\uADE0\uC73C\uB85C \uB123\uC740 \uAC83). \uBAA9\uB85D\uC5D0 \uC5C6\uB294 \uC74C\uC2DD\uC740 DB\uC5D0\uC11C \uCC3E\uC544 \uC9C1\uC811 \uC785\uB825\uD574\uC694. ", /* @__PURE__ */ React.createElement("a", { id: "fooddb-link", href: FOODDB_URL, target: "_blank", rel: "noopener" }, "\uC2DD\uD488\uC601\uC591\uC131\uBD84 DB\uC5D0\uC11C \uCC3E\uAE30 \u2197")))) : /* @__PURE__ */ React.createElement("div", { className: "stack tight", id: "food-form" }, /* @__PURE__ */ React.createElement("div", { className: "row between" }, /* @__PURE__ */ React.createElement("b", null, f.base ? f.name : "\uC9C1\uC811 \uC785\uB825"), /* @__PURE__ */ React.createElement("button", { className: "btn ghost small", onClick: () => setF(null) }, "\uCDE8\uC18C")), !f.base && /* @__PURE__ */ React.createElement(Field, { label: "\uC74C\uC2DD \uC774\uB984" }, /* @__PURE__ */ React.createElement("input", { id: "fd-name", value: f.name, onChange: (ev) => setF({ ...f, name: ev.target.value }) })), f.base && /* @__PURE__ */ React.createElement(Field, { label: `\uBA39\uC740 \uC591 (1\uD68C = ${f.unit})` }, /* @__PURE__ */ React.createElement(Seg, { value: f.amount, options: AMOUNTS.map((a) => [a, a === 1 ? "1\uD68C" : a + "\uBC30"]), onChange: setAmt, small: true })), /* @__PURE__ */ React.createElement("div", { className: "form cols4" }, num("kcal", "\uC5F4\uB7C9 kcal"), num("carb", "\uD0C4\uC218\uD654\uBB3C g"), num("protein", "\uB2E8\uBC31\uC9C8 g"), num("fat", "\uC9C0\uBC29 g")), !f.base && /* @__PURE__ */ React.createElement("label", { className: "row small" }, /* @__PURE__ */ React.createElement("input", { type: "checkbox", checked: save, onChange: (ev) => setSave(ev.target.checked) }), " \uB0B4 \uC74C\uC2DD\uC5D0 \uC800\uC7A5 (\uB2E4\uC74C\uC5D0 \uAC80\uC0C9\uD558\uBA74 \u2605\uB85C \uB098\uC640\uC694)"), !f.base && canShare && /* @__PURE__ */ React.createElement("label", { className: "row small" }, /* @__PURE__ */ React.createElement("input", { id: "fd-share", type: "checkbox", checked: share, onChange: (ev) => setShare(ev.target.checked) }), " \uB2E4\uB978 \uD68C\uC6D0\uACFC \uACF5\uC720 (\uC774\uB984\uC740 \uC548 \uBCF4\uC774\uACE0, 2\uBA85 \uC774\uC0C1 \uC4F0\uBA74 \uAC80\uC0C9\uC5D0 \uB098\uC640\uC694)"), f.base && f.base.shared && /* @__PURE__ */ React.createElement("p", { className: "small muted", id: "fd-shared" }, "\uB2E4\uB978 \uD68C\uC6D0\uC774 \uC785\uB825\uD55C \uAC12\uC774\uC5D0\uC694(", f.base.users, "\uBA85\uC774 \uC500). ", reported ? /* @__PURE__ */ React.createElement("span", { id: "fd-reported" }, "\uC2E0\uACE0\uD588\uC5B4\uC694. 3\uBA85\uC774 \uC2E0\uACE0\uD558\uBA74 \uBAA9\uB85D\uC5D0\uC11C \uC228\uACA8\uC838\uC694.") : /* @__PURE__ */ React.createElement("button", { type: "button", className: "linkbtn", id: "fd-report", onClick: () => report(f.base.sid) }, "\uAC12\uC774 \uC774\uC0C1\uD574\uC694 \xB7 \uC2E0\uACE0")), /* @__PURE__ */ React.createElement("button", { className: "btn", id: "food-add", onClick: add, disabled: !f.name.trim() || f.kcal === "" }, SLOTS.find(([k]) => k === slot)[1], "\uC5D0 \uCD94\uAC00"))) : /* @__PURE__ */ React.createElement("p", { className: "small muted", id: "meal-ro" }, "\uC2DD\uB2E8\uC740 \uD68C\uC6D0\uC774 \uC9C1\uC811 \uC801\uC5B4\uC694. \uAC15\uC0AC\uB294 \uBCF4\uAE30\uB9CC \uD560 \uC218 \uC788\uC5B4\uC694."));
 }
 function NutritionTab({ d, go }) {
   var _a;
@@ -4042,7 +4082,23 @@ function MasterTab() {
     var _a;
     const ts = ((_a = db.members.find((m) => m.userId === p.id)) == null ? void 0 : _a.trainerIds) || [];
     return /* @__PURE__ */ React.createElement("li", { key: p.id, "data-user": p.name }, /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement("b", null, p.name || "(\uC774\uB984 \uC5C6\uC74C)"), " ", /* @__PURE__ */ React.createElement("span", { className: "small muted" }, ts.length ? "\uAC15\uC0AC " + ts.length + "\uBA85\uACFC \uC5F0\uACB0" : "\uC5F0\uACB0\uB41C \uAC15\uC0AC \uC5C6\uC74C")));
-  })), /* @__PURE__ */ React.createElement("p", { className: "small muted" }, "\uD68C\uC6D0\uC740 \uAD6C\uB3C5\uB8CC \uC5C6\uC774 \uBAA8\uB4E0 \uAE30\uB2A5\uC744 \uBB34\uB8CC\uB85C \uC368\uC694.")));
+  })), /* @__PURE__ */ React.createElement("p", { className: "small muted" }, "\uD68C\uC6D0\uC740 \uAD6C\uB3C5\uB8CC \uC5C6\uC774 \uBAA8\uB4E0 \uAE30\uB2A5\uC744 \uBB34\uB8CC\uB85C \uC368\uC694.")), /* @__PURE__ */ React.createElement(SharedFoodReports, null));
+}
+function SharedFoodReports() {
+  const { srv } = useStore();
+  const [rows, setRows] = useState(null), [busy, setBusy] = useState(false);
+  const load = () => srv.sb.rpc("reported_shared_foods").then(({ data, error }) => setRows(error ? [] : data || []), () => setRows([]));
+  useEffect(() => {
+    load();
+  }, []);
+  const act = async (id, a) => {
+    setBusy(true);
+    const { error } = await srv.sb.rpc("moderate_shared_food", { fid: id, act: a });
+    setBusy(false);
+    if (error) alertMsg(errMsg(error));
+    else load();
+  };
+  return /* @__PURE__ */ React.createElement(Card, { title: `\uC2E0\uACE0\uB41C \uD68C\uC6D0 \uC74C\uC2DD \xB7 ${rows ? rows.length : 0}\uAC1C`, right: /* @__PURE__ */ React.createElement("button", { className: "btn ghost small", id: "ms-foods-reload", onClick: load }, "\uC0C8\uB85C\uACE0\uCE68") }, rows && rows.length ? /* @__PURE__ */ React.createElement("ul", { className: "clist", id: "ms-foods" }, rows.map((r) => /* @__PURE__ */ React.createElement("li", { key: r.id, "data-food": r.name }, /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement("b", null, r.name), " ", /* @__PURE__ */ React.createElement("span", { className: "small muted" }, r.unit, " \xB7 ", fmt(+r.kcal), "kcal \xB7 \uD0C4", fmt(+r.carb), " \uB2E8", fmt(+r.protein), " \uC9C0", fmt(+r.fat), " \xB7 ", r.users, "\uBA85 \uC500 \xB7 \uC2E0\uACE0 ", r.reports), r.hidden && /* @__PURE__ */ React.createElement("span", { className: "small warnc" }, " \xB7 \uC228\uAE40")), /* @__PURE__ */ React.createElement("span", { className: "row nowrap" }, /* @__PURE__ */ React.createElement("button", { className: "btn ghost small", disabled: busy, onClick: () => act(r.id, "restore") }, "\uB418\uC0B4\uB9AC\uAE30"), /* @__PURE__ */ React.createElement("button", { className: "btn small", disabled: busy, onClick: () => act(r.id, "delete") }, "\uC9C0\uC6B0\uAE30"))))) : /* @__PURE__ */ React.createElement("p", { className: "small muted" }, "\uC2E0\uACE0\uB41C \uC74C\uC2DD\uC774 \uC5C6\uC5B4\uC694."), /* @__PURE__ */ React.createElement("p", { className: "small muted" }, "\uD68C\uC6D0\uC774 \uC9C1\uC811 \uC785\uB825\uD574 \uACF5\uC720\uD55C \uC74C\uC2DD\uC740 2\uBA85 \uC774\uC0C1 \uC4F0\uBA74 \uB2E4\uB978 \uD68C\uC6D0 \uAC80\uC0C9\uC5D0 \uB098\uC640\uC694. 3\uBA85\uC774 \uC2E0\uACE0\uD558\uBA74 \uC790\uB3D9\uC73C\uB85C \uC228\uACA8\uC838\uC694."));
 }
 function TodayCard({ go }) {
   const { db, srv } = useStore();
