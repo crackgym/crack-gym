@@ -98,6 +98,9 @@ async function handle(method, url, headers, bodyText, bodyBuf) {
       return [200, sessionFor(uu, body.email)];
     }
     if (p === "/auth/v1/logout") return [204, null];
+    if (p === "/auth/v1/user" && method === "PUT") { // 계정 설정 저장 (화면 모드·달력 설정)
+      const sub = tokenUser(headers); for (const [e, uu] of users) if (uu.id === sub) { uu.meta = { ...uu.meta, ...((body || {}).data || {}) }; return [200, sessionFor(uu, e).user]; } return [401, { msg: "no" }];
+    }
     if (p === "/auth/v1/user") { const sub = tokenUser(headers); for (const [e, uu] of users) if (uu.id === sub) return [200, sessionFor(uu, e).user]; return [401, { msg: "no" }]; }
     return [404, { msg: "auth " + p }];
   }
