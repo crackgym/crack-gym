@@ -1893,18 +1893,18 @@ begin
   return public.put_shared_food(auth.uid(), null, p_name, p_kind, p_source, p_unit, p_kcal, p_carb, p_protein, p_fat, p_sugar, p_satfat, p_sodium);
 end $$;
 -- 내가 올린 음식 지우기 (다른 사람이 이미 식단에 적은 값은 각자 기록에 남음)
-create or replace function public.remove_shared_food(fid uuid) returns void
-language sql security definer set search_path = public as $$ delete from public.shared_foods where id = fid and created_by = auth.uid(); $$;
+create or replace function public.remove_shared_food(fid uuid) returns boolean
+language sql security definer set search_path = public as $$ delete from public.shared_foods where id = fid and created_by = auth.uid() returning true; $$;
 
 -- ── 자매 앱용: food-link 서버 함수(service_role)만 부를 수 있음. 음식 표 말고는 아무것도 읽거나 쓰지 않음
-create or replace function public.ext_find_shared_foods(p_ext text, q text)
+create or replace function public.ext_find_shared_foods(q text)
 returns table(id uuid, name text, unit text, kcal numeric, carb numeric, protein numeric, fat numeric, users int, kind text, source text, sugar numeric, satfat numeric, sodium numeric, mine boolean)
-language sql stable security definer set search_path = public as $$ select * from public.match_shared_foods(q, null, p_ext); $$;
+language sql stable security definer set search_path = public as $$ select * from public.match_shared_foods(q, null, null); $$;
 create or replace function public.ext_add_shared_food(p_ext text, p_name text, p_kind text, p_source text, p_unit text, p_kcal numeric, p_carb numeric, p_protein numeric, p_fat numeric, p_sugar numeric, p_satfat numeric, p_sodium numeric) returns uuid
 language sql security definer set search_path = public as $$
   select public.put_shared_food(null, p_ext, p_name, p_kind, p_source, p_unit, p_kcal, p_carb, p_protein, p_fat, p_sugar, p_satfat, p_sodium); $$;
-create or replace function public.ext_remove_shared_food(p_ext text, fid uuid) returns void
-language sql security definer set search_path = public as $$ delete from public.shared_foods where id = fid and created_ext = p_ext; $$;
+create or replace function public.ext_remove_shared_food(p_ext text, fid uuid) returns boolean
+language sql security definer set search_path = public as $$ delete from public.shared_foods where id = fid and created_ext = p_ext returning true; $$;
 create or replace function public.ext_use_shared_food(p_ext text, fid uuid) returns void
 language sql security definer set search_path = public as $$
   insert into public.shared_food_ext_uses(food_id, ext_id) select id, p_ext from public.shared_foods where id = fid and not hidden on conflict do nothing;
@@ -1952,11 +1952,11 @@ do $$ declare f text; begin
   end loop;
   -- 안에서만 쓰거나 food-link 서버 함수만 쓰는 것: 앱에서는 못 부름
   foreach f in array array['put_shared_food(uuid, text, text, text, text, text, numeric, numeric, numeric, numeric, numeric, numeric, numeric)', 'match_shared_foods(text, uuid, text)', 'shared_food_users(uuid)', 'shared_food_report_count(uuid)',
-                           'ext_find_shared_foods(text, text)', 'ext_add_shared_food(text, text, text, text, text, numeric, numeric, numeric, numeric, numeric, numeric, numeric)', 'ext_remove_shared_food(text, uuid)', 'ext_use_shared_food(text, uuid)',
+                           'ext_find_shared_foods(text)', 'ext_add_shared_food(text, text, text, text, text, numeric, numeric, numeric, numeric, numeric, numeric, numeric)', 'ext_remove_shared_food(text, uuid)', 'ext_use_shared_food(text, uuid)',
                            'ext_report_shared_food(text, uuid)', 'ext_forget_shared_food_user(text)'] loop
     execute format('revoke all on function public.%s from public, anon, authenticated', f);
   end loop;
-  foreach f in array array['ext_find_shared_foods(text, text)', 'ext_add_shared_food(text, text, text, text, text, numeric, numeric, numeric, numeric, numeric, numeric, numeric)', 'ext_remove_shared_food(text, uuid)', 'ext_use_shared_food(text, uuid)',
+  foreach f in array array['ext_find_shared_foods(text)', 'ext_add_shared_food(text, text, text, text, text, numeric, numeric, numeric, numeric, numeric, numeric, numeric)', 'ext_remove_shared_food(text, uuid)', 'ext_use_shared_food(text, uuid)',
                            'ext_report_shared_food(text, uuid)', 'ext_forget_shared_food_user(text)'] loop
     execute format('grant execute on function public.%s to service_role', f);
   end loop;

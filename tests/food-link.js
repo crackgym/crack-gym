@@ -43,7 +43,8 @@ const rpc = async (fn, args) => {
   const y = await app(a, "샐러드");
   ok(y.length === 1 && y[0].users === 1 && y[0].source === "하림" && y[0].kind === "brand" && +y[0].sodium === 480 && y[0].sugar === null && y[0].mine === false, "한 사람이 올리면 바로 다른 앱 회원 검색에 나옴 (출처·성분 포함)");
   ok((await app(a, "하림 샐러드")).length === 1 && (await app(a, "하림")).length === 1 && (await app(a, "닭가슴살샐러드")).length === 1 && (await app(a, "오뚜기 샐러드")).length === 0 && (await app(a, "%")).length === 0, "브랜드 이름으로도, 브랜드+음식 이름으로도 찾음");
-  const x = await search("샐러드"); ok(x[0].mine === true, "올린 사람에게는 ‘내가 올림’");
+  const x = await search("샐러드");
+  ok((await call({ action: "search", q: "샐러드" }))[1].data.length === 1, "검색은 익명 번호 없이도 됨");
   ok(Object.keys(x[0]).sort().join() === "carb,fat,id,kcal,kind,mine,name,protein,satfat,sodium,source,sugar,unit,users", "검색 결과에 올린 사람 정보 없음");
   const addA = (who, src) => as("authenticated", who, "select public.add_shared_food('닭가슴살샐러드', 'brand', $1, '1팩 200g', 320.4, 20, 25, 14, null, null, null)", [src]);
   await addA(a, " 하림 "); ok((await app(b, "샐러드")).length === 1 && (await app(b, "샐러드"))[0].users === 2, "출처와 값이 같은 음식은 하나로 합침");
@@ -74,7 +75,7 @@ const rpc = async (fn, args) => {
   await call({ ...mine, who: W(1) });
 
   for (const who of ["anon", "authenticated"]) {
-    const calls = ["select public.ext_add_shared_food('tempt:' || repeat('a', 64), 'x', 'home', null, '1회', 1, 0, 0, 0, null, null, null)", "select * from public.ext_find_shared_foods('tempt:' || repeat('a', 64), '샐러드')",
+    const calls = ["select public.ext_add_shared_food('tempt:' || repeat('a', 64), 'x', 'home', null, '1회', 1, 0, 0, 0, null, null, null)", "select * from public.ext_find_shared_foods('샐러드')",
       "select public.put_shared_food(null, 'x', 'x', 'home', null, '1회', 1, 0, 0, 0, null, null, null)", "select public.ext_forget_shared_food_user('tempt:' || repeat('1', 64))", "select public.ext_report_shared_food('tempt:' || repeat('1', 64), null)"];
     const res = []; for (const c of calls) res.push(await as(who, a, c));
     ok(res.every((z) => /permission denied/.test(z.error || "")), `앱에서는 통로 함수를 직접 못 부름 (${who})`);

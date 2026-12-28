@@ -2336,7 +2336,7 @@ function MealLog({ d, e }) {
   const pick = (x) => { open(); setF({ foodId: x.mine || x.shared ? null : x.id, name: label(x), unit: x.unit, base: x, amount: 1, kcal: x.kcal, carb: x.carb, protein: x.protein, fat: x.fat }); setSave(false); };
   const own = () => { setF({ own: true, foodId: null, name: q.trim(), unit: "", kind: "brand", source: "", base: null, amount: 1, kcal: "", carb: "", protein: "", fat: "", sugar: "", satfat: "", sodium: "" }); open(); setSave(true); if (canShare && !linked) ask("확인").then((r) => setLinked(!!r)); };
   const report = async (sid) => setReported((await foodCall(srv.sb, "report", { id: sid })).error ? "fail" : "ok");
-  const removeMine = async (sid) => { setBusy(true); const r = await foodCall(srv.sb, "remove", { id: sid }); setBusy(false); if (r.error) setReported("rmfail"); else { setF(null); setMsg({ t: "올린 음식을 지웠어요. 이미 식단에 적은 기록은 그대로 남아요." }); } };
+  const removeMine = async (sid) => { setBusy(true); const r = await foodCall(srv.sb, "remove", { id: sid }); setBusy(false); if (r.error) setReported("rmfail"); else if (!r.data) setReported("rmother"); else { setF(null); setMsg({ t: "올린 음식을 지웠어요. 이미 식단에 적은 기록은 그대로 남아요." }); } };
   // 올리기: 1회 양 기준 성분표 그대로
   const upload = async (x) => { const r = await foodCall(srv.sb, "add", { name: x.name.trim(), kind: x.kind, source: x.source.trim(), unit: x.unit.trim(), kcal: +x.kcal || 0, carb: +x.carb || 0, protein: +x.protein || 0, fat: +x.fat || 0, sugar: x.sugar === "" ? null : +x.sugar, satfat: x.satfat === "" ? null : +x.satfat, sodium: x.sodium === "" ? null : +x.sodium }); return r.error ? { bad: true, t: foodErr(r.error) } : { t: "성분표를 올렸어요. 이제 다른 회원도 검색해서 쓸 수 있어요." }; };
   const needSrc = f && f.own && (f.kind === "brand" || f.kind === "restaurant") && !f.source.trim();
@@ -2412,7 +2412,7 @@ function MealLog({ d, e }) {
           {f.base && f.base.shared && <div className="food-info small" id="fd-shared">
             <div className="row between"><b>1회 양 {f.base.unit}</b><span className="muted">{srcText(f.base)}</span></div>
             <p className="num">열량 {fmt(f.base.kcal)}kcal · 탄수화물 {fmt(f.base.carb, 1)}g · 단백질 {fmt(f.base.protein, 1)}g · 지방 {fmt(f.base.fat, 1)}g{f.base.sugar != null && ` · 당류 ${fmt(f.base.sugar, 1)}g`}{f.base.satfat != null && ` · 포화지방 ${fmt(f.base.satfat, 1)}g`}{f.base.sodium != null && ` · 나트륨 ${fmt(f.base.sodium)}mg`}</p>
-            {f.base.own ? <p className="muted">내가 올린 음식이에요({f.base.users}명 사용). <button type="button" className="linkbtn" id="fd-remove" disabled={busy} onClick={() => removeMine(f.base.sid)}>올린 음식 지우기</button>{reported === "rmfail" && " 지우지 못했어요. 잠시 뒤 다시 눌러 주세요."}</p>
+            {f.base.own ? <p className="muted">내가 올린 음식이에요({f.base.users}명 사용). <button type="button" className="linkbtn" id="fd-remove" disabled={busy} onClick={() => removeMine(f.base.sid)}>올린 음식 지우기</button>{reported === "rmfail" && " 지우지 못했어요. 잠시 뒤 다시 눌러 주세요."}{reported === "rmother" && " 같은 음식을 다른 회원이 먼저 올려서 지울 수 없어요."}</p>
               : <p className="muted">회원이 올린 성분표예요({f.base.users}명 사용). {reported === "ok" ? <span id="fd-reported">신고했어요. 3명이 신고하면 목록에서 숨겨져요.</span> : <button type="button" className="linkbtn" id="fd-report" onClick={() => report(f.base.sid)}>값이 이상해요 · 신고</button>}{reported === "fail" && " 지금은 신고를 보내지 못했어요. 잠시 뒤 다시 눌러 주세요."}</p>}
           </div>}
           {msg && <p className={"small " + (msg.bad ? "errtxt" : "")} id="food-msg" role="status">{msg.t}</p>}
