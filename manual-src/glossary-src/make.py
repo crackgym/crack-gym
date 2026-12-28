@@ -98,6 +98,12 @@ G = [
   ["<b>탄</b>수화물·<b>단</b>백질·<b>지</b>방, 열량을 내는 3대 영양소의 줄임말이에요. 1g당 열량은 탄수화물 4kcal, 단백질 4kcal, 지방 9kcal예요.",
    "이 앱은 목표 열량 안에서 단백질을 먼저 정하고(체중 또는 제지방 kg당), 지방을 정한 뒤 남은 열량을 탄수화물로 채워요. 식단 방식(균형식·키토제닉·카니보어)에 따라 비율이 달라져요."],
   "영양 탭 목표, 식단 방식별 비율 비교, 홈"),
+ ("fooddb","식품영양성분 DB","식약처 식품영양성분 데이터베이스",
+  ["<b>식품의약품안전처(식약처)</b>가 운영하는 국내 음식 영양성분 자료예요. 밥·국·반찬 같은 음식과 원재료, 가공식품까지 들어 있어요.",
+   "음식 이름으로 검색하면 <b>100g당 열량과 탄수화물·단백질·지방</b> 등을 볼 수 있어요. 검색은 ‘고구마, 찐것’처럼 재료와 조리법을 쉼표로 쓰면 잘 찾아져요.",
+   "이 앱 음식 목록의 값도 이 DB의 100g당 값을 1회 양으로 계산한 거예요. 목록에 없는 음식은 아래 링크에서 찾아 영양 탭 ‘직접 입력’에 적으세요. 포장 제품은 뒷면 성분표가 가장 정확해요.",
+   "<a href=\"https://various.foodsafetykorea.go.kr/nutrient/\" target=\"_blank\" rel=\"noopener\">식품영양성분 DB에서 찾기 ↗</a>"],
+  "영양 탭 오늘 먹은 것"),
  ("keto","키토제닉 식단","Ketogenic Diet",
   ["탄수화물을 하루 총열량의 5–10% 정도로 아주 적게 먹고, 지방을 많이(65–75%) 먹는 식단이에요.",
    "탄수화물이 부족하면 몸이 지방에서 ‘케톤’을 만들어 연료로 써요. 적응 기간(2–4주)에는 고강도 운동 수행이 떨어질 수 있어요."],
@@ -255,7 +261,7 @@ G = [
 ]),
 ]
 keys=[e[0] for g in G for e in g[1]]
-need="lean bulk mu_chest mu_back mu_shoulders mu_biceps mu_triceps mu_forearms mu_quads mu_hamstrings mu_adductors mu_glutes mu_calves mu_abs rir rpe 1rm rm rmf volume hyper joint inbody smm bf lbm bmi ffmi ace bmr tdee act mifflin katch macro keto carni ea reds hrmax rhr hrr karvonen tanaka zone bpm vo2 lt mito interval glyco ketoflu usage pace finish renew consult".split()
+need="lean bulk fooddb mu_chest mu_back mu_shoulders mu_biceps mu_triceps mu_forearms mu_quads mu_hamstrings mu_adductors mu_glutes mu_calves mu_abs rir rpe 1rm rm rmf volume hyper joint inbody smm bf lbm bmi ffmi ace bmr tdee act mifflin katch macro keto carni ea reds hrmax rhr hrr karvonen tanaka zone bpm vo2 lt mito interval glyco ketoflu usage pace finish renew consult".split()
 assert sorted(keys)==sorted(need),(set(need)-set(keys),set(keys)-set(need))
 toc=''.join(f'<li><a href="#g{i}">{n}</a></li>' for i,(n,_) in enumerate(G))
 body=''

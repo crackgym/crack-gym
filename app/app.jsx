@@ -1145,6 +1145,7 @@ function Card({ title, right, children, onClick, tone }) {
 }
 /* ───────── 용어 말풍선 ─────────
    회원이 모를 수 있는 용어·약자: 누르면 짧은 설명이 뜨고, 다시 누르면 닫힘. 끝에 용어집(guide/glossary.html#키) 링크 */
+const FOODDB_URL = "https://various.foodsafetykorea.go.kr/nutrient/";
 const TERMS = {
   rir: { t: "RIR (남은 반복 수)", d: "세트를 마쳤을 때 몇 번 더 할 수 있었는지를 적는 숫자예요. RIR 2면 2회 더 할 힘이 남았다는 뜻이에요." },
   rpe: { t: "RPE (운동 자각도)", d: "지금 운동이 얼마나 힘든지를 1(아주 편함)부터 10(최대)까지 매긴 점수예요." },
@@ -1202,6 +1203,7 @@ const TERMS = {
   mu_abs: { t: "복근 (복직근·복사근)", d: "배 앞쪽과 옆쪽 근육이에요. 몸통을 굽히고 버틸 때 써요(크런치·플랭크)." },
   lean: { t: "린매스업", d: "체지방은 거의 늘리지 않으면서 근육을 천천히 늘리는 방법이에요. 하루 소비 열량보다 조금(약 5%)만 더 먹고 근력운동을 꾸준히 해요." },
   bulk: { t: "벌크업", d: "근육을 빨리 늘리려고 하루 소비 열량보다 넉넉히(약 15%) 더 먹는 방법이에요. 근육과 함께 체지방도 어느 정도 늘어요." },
+  fooddb: { t: "식품영양성분 DB", d: "식품의약품안전처(식약처)가 운영하는 국내 음식 영양성분 자료예요. 음식 이름으로 검색하면 100g당 열량과 탄수화물·단백질·지방을 볼 수 있어요. 목록에 없는 음식은 여기서 찾아 직접 입력하세요.", url: FOODDB_URL, urlText: "DB에서 음식 찾기 ↗" },
   ketoflu: { t: "키토 플루", d: "키토제닉 식단 초기에 생기는 두통·피로·무기력 같은 증상이에요. 물과 전해질을 챙기면 줄어요." },
 };
 /* 문자열 속 용어 자동 표시: 긴 것부터, 문자열마다 용어당 첫 번째만 */
@@ -1212,7 +1214,7 @@ const TERM_TOKENS = [
   ["에너지 가용성", "ea"], ["안정시 심박", "rhr"], ["여유심박", "hrr"], ["최대심박수", "hrmax"], ["최대심박", "hrmax"], ["활동계수", "act"],
   ["골격근량", "smm"], ["골격근", "smm"], ["체지방률", "bf"], ["체지방", "bf"], ["제지방량", "lbm"], ["제지방", "lbm"], ["젖산역치", "lt"], ["미토콘드리아", "mito"],
   ["인터벌", "interval"], ["해당과정", "glyco"], ["키토 플루", "ketoflu"], ["키토제닉", "keto"], ["카니보어", "carni"], ["탄단지", "macro"],
-  ["린매스업", "lean"], ["벌크업", "bulk"], ["대퇴사두", "mu_quads"], ["햄스트링", "mu_hamstrings"],
+  ["린매스업", "lean"], ["벌크업", "bulk"], ["식품영양성분 DB", "fooddb"], ["대퇴사두", "mu_quads"], ["햄스트링", "mu_hamstrings"],
     ["상담 요청서", "consult"], ["상담 요청", "consult"], ["볼륨", "volume"], ["심박 존", "zone"], ["인바디", "inbody"], ["근비대", "hyper"], ["근지구력", "hyper"], ["다관절", "joint"], ["단관절", "joint"],
 ];
 const TERM_RE = new RegExp("(^|[^A-Za-z0-9])(" + TERM_TOKENS.map(([w]) => w.replace(/[-]/g, "\\-")).join("|") + ")(?![A-Za-z])", "g");
@@ -1275,6 +1277,7 @@ function Term({ k, children }) {
       <div ref={pop} className="termpop" role="dialog" aria-label={info.t} onClick={(e) => e.stopPropagation()}
         style={{ left: pos.left, width: pos.w, top: pos.top ?? "auto", bottom: pos.bottom ?? "auto" }}>
         <b>{info.t}</b>{k.startsWith("mu_") && MUSCLES[k.slice(3)] && <BodyMap small on={k.slice(3)} fill={{ [k.slice(3)]: "var(--gold)" }} />}<p>{info.d}</p>
+        {info.url && <a className="termurl" href={info.url} target="_blank" rel="noopener" onClick={() => setPos(null)}>{info.urlText}</a>}
         <a href={webUrl("guide/glossary.html#" + k)} onClick={(e) => { e.preventDefault(); setPos(null); openDoc("guide/glossary.html#" + k); }}>자세한 설명 보기 ›</a>
       </div>, document.body)}
   </>);
@@ -2286,13 +2289,30 @@ function MealLog({ d, e }) {
   const [q, setQ] = useState("");
   const [f, setF] = useState(null); // 추가할 음식 (고른 뒤 숫자 고치기)
   const [save, setSave] = useState(false);
+  const [share, setShare] = useState(true); // 직접 입력한 음식을 다른 회원과 공유 (이름은 안 보임)
+  const [shared, setShared] = useState([]); // 다른 회원이 공유한 음식 (2명 이상 쓴 것)
+  const [reported, setReported] = useState(false);
+  const canShare = !!srv && canEdit;
+  useEffect(() => {
+    if (!canShare || !q.trim()) { setShared([]); return; }
+    let live = true;
+    const t = setTimeout(() => {
+      srv.sb.rpc("search_shared_foods", { q: q.trim() }).then(({ data, error }) => {
+        if (live) setShared(error || !data ? [] : data.map((x) => ({ id: "sh" + x.id, sid: x.id, shared: true, users: x.users, name: x.name, unit: x.unit, kcal: +x.kcal, carb: +x.carb, protein: +x.protein, fat: +x.fat })));
+      }, () => live && setShared([])); // 공유 표가 아직 없는 서버(schema.sql 재실행 전)면 빈 목록
+    }, 250);
+    return () => { live = false; clearTimeout(t); };
+  }, [q, canShare]);
   const list = mealsOn(db, m.id, day);
   const sum = mealSum(list);
   const myFoods = m.myFoods || [];
   const all = [...myFoods.map((x) => ({ ...x, mine: true })), ...FOODS];
-  const hits = q.trim() ? all.filter((x) => x.name.replace(/\s/g, "").includes(q.replace(/\s/g, ""))).slice(0, 8) : [];
-  const pick = (x) => { setF({ foodId: x.mine ? null : x.id, name: x.name, unit: x.unit, base: x, amount: 1, kcal: x.kcal, carb: x.carb, protein: x.protein, fat: x.fat }); setQ(""); setSave(false); };
-  const own = () => { setF({ foodId: null, name: q.trim(), unit: "", base: null, amount: 1, kcal: "", carb: "", protein: "", fat: "" }); setQ(""); setSave(true); };
+  const nk = (n) => n.replace(/\s/g, "").toLowerCase();
+  const local = q.trim() ? all.filter((x) => nk(x.name).includes(nk(q))).slice(0, 8) : [];
+  const hits = [...local, ...shared.filter((x) => !local.some((y) => nk(y.name) === nk(x.name))).slice(0, 5)];
+  const pick = (x) => { setF({ foodId: x.mine || x.shared ? null : x.id, name: x.name, unit: x.unit, base: x, amount: 1, kcal: x.kcal, carb: x.carb, protein: x.protein, fat: x.fat }); setQ(""); setSave(false); setReported(false); };
+  const own = () => { setF({ foodId: null, name: q.trim(), unit: "", base: null, amount: 1, kcal: "", carb: "", protein: "", fat: "" }); setQ(""); setSave(true); setShare(true); };
+  const report = async (sid) => { let error; try { ({ error } = await srv.sb.rpc("report_shared_food", { fid: sid })); } catch (er) { error = er; } if (error) alertMsg(errMsg(error)); else setReported(true); };
   const setAmt = (a) => setF((x) => (x.base ? { ...x, amount: a, kcal: r1(x.base.kcal * a), carb: r1(x.base.carb * a), protein: r1(x.base.protein * a), fat: r1(x.base.fat * a) } : { ...x, amount: a }));
   const add = () => {
     if (!f || !f.name.trim() || !(+f.kcal >= 0)) return;
@@ -2301,6 +2321,8 @@ function MealLog({ d, e }) {
       x.meals = [...(x.meals || []), row];
       if (save && !f.base) x.members = x.members.map((mm) => (mm.id !== m.id ? mm : { ...mm, myFoods: [{ id: "my" + uid(), name: row.name, unit: row.unit || "1회", kcal: row.kcal / row.amount, carb: row.carb / row.amount, protein: row.protein / row.amount, fat: row.fat / row.amount }, ...(mm.myFoods || []).filter((y) => y.name !== row.name)].slice(0, 30) }));
     });
+    if (canShare && f.base && f.base.shared) srv.sb.rpc("use_shared_food", { fid: f.base.sid }).then(() => {}, () => {});
+    if (canShare && !f.base && share) srv.sb.rpc("share_food", { p_name: row.name, p_unit: row.unit || "1회", p_kcal: row.kcal / row.amount, p_carb: row.carb / row.amount, p_protein: row.protein / row.amount, p_fat: row.fat / row.amount }).then(() => {}, () => {});
     setF(null);
   };
   const del = (id) => update((x) => { x.meals = (x.meals || []).filter((y) => y.id !== id); });
@@ -2330,16 +2352,21 @@ function MealLog({ d, e }) {
         {!f ? <>
           <input id="food-q" placeholder="음식 찾기 (예: 닭가슴살, 김밥)" value={q} onChange={(ev) => setQ(ev.target.value)} />
           {q.trim() && <div className="food-hits" id="food-hits">
-            {hits.map((x) => <button key={(x.mine ? "m" : "") + x.id} type="button" className="food-hit" onClick={() => pick(x)}><span className="grow">{x.mine ? "★ " : ""}{x.name} <small className="muted">{x.unit}{x.est ? " · 대표값" : ""}</small></span><span className="num small">{fmt(x.kcal)}kcal</span></button>)}
-            <button type="button" className="food-hit own" id="food-own" onClick={own}>+ ‘{q.trim()}’ 직접 입력 (포장지 숫자 보고)</button>
+            {hits.map((x) => <button key={(x.mine ? "m" : "") + x.id} type="button" className="food-hit" onClick={() => pick(x)}><span className="grow">{x.mine ? "★ " : ""}{x.name} <small className="muted">{x.unit}{x.est ? " · 대표값" : ""}{x.shared ? ` · 회원 입력 ${x.users}명` : ""}</small></span><span className="num small">{fmt(x.kcal)}kcal</span></button>)}
+            <button type="button" className="food-hit own" id="food-own" onClick={own}>+ ‘{q.trim()}’ 직접 입력 (성분표 보고)</button>
           </div>}
-          <p className="small muted" id="food-src">음식 목록의 값은 식약처 식품영양성분 DB의 100g당 값을 1회 양으로 계산한 거예요(‘대표값’ 표시는 DB에 맞는 항목이 없어 평균으로 넣은 것). 제품마다 다르니 포장지가 있으면 숫자를 고쳐 적어요.</p>
+          <div className="small muted stack tight" id="food-src">
+            <p>제시되는 음식의 영양성분과 칼로리는 제품마다 차이가 있을 수 있어요. 포장 제품은 뒷면 성분표를 참고해 직접 입력하거나, 고른 뒤 숫자를 고칠 수 있어요.</p>
+            <p>목록의 값은 <Term k="fooddb">식약처 식품영양성분 DB</Term>의 100g당 값을 1회 양으로 계산한 거예요(‘대표값’은 DB에 맞는 항목이 없어 평균으로 넣은 것). 목록에 없는 음식은 DB에서 찾아 직접 입력해요. <a id="fooddb-link" href={FOODDB_URL} target="_blank" rel="noopener">식품영양성분 DB에서 찾기 ↗</a></p>
+          </div>
         </> : <div className="stack tight" id="food-form">
           <div className="row between"><b>{f.base ? f.name : "직접 입력"}</b><button className="btn ghost small" onClick={() => setF(null)}>취소</button></div>
           {!f.base && <Field label="음식 이름"><input id="fd-name" value={f.name} onChange={(ev) => setF({ ...f, name: ev.target.value })} /></Field>}
           {f.base && <Field label={`먹은 양 (1회 = ${f.unit})`}><Seg value={f.amount} options={AMOUNTS.map((a) => [a, a === 1 ? "1회" : a + "배"])} onChange={setAmt} small /></Field>}
           <div className="form cols4">{num("kcal", "열량 kcal")}{num("carb", "탄수화물 g")}{num("protein", "단백질 g")}{num("fat", "지방 g")}</div>
           {!f.base && <label className="row small"><input type="checkbox" checked={save} onChange={(ev) => setSave(ev.target.checked)} /> 내 음식에 저장 (다음에 검색하면 ★로 나와요)</label>}
+          {!f.base && canShare && <label className="row small"><input id="fd-share" type="checkbox" checked={share} onChange={(ev) => setShare(ev.target.checked)} /> 다른 회원과 공유 (이름은 안 보이고, 2명 이상 쓰면 검색에 나와요)</label>}
+          {f.base && f.base.shared && <p className="small muted" id="fd-shared">다른 회원이 입력한 값이에요({f.base.users}명이 씀). {reported ? <span id="fd-reported">신고했어요. 3명이 신고하면 목록에서 숨겨져요.</span> : <button type="button" className="linkbtn" id="fd-report" onClick={() => report(f.base.sid)}>값이 이상해요 · 신고</button>}</p>}
           <button className="btn" id="food-add" onClick={add} disabled={!f.name.trim() || f.kcal === ""}>{SLOTS.find(([k]) => k === slot)[1]}에 추가</button>
         </div>}
       </div> : <p className="small muted" id="meal-ro">식단은 회원이 직접 적어요. 강사는 보기만 할 수 있어요.</p>}
@@ -3738,8 +3765,24 @@ function MasterTab() {
         </li>; })}</ul>
         <p className="small muted">회원은 구독료 없이 모든 기능을 무료로 써요.</p>
       </Card>
+      <SharedFoodReports />
     </div>
   );
+}
+/* 마스터: 회원이 공유한 음식 중 신고된 것 (지우기·되살리기) */
+function SharedFoodReports() {
+  const { srv } = useStore();
+  const [rows, setRows] = useState(null), [busy, setBusy] = useState(false);
+  const load = () => srv.sb.rpc("reported_shared_foods").then(({ data, error }) => setRows(error ? [] : data || []), () => setRows([]));
+  useEffect(() => { load(); }, []);
+  const act = async (id, a) => { setBusy(true); const { error } = await srv.sb.rpc("moderate_shared_food", { fid: id, act: a }); setBusy(false); if (error) alertMsg(errMsg(error)); else load(); };
+  return <Card title={`신고된 회원 음식 · ${rows ? rows.length : 0}개`} right={<button className="btn ghost small" id="ms-foods-reload" onClick={load}>새로고침</button>}>
+    {rows && rows.length ? <ul className="clist" id="ms-foods">{rows.map((r) => <li key={r.id} data-food={r.name}>
+      <span><b>{r.name}</b> <span className="small muted">{r.unit} · {fmt(+r.kcal)}kcal · 탄{fmt(+r.carb)} 단{fmt(+r.protein)} 지{fmt(+r.fat)} · {r.users}명 씀 · 신고 {r.reports}</span>{r.hidden && <span className="small warnc"> · 숨김</span>}</span>
+      <span className="row nowrap"><button className="btn ghost small" disabled={busy} onClick={() => act(r.id, "restore")}>되살리기</button><button className="btn small" disabled={busy} onClick={() => act(r.id, "delete")}>지우기</button></span>
+    </li>)}</ul> : <p className="small muted">신고된 음식이 없어요.</p>}
+    <p className="small muted">회원이 직접 입력해 공유한 음식은 2명 이상 쓰면 다른 회원 검색에 나와요. 3명이 신고하면 자동으로 숨겨져요.</p>
+  </Card>;
 }
 
 /* 홈 맨 위: 오늘 일정 · 확인할 요청 · 남은 과제 */
