@@ -294,6 +294,8 @@ td.nowrap{white-space:nowrap}
 #meal-avg7{margin-top:8px}.meal-list{margin-top:12px;display:flex;flex-direction:column;gap:10px}.meal-slot{border-top:1px solid var(--line);padding-top:8px}
 .meal-it{display:flex;align-items:center;gap:8px;padding:4px 0;flex-wrap:wrap}.meal-it .grow{flex:1 1 140px;min-width:0}.meal-it small{margin-left:4px}
 .meal-add{margin-top:12px;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:12px}
+#food-form label.row{flex-wrap:nowrap}#food-form input[type=checkbox]{flex:none;width:18px;min-height:0;margin:0}
+.food-src{font-weight:500;font-size:.86em;color:var(--gold)}.food-info{border:1px solid var(--line);border-radius:10px;padding:10px 12px}.food-info p{margin:4px 0 0}#food-form .cols3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .food-hits{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .food-hit{display:flex;align-items:center;gap:8px;padding:10px 12px;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;text-align:left;cursor:pointer}.food-hit:last-child{border-bottom:0}.food-hit .grow{flex:1;min-width:0}.food-hit.own{color:var(--gold)}
 .form.cols4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}@media(min-width:520px){.form.cols4{grid-template-columns:repeat(4,minmax(0,1fr))}}
@@ -2918,6 +2920,25 @@ function GoalBar({ label, v, goal, unit, id }) {
   if (!goal) return /* @__PURE__ */ React.createElement("div", { className: "gbar", "data-g": id }, /* @__PURE__ */ React.createElement("div", { className: "row between" }, /* @__PURE__ */ React.createElement("b", null, label), /* @__PURE__ */ React.createElement("span", { className: "num small" }, /* @__PURE__ */ React.createElement("b", null, fmt(v)), unit)));
   return /* @__PURE__ */ React.createElement("div", { className: "gbar", "data-g": id }, /* @__PURE__ */ React.createElement("div", { className: "row between" }, /* @__PURE__ */ React.createElement("b", null, label), /* @__PURE__ */ React.createElement("span", { className: "num small" }, /* @__PURE__ */ React.createElement("b", null, fmt(v)), " / ", fmt(goal), unit, " \xB7 ", /* @__PURE__ */ React.createElement("b", { className: p > 110 ? "warn" : "" }, p, "%"))), /* @__PURE__ */ React.createElement(Bar, { pct: Math.min(1, p / 100), color: p > 110 ? "var(--z5)" : p >= 90 ? "var(--ok)" : "var(--gold)" }));
 }
+const FOOD_RPC = {
+  search: (b) => ["find_shared_foods", { q: b.q }],
+  add: (b) => ["add_shared_food", { p_name: b.name, p_kind: b.kind, p_source: b.source, p_unit: b.unit, p_kcal: b.kcal, p_carb: b.carb, p_protein: b.protein, p_fat: b.fat, p_sugar: b.sugar, p_satfat: b.satfat, p_sodium: b.sodium }],
+  use: (b) => ["use_shared_food", { fid: b.id }],
+  report: (b) => ["report_shared_food", { fid: b.id }],
+  remove: (b) => ["remove_shared_food", { fid: b.id }]
+};
+async function foodCall(sb, action, body) {
+  try {
+    const { data, error } = await sb.rpc(...FOOD_RPC[action](body));
+    return error ? { error: String(error.message || "") } : { data };
+  } catch (e) {
+    return { error: "link_down" };
+  }
+}
+const FOOD_KINDS = [["brand", "\uC81C\uD488"], ["restaurant", "\uC2DD\uB2F9"], ["home", "\uC9D1\uBC25"], ["etc", "\uAE30\uD0C0"]];
+const FOOD_SRC = { brand: ["\uBE0C\uB79C\uB4DC (\uC608: \uC624\uB69C\uAE30, \uD558\uB9BC)", "\uBE0C\uB79C\uB4DC"], restaurant: ["\uC2DD\uB2F9\xB7\uBC30\uB2EC \uC774\uB984 (\uC608: \uD55C\uC1A5)", "\uC2DD\uB2F9 \uC774\uB984"], home: ["\uC124\uBA85 (\uC120\uD0DD)", ""], etc: ["\uCD9C\uCC98 (\uC120\uD0DD)", ""] };
+const foodErr = (e) => /too_many/.test(e) ? "\uD558\uB8E8\uC5D0 30\uAC1C\uAE4C\uC9C0 \uC62C\uB9B4 \uC218 \uC788\uC5B4\uC694. \uB0B4\uC77C \uB2E4\uC2DC \uC62C\uB824 \uC8FC\uC138\uC694." : /food_hidden/.test(e) ? "\uC2E0\uACE0\uB85C \uC228\uACA8\uC9C4 \uC74C\uC2DD\uACFC \uB611\uAC19\uC544\uC11C \uC62C\uB9B4 \uC218 \uC5C6\uC5B4\uC694. \uC22B\uC790\uB97C \uD655\uC778\uD574 \uC8FC\uC138\uC694." : "\uC74C\uC2DD\uC744 \uC11C\uBC84\uC5D0 \uC62C\uB9AC\uC9C0 \uBABB\uD588\uC5B4\uC694. \uC7A0\uC2DC \uB4A4 \uB2E4\uC2DC \uD574 \uC8FC\uC138\uC694.";
+const srcText = (x) => x.source || (FOOD_KINDS.find(([k]) => k === x.kind) || [])[1] || "";
 function MealLog({ d, e }) {
   const { db, update, srv } = useStore();
   const m = d.m;
@@ -2930,21 +2951,27 @@ function MealLog({ d, e }) {
   const [q, setQ] = useState("");
   const [f, setF] = useState(null);
   const [save, setSave] = useState(false);
-  const [share, setShare] = useState(true);
+  const [share, setShare] = useState(false);
   const [shared, setShared] = useState([]);
-  const [reported, setReported] = useState(false);
+  const [linked, setLinked] = useState(false);
+  const [reported, setReported] = useState("");
+  const [msg, setMsg] = useState(null), [busy, setBusy] = useState(false);
   const canShare = !!srv && canEdit;
+  const ask = async (text) => {
+    const r = await foodCall(srv.sb, "search", { q: text });
+    return Array.isArray(r.data) ? r.data : null;
+  };
   useEffect(() => {
-    if (!canShare || !q.trim()) {
-      setShared([]);
-      return;
-    }
+    setShared([]);
+    if (!canShare || !q.trim()) return;
     let live = true;
-    const t = setTimeout(() => {
-      srv.sb.rpc("search_shared_foods", { q: q.trim() }).then(({ data, error }) => {
-        if (live) setShared(error || !data ? [] : data.map((x) => ({ id: "sh" + x.id, sid: x.id, shared: true, users: x.users, name: x.name, unit: x.unit, kcal: +x.kcal, carb: +x.carb, protein: +x.protein, fat: +x.fat })));
-      }, () => live && setShared([]));
-    }, 250);
+    const t = setTimeout(async () => {
+      const rows = await ask(q.trim());
+      if (!live) return;
+      setLinked(!!rows);
+      const n = (v) => v == null ? null : +v;
+      setShared((rows || []).map((x) => ({ id: "sh" + x.id, sid: x.id, shared: true, own: x.mine, users: x.users, name: x.name, unit: x.unit, kind: x.kind, source: x.source, kcal: +x.kcal, carb: +x.carb, protein: +x.protein, fat: +x.fat, sugar: n(x.sugar), satfat: n(x.satfat), sodium: n(x.sodium) })));
+    }, 300);
     return () => {
       live = false;
       clearTimeout(t);
@@ -2954,45 +2981,67 @@ function MealLog({ d, e }) {
   const sum = mealSum(list);
   const myFoods = m.myFoods || [];
   const all = [...myFoods.map((x) => ({ ...x, mine: true })), ...FOODS];
-  const nk = (n) => n.replace(/\s/g, "").toLowerCase();
-  const local = q.trim() ? all.filter((x) => nk(x.name).includes(nk(q))).slice(0, 8) : [];
-  const hits = [...local, ...shared.filter((x) => !local.some((y) => nk(y.name) === nk(x.name))).slice(0, 5)];
-  const pick = (x) => {
-    setF({ foodId: x.mine || x.shared ? null : x.id, name: x.name, unit: x.unit, base: x, amount: 1, kcal: x.kcal, carb: x.carb, protein: x.protein, fat: x.fat });
+  const nk = (n) => (n || "").replace(/\s/g, "").toLowerCase();
+  const has = (x) => {
+    const t = nk(x.source) + nk(x.name);
+    return t.includes(nk(q)) || q.trim().split(/\s+/).every((w) => t.includes(nk(w)));
+  };
+  const local = q.trim() ? all.filter(has).slice(0, 8) : [];
+  const hits = [...local, ...shared.filter((x) => !local.some((y) => nk(y.name) === nk(x.name) && (y.mine ? nk(y.source) === nk(x.source) && Math.abs(y.kcal - x.kcal) <= 1 : !x.source))).slice(0, 12)];
+  const label = (x) => x.source ? `${x.name} (${x.source})` : x.name;
+  const open = () => {
+    setReported("");
+    setShare(false);
+    setMsg(null);
     setQ("");
+  };
+  const pick = (x) => {
+    open();
+    setF({ foodId: x.mine || x.shared ? null : x.id, name: label(x), unit: x.unit, base: x, amount: 1, kcal: x.kcal, carb: x.carb, protein: x.protein, fat: x.fat });
     setSave(false);
-    setReported(false);
   };
   const own = () => {
-    setF({ foodId: null, name: q.trim(), unit: "", base: null, amount: 1, kcal: "", carb: "", protein: "", fat: "" });
-    setQ("");
+    setF({ own: true, foodId: null, name: q.trim(), unit: "", kind: "brand", source: "", base: null, amount: 1, kcal: "", carb: "", protein: "", fat: "", sugar: "", satfat: "", sodium: "" });
+    open();
     setSave(true);
-    setShare(true);
+    if (canShare && !linked) ask("\uD655\uC778").then((r) => setLinked(!!r));
   };
-  const report = async (sid) => {
-    let error;
-    try {
-      ({ error } = await srv.sb.rpc("report_shared_food", { fid: sid }));
-    } catch (er) {
-      error = er;
+  const report = async (sid) => setReported((await foodCall(srv.sb, "report", { id: sid })).error ? "fail" : "ok");
+  const removeMine = async (sid) => {
+    setBusy(true);
+    const r = await foodCall(srv.sb, "remove", { id: sid });
+    setBusy(false);
+    if (r.error) setReported("rmfail");
+    else {
+      setF(null);
+      setMsg({ t: "\uC62C\uB9B0 \uC74C\uC2DD\uC744 \uC9C0\uC6E0\uC5B4\uC694. \uC774\uBBF8 \uC2DD\uB2E8\uC5D0 \uC801\uC740 \uAE30\uB85D\uC740 \uADF8\uB300\uB85C \uB0A8\uC544\uC694." });
     }
-    if (error) alertMsg(errMsg(error));
-    else setReported(true);
   };
-  const setAmt = (a) => setF((x) => x.base ? { ...x, amount: a, kcal: r1(x.base.kcal * a), carb: r1(x.base.carb * a), protein: r1(x.base.protein * a), fat: r1(x.base.fat * a) } : { ...x, amount: a });
+  const upload = async (x) => {
+    const r = await foodCall(srv.sb, "add", { name: x.name.trim(), kind: x.kind, source: x.source.trim(), unit: x.unit.trim(), kcal: +x.kcal || 0, carb: +x.carb || 0, protein: +x.protein || 0, fat: +x.fat || 0, sugar: x.sugar === "" ? null : +x.sugar, satfat: x.satfat === "" ? null : +x.satfat, sodium: x.sodium === "" ? null : +x.sodium });
+    return r.error ? { bad: true, t: foodErr(r.error) } : { t: "\uC131\uBD84\uD45C\uB97C \uC62C\uB838\uC5B4\uC694. \uC774\uC81C \uB2E4\uB978 \uD68C\uC6D0\uB3C4 \uAC80\uC0C9\uD574\uC11C \uC4F8 \uC218 \uC788\uC5B4\uC694." };
+  };
+  const needSrc = f && f.own && (f.kind === "brand" || f.kind === "restaurant") && !f.source.trim();
+  const missing = !f || !f.own || !share ? "" : !f.unit.trim() ? "1\uD68C \uC591\uC744 \uC801\uC5B4 \uC8FC\uC138\uC694 (\uC608: 1\uBD09 120g)." : needSrc ? `${FOOD_SRC[f.kind][1]}\uC744 \uC801\uC5B4 \uC8FC\uC138\uC694.`.replace("\uBE0C\uB79C\uB4DC\uC744", "\uBE0C\uB79C\uB4DC\uB97C") : "";
+  const uploadOnly = async () => {
+    setBusy(true);
+    const r = await upload(f);
+    setBusy(false);
+    setMsg(r);
+    if (!r.bad) setF(null);
+  };
+  const setAmt = (a) => setF((x) => x.base && !x.own ? { ...x, amount: a, kcal: r1(x.base.kcal * a), carb: r1(x.base.carb * a), protein: r1(x.base.protein * a), fat: r1(x.base.fat * a) } : { ...x, amount: a });
   const add = () => {
     if (!f || !f.name.trim() || !(+f.kcal >= 0)) return;
-    const row = { id: "f" + uid(), memberId: m.id, date: day, slot, name: f.name.trim(), amount: +f.amount || 1, unit: f.unit || "", kcal: +f.kcal || 0, carb: +f.carb || 0, protein: +f.protein || 0, fat: +f.fat || 0, foodId: f.foodId };
+    const k = f.own ? +f.amount || 1 : 1, v = (n) => f.own ? r1((+f[n] || 0) * k) : +f[n] || 0;
+    const row = { id: "f" + uid(), memberId: m.id, date: day, slot, name: f.own ? label({ name: f.name.trim(), source: f.source.trim() }) : f.name.trim(), amount: +f.amount || 1, unit: f.unit.trim ? f.unit.trim() : "", kcal: v("kcal"), carb: v("carb"), protein: v("protein"), fat: v("fat"), foodId: f.foodId };
     update((x) => {
       x.meals = [...x.meals || [], row];
-      if (save && !f.base) x.members = x.members.map((mm) => mm.id !== m.id ? mm : { ...mm, myFoods: [{ id: "my" + uid(), name: row.name, unit: row.unit || "1\uD68C", kcal: row.kcal / row.amount, carb: row.carb / row.amount, protein: row.protein / row.amount, fat: row.fat / row.amount }, ...(mm.myFoods || []).filter((y) => y.name !== row.name)].slice(0, 30) });
+      if (save && !f.base) x.members = x.members.map((mm) => mm.id !== m.id ? mm : { ...mm, myFoods: [f.own ? { id: "my" + uid(), name: f.name.trim(), source: f.source.trim(), unit: row.unit || "1\uD68C", kcal: +f.kcal || 0, carb: +f.carb || 0, protein: +f.protein || 0, fat: +f.fat || 0 } : { id: "my" + uid(), name: row.name, unit: row.unit || "1\uD68C", kcal: row.kcal / row.amount, carb: row.carb / row.amount, protein: row.protein / row.amount, fat: row.fat / row.amount }, ...(mm.myFoods || []).filter((y) => label(y) !== row.name)].slice(0, 30) });
     });
-    if (canShare && f.base && f.base.shared) srv.sb.rpc("use_shared_food", { fid: f.base.sid }).then(() => {
-    }, () => {
-    });
-    if (canShare && !f.base && share) srv.sb.rpc("share_food", { p_name: row.name, p_unit: row.unit || "1\uD68C", p_kcal: row.kcal / row.amount, p_carb: row.carb / row.amount, p_protein: row.protein / row.amount, p_fat: row.fat / row.amount }).then(() => {
-    }, () => {
-    });
+    if (canShare && f.base && f.base.shared) foodCall(srv.sb, "use", { id: f.base.sid });
+    setMsg(null);
+    if (canShare && linked && f.own && share) upload(f).then((r) => setMsg({ ...r, t: r.bad ? "\uC2DD\uB2E8\uC5D0\uB294 \uC801\uC5C8\uC5B4\uC694. " + r.t : r.t }));
     setF(null);
   };
   const del = (id) => update((x) => {
@@ -3000,13 +3049,13 @@ function MealLog({ d, e }) {
   });
   const days7 = Array.from({ length: 7 }, (_, i) => addDays(todayISO(), -1 - i)).map((dd) => mealSum(mealsOn(db, m.id, dd))).filter((x) => x.kcal > 0);
   const avg7 = days7.length && e ? pctOf(days7.reduce((a, x) => a + x.kcal, 0) / days7.length, e.target) : null;
-  const num = (k, label) => /* @__PURE__ */ React.createElement(Field, { label }, /* @__PURE__ */ React.createElement("input", { id: "fd-" + k, type: "number", inputMode: "decimal", value: f[k], onChange: (ev) => setF({ ...f, [k]: ev.target.value, base: null }) }));
+  const num = (k, label2) => /* @__PURE__ */ React.createElement(Field, { label: label2 }, /* @__PURE__ */ React.createElement("input", { id: "fd-" + k, type: "number", inputMode: "decimal", value: f[k], onChange: (ev) => setF({ ...f, [k]: ev.target.value, base: null }) }));
   return /* @__PURE__ */ React.createElement(Card, { title: day === todayISO() ? "\uC624\uB298 \uBA39\uC740 \uAC83" : `${mdText(day)} \uBA39\uC740 \uAC83`, right: /* @__PURE__ */ React.createElement("div", { className: "row nowrap" }, /* @__PURE__ */ React.createElement("button", { className: "btn ghost small", "aria-label": "\uC774\uC804 \uB0A0", onClick: () => setDay(addDays(day, -1)) }, "\u2039"), day !== todayISO() && /* @__PURE__ */ React.createElement("button", { className: "btn ghost small", onClick: () => setDay(todayISO()) }, "\uC624\uB298"), /* @__PURE__ */ React.createElement("button", { className: "btn ghost small", "aria-label": "\uB2E4\uC74C \uB0A0", disabled: day >= todayISO(), onClick: () => setDay(addDays(day, 1)) }, "\u203A")), tone: "feature" }, /* @__PURE__ */ React.createElement("div", { id: "meal-goal", className: "stack tight" }, /* @__PURE__ */ React.createElement(GoalBar, { id: "kcal", label: "\uC5F4\uB7C9", v: sum.kcal, goal: e && e.target, unit: "kcal" }), /* @__PURE__ */ React.createElement(GoalBar, { id: "carb", label: "\uD0C4\uC218\uD654\uBB3C", v: sum.carb, goal: e && e.carb, unit: "g" }), /* @__PURE__ */ React.createElement(GoalBar, { id: "protein", label: "\uB2E8\uBC31\uC9C8", v: sum.protein, goal: e && e.protein, unit: "g" }), /* @__PURE__ */ React.createElement(GoalBar, { id: "fat", label: "\uC9C0\uBC29", v: sum.fat, goal: e && e.fat, unit: "g" }), !e && /* @__PURE__ */ React.createElement("p", { className: "small muted" }, "\uD0A4\xB7\uCCB4\uC911\uC744 \uC785\uB825\uD558\uBA74 \uBAA9\uD45C \uB300\uBE44 \uBA87 %\uC778\uC9C0 \uBCF4\uC5EC \uC918\uC694.")), avg7 != null && /* @__PURE__ */ React.createElement("p", { className: "small muted", id: "meal-avg7" }, "\uCD5C\uADFC 7\uC77C \uD3C9\uADE0(\uAE30\uB85D\uD55C ", days7.length, "\uC77C) \uBAA9\uD45C \uC5F4\uB7C9\uC758 ", /* @__PURE__ */ React.createElement("b", null, avg7, "%"), " \uBA39\uC5C8\uC5B4\uC694."), /* @__PURE__ */ React.createElement("div", { className: "meal-list", id: "meal-list" }, SLOTS.map(([k, l]) => {
     const L = list.filter((x) => x.slot === k);
     if (!L.length) return null;
     const t = mealSum(L);
     return /* @__PURE__ */ React.createElement("div", { key: k, className: "meal-slot" }, /* @__PURE__ */ React.createElement("div", { className: "row between" }, /* @__PURE__ */ React.createElement("b", null, l), /* @__PURE__ */ React.createElement("span", { className: "small muted num" }, fmt(t.kcal), "kcal")), L.map((x) => /* @__PURE__ */ React.createElement("div", { key: x.id, className: "meal-it", "data-meal": x.name }, /* @__PURE__ */ React.createElement("span", { className: "grow" }, x.name, /* @__PURE__ */ React.createElement("small", { className: "muted" }, " ", x.amount !== 1 ? `${x.amount}\xD7` : "", x.unit)), /* @__PURE__ */ React.createElement("span", { className: "num small" }, fmt(x.kcal), "kcal \xB7 \uD0C4", fmt(x.carb), " \uB2E8", fmt(x.protein), " \uC9C0", fmt(x.fat)), canEdit && /* @__PURE__ */ React.createElement("button", { className: "x", "aria-label": "\uBE7C\uAE30", onClick: () => del(x.id) }, "\xD7"))));
-  }), !list.length && /* @__PURE__ */ React.createElement("p", { className: "small muted" }, canEdit ? "\uC544\uC9C1 \uC801\uC740 \uC74C\uC2DD\uC774 \uC5C6\uC5B4\uC694. \uC544\uB798\uC5D0\uC11C \uBA39\uC740 \uC74C\uC2DD\uC744 \uCC3E\uC544 \uCD94\uAC00\uD558\uC138\uC694." : "\uC774 \uB0A0 \uD68C\uC6D0\uC774 \uC801\uC740 \uC2DD\uB2E8\uC774 \uC5C6\uC5B4\uC694.")), canEdit ? /* @__PURE__ */ React.createElement("div", { className: "meal-add", id: "meal-add" }, /* @__PURE__ */ React.createElement(Seg, { value: slot, options: SLOTS, onChange: setSlot, small: true }), !f ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("input", { id: "food-q", placeholder: "\uC74C\uC2DD \uCC3E\uAE30 (\uC608: \uB2ED\uAC00\uC2B4\uC0B4, \uAE40\uBC25)", value: q, onChange: (ev) => setQ(ev.target.value) }), q.trim() && /* @__PURE__ */ React.createElement("div", { className: "food-hits", id: "food-hits" }, hits.map((x) => /* @__PURE__ */ React.createElement("button", { key: (x.mine ? "m" : "") + x.id, type: "button", className: "food-hit", onClick: () => pick(x) }, /* @__PURE__ */ React.createElement("span", { className: "grow" }, x.mine ? "\u2605 " : "", x.name, " ", /* @__PURE__ */ React.createElement("small", { className: "muted" }, x.unit, x.est ? " \xB7 \uB300\uD45C\uAC12" : "", x.shared ? ` \xB7 \uD68C\uC6D0 \uC785\uB825 ${x.users}\uBA85` : "")), /* @__PURE__ */ React.createElement("span", { className: "num small" }, fmt(x.kcal), "kcal"))), /* @__PURE__ */ React.createElement("button", { type: "button", className: "food-hit own", id: "food-own", onClick: own }, "+ \u2018", q.trim(), "\u2019 \uC9C1\uC811 \uC785\uB825 (\uC131\uBD84\uD45C \uBCF4\uACE0)")), /* @__PURE__ */ React.createElement("div", { className: "small muted stack tight", id: "food-src" }, /* @__PURE__ */ React.createElement("p", null, "\uC81C\uC2DC\uB418\uB294 \uC74C\uC2DD\uC758 \uC601\uC591\uC131\uBD84\uACFC \uCE7C\uB85C\uB9AC\uB294 \uC81C\uD488\uB9C8\uB2E4 \uCC28\uC774\uAC00 \uC788\uC744 \uC218 \uC788\uC5B4\uC694. \uD3EC\uC7A5 \uC81C\uD488\uC740 \uB4B7\uBA74 \uC131\uBD84\uD45C\uB97C \uCC38\uACE0\uD574 \uC9C1\uC811 \uC785\uB825\uD558\uAC70\uB098, \uACE0\uB978 \uB4A4 \uC22B\uC790\uB97C \uACE0\uCE60 \uC218 \uC788\uC5B4\uC694."), /* @__PURE__ */ React.createElement("p", null, "\uBAA9\uB85D\uC758 \uAC12\uC740 ", /* @__PURE__ */ React.createElement(Term, { k: "fooddb" }, "\uC2DD\uC57D\uCC98 \uC2DD\uD488\uC601\uC591\uC131\uBD84 DB"), "\uC758 100g\uB2F9 \uAC12\uC744 1\uD68C \uC591\uC73C\uB85C \uACC4\uC0B0\uD55C \uAC70\uC608\uC694(\u2018\uB300\uD45C\uAC12\u2019\uC740 DB\uC5D0 \uB9DE\uB294 \uD56D\uBAA9\uC774 \uC5C6\uC5B4 \uD3C9\uADE0\uC73C\uB85C \uB123\uC740 \uAC83). \uBAA9\uB85D\uC5D0 \uC5C6\uB294 \uC74C\uC2DD\uC740 DB\uC5D0\uC11C \uCC3E\uC544 \uC9C1\uC811 \uC785\uB825\uD574\uC694. ", /* @__PURE__ */ React.createElement("a", { id: "fooddb-link", href: FOODDB_URL, target: "_blank", rel: "noopener" }, "\uC2DD\uD488\uC601\uC591\uC131\uBD84 DB\uC5D0\uC11C \uCC3E\uAE30 \u2197")))) : /* @__PURE__ */ React.createElement("div", { className: "stack tight", id: "food-form" }, /* @__PURE__ */ React.createElement("div", { className: "row between" }, /* @__PURE__ */ React.createElement("b", null, f.base ? f.name : "\uC9C1\uC811 \uC785\uB825"), /* @__PURE__ */ React.createElement("button", { className: "btn ghost small", onClick: () => setF(null) }, "\uCDE8\uC18C")), !f.base && /* @__PURE__ */ React.createElement(Field, { label: "\uC74C\uC2DD \uC774\uB984" }, /* @__PURE__ */ React.createElement("input", { id: "fd-name", value: f.name, onChange: (ev) => setF({ ...f, name: ev.target.value }) })), f.base && /* @__PURE__ */ React.createElement(Field, { label: `\uBA39\uC740 \uC591 (1\uD68C = ${f.unit})` }, /* @__PURE__ */ React.createElement(Seg, { value: f.amount, options: AMOUNTS.map((a) => [a, a === 1 ? "1\uD68C" : a + "\uBC30"]), onChange: setAmt, small: true })), /* @__PURE__ */ React.createElement("div", { className: "form cols4" }, num("kcal", "\uC5F4\uB7C9 kcal"), num("carb", "\uD0C4\uC218\uD654\uBB3C g"), num("protein", "\uB2E8\uBC31\uC9C8 g"), num("fat", "\uC9C0\uBC29 g")), !f.base && /* @__PURE__ */ React.createElement("label", { className: "row small" }, /* @__PURE__ */ React.createElement("input", { type: "checkbox", checked: save, onChange: (ev) => setSave(ev.target.checked) }), " \uB0B4 \uC74C\uC2DD\uC5D0 \uC800\uC7A5 (\uB2E4\uC74C\uC5D0 \uAC80\uC0C9\uD558\uBA74 \u2605\uB85C \uB098\uC640\uC694)"), !f.base && canShare && /* @__PURE__ */ React.createElement("label", { className: "row small" }, /* @__PURE__ */ React.createElement("input", { id: "fd-share", type: "checkbox", checked: share, onChange: (ev) => setShare(ev.target.checked) }), " Crack GYM\xB7TEMPT PT \uD68C\uC6D0\uACFC \uACF5\uC720 (\uC774\uB984\uC740 \uC548 \uBCF4\uC774\uACE0, 2\uBA85 \uC774\uC0C1 \uC4F0\uBA74 \uAC80\uC0C9\uC5D0 \uB098\uC640\uC694)"), f.base && f.base.shared && /* @__PURE__ */ React.createElement("p", { className: "small muted", id: "fd-shared" }, "Crack GYM\xB7TEMPT PT \uD68C\uC6D0\uC774 \uC785\uB825\uD55C \uAC12\uC774\uC5D0\uC694(", f.base.users, "\uBA85\uC774 \uC500). ", reported ? /* @__PURE__ */ React.createElement("span", { id: "fd-reported" }, "\uC2E0\uACE0\uD588\uC5B4\uC694. 3\uBA85\uC774 \uC2E0\uACE0\uD558\uBA74 \uBAA9\uB85D\uC5D0\uC11C \uC228\uACA8\uC838\uC694.") : /* @__PURE__ */ React.createElement("button", { type: "button", className: "linkbtn", id: "fd-report", onClick: () => report(f.base.sid) }, "\uAC12\uC774 \uC774\uC0C1\uD574\uC694 \xB7 \uC2E0\uACE0")), /* @__PURE__ */ React.createElement("button", { className: "btn", id: "food-add", onClick: add, disabled: !f.name.trim() || f.kcal === "" }, SLOTS.find(([k]) => k === slot)[1], "\uC5D0 \uCD94\uAC00"))) : /* @__PURE__ */ React.createElement("p", { className: "small muted", id: "meal-ro" }, "\uC2DD\uB2E8\uC740 \uD68C\uC6D0\uC774 \uC9C1\uC811 \uC801\uC5B4\uC694. \uAC15\uC0AC\uB294 \uBCF4\uAE30\uB9CC \uD560 \uC218 \uC788\uC5B4\uC694."));
+  }), !list.length && /* @__PURE__ */ React.createElement("p", { className: "small muted" }, canEdit ? "\uC544\uC9C1 \uC801\uC740 \uC74C\uC2DD\uC774 \uC5C6\uC5B4\uC694. \uC544\uB798\uC5D0\uC11C \uBA39\uC740 \uC74C\uC2DD\uC744 \uCC3E\uC544 \uCD94\uAC00\uD558\uC138\uC694." : "\uC774 \uB0A0 \uD68C\uC6D0\uC774 \uC801\uC740 \uC2DD\uB2E8\uC774 \uC5C6\uC5B4\uC694.")), canEdit ? /* @__PURE__ */ React.createElement("div", { className: "meal-add", id: "meal-add" }, /* @__PURE__ */ React.createElement(Seg, { value: slot, options: SLOTS, onChange: setSlot, small: true }), !f ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("input", { id: "food-q", placeholder: "\uC74C\uC2DD \uCC3E\uAE30 (\uC608: \uB2ED\uAC00\uC2B4\uC0B4, \uAE40\uBC25)", value: q, onChange: (ev) => setQ(ev.target.value) }), q.trim() && /* @__PURE__ */ React.createElement("div", { className: "food-hits", id: "food-hits" }, hits.map((x) => /* @__PURE__ */ React.createElement("button", { key: (x.mine ? "m" : "") + x.id, type: "button", className: "food-hit", onClick: () => pick(x) }, /* @__PURE__ */ React.createElement("span", { className: "grow" }, x.mine ? "\u2605 " : "", x.name, srcText(x) && /* @__PURE__ */ React.createElement("b", { className: "food-src" }, " ", srcText(x)), " ", /* @__PURE__ */ React.createElement("small", { className: "muted" }, x.unit, x.est ? " \xB7 \uB300\uD45C\uAC12" : "", x.shared ? x.own ? " \xB7 \uB0B4\uAC00 \uC62C\uB9BC" : ` \xB7 \uD68C\uC6D0 \uB4F1\uB85D \xB7 ${x.users}\uBA85 \uC0AC\uC6A9` : "")), /* @__PURE__ */ React.createElement("span", { className: "num small" }, fmt(x.kcal), "kcal"))), /* @__PURE__ */ React.createElement("button", { type: "button", className: "food-hit own", id: "food-own", onClick: own }, "+ \u2018", q.trim(), "\u2019 \uC131\uBD84\uD45C \uC9C1\uC811 \uC785\uB825")), !q.trim() && /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn ghost small", id: "food-new", onClick: own }, "+ \uC74C\uC2DD \uC131\uBD84\uD45C \uC9C1\uC811 \uC785\uB825", canShare ? "\xB7\uC62C\uB9AC\uAE30" : ""), msg && /* @__PURE__ */ React.createElement("p", { className: "small " + (msg.bad ? "errtxt" : ""), id: "food-msg", role: "status" }, msg.t), /* @__PURE__ */ React.createElement("div", { className: "small muted stack tight", id: "food-src" }, /* @__PURE__ */ React.createElement("p", null, "\uC81C\uC2DC\uB418\uB294 \uC74C\uC2DD\uC758 \uC601\uC591\uC131\uBD84\uACFC \uCE7C\uB85C\uB9AC\uB294 \uC81C\uD488\uB9C8\uB2E4 \uCC28\uC774\uAC00 \uC788\uC744 \uC218 \uC788\uC5B4\uC694. \uD3EC\uC7A5 \uC81C\uD488\uC740 \uB4B7\uBA74 \uC131\uBD84\uD45C\uB97C \uCC38\uACE0\uD574 \uC9C1\uC811 \uC785\uB825\uD558\uAC70\uB098, \uACE0\uB978 \uB4A4 \uC22B\uC790\uB97C \uACE0\uCE60 \uC218 \uC788\uC5B4\uC694."), /* @__PURE__ */ React.createElement("p", null, "\uBAA9\uB85D\uC758 \uAC12\uC740 ", /* @__PURE__ */ React.createElement(Term, { k: "fooddb" }, "\uC2DD\uC57D\uCC98 \uC2DD\uD488\uC601\uC591\uC131\uBD84 DB"), "\uC758 100g\uB2F9 \uAC12\uC744 1\uD68C \uC591\uC73C\uB85C \uACC4\uC0B0\uD55C \uAC70\uC608\uC694(\u2018\uB300\uD45C\uAC12\u2019\uC740 DB\uC5D0 \uB9DE\uB294 \uD56D\uBAA9\uC774 \uC5C6\uC5B4 \uD3C9\uADE0\uC73C\uB85C \uB123\uC740 \uAC83). \uBAA9\uB85D\uC5D0 \uC5C6\uB294 \uC74C\uC2DD\uC740 DB\uC5D0\uC11C \uCC3E\uC544 \uC9C1\uC811 \uC785\uB825\uD574\uC694. ", /* @__PURE__ */ React.createElement("a", { id: "fooddb-link", href: FOODDB_URL, target: "_blank", rel: "noopener" }, "\uC2DD\uD488\uC601\uC591\uC131\uBD84 DB\uC5D0\uC11C \uCC3E\uAE30 \u2197")))) : /* @__PURE__ */ React.createElement("div", { className: "stack tight", id: "food-form" }, /* @__PURE__ */ React.createElement("div", { className: "row between" }, /* @__PURE__ */ React.createElement("b", null, f.base ? f.name : f.own ? "\uC131\uBD84\uD45C \uC9C1\uC811 \uC785\uB825" : "\uC9C1\uC811 \uC785\uB825"), /* @__PURE__ */ React.createElement("button", { className: "btn ghost small", onClick: () => setF(null) }, "\uCDE8\uC18C")), !f.base && /* @__PURE__ */ React.createElement(Field, { label: "\uC74C\uC2DD \uC774\uB984" }, /* @__PURE__ */ React.createElement("input", { id: "fd-name", maxLength: 40, value: f.name, onChange: (ev) => setF({ ...f, name: ev.target.value }) })), f.own && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(Field, { label: "\uCD9C\uCC98" }, /* @__PURE__ */ React.createElement(Seg, { value: f.kind, options: FOOD_KINDS, onChange: (k) => setF({ ...f, kind: k }), small: true })), /* @__PURE__ */ React.createElement("input", { id: "fd-source", "aria-label": "\uCD9C\uCC98 \uC774\uB984", maxLength: 40, placeholder: FOOD_SRC[f.kind][0], value: f.source, onChange: (ev) => setF({ ...f, source: ev.target.value }) }), /* @__PURE__ */ React.createElement(Field, { label: "1\uD68C \uC591 (\uC131\uBD84\uD45C \uAE30\uC900)" }, /* @__PURE__ */ React.createElement("input", { id: "fd-unit", maxLength: 30, placeholder: "\uC608: 1\uBD09 120g, 1\uC778\uBD84", value: f.unit, onChange: (ev) => setF({ ...f, unit: ev.target.value }) }))), f.base && /* @__PURE__ */ React.createElement(Field, { label: f.unit && f.unit !== "1\uD68C" ? `\uBA39\uC740 \uC591 (1\uD68C = ${f.unit})` : "\uBA39\uC740 \uC591" }, /* @__PURE__ */ React.createElement(Seg, { value: f.amount, options: AMOUNTS.map((a) => [a, a === 1 ? "1\uD68C" : a + "\uBC30"]), onChange: setAmt, small: true })), /* @__PURE__ */ React.createElement("div", { className: "form cols4" }, num("kcal", "\uC5F4\uB7C9 kcal"), num("carb", "\uD0C4\uC218\uD654\uBB3C g"), num("protein", "\uB2E8\uBC31\uC9C8 g"), num("fat", "\uC9C0\uBC29 g")), f.own && /* @__PURE__ */ React.createElement(Field, { label: `\uBA39\uC740 \uC591${f.amount !== 1 && f.kcal !== "" ? ` \xB7 \uC2DD\uB2E8\uC5D0\uB294 ${fmt(r1(f.kcal * f.amount))}kcal` : ""}` }, /* @__PURE__ */ React.createElement(Seg, { value: f.amount, options: AMOUNTS.map((a) => [a, a === 1 ? "1\uD68C" : a + "\uBC30"]), onChange: setAmt, small: true })), !f.base && /* @__PURE__ */ React.createElement("label", { className: "row small" }, /* @__PURE__ */ React.createElement("input", { type: "checkbox", checked: save, onChange: (ev) => setSave(ev.target.checked) }), " \uB0B4 \uC74C\uC2DD\uC5D0 \uC800\uC7A5 (\uB2E4\uC74C\uC5D0 \uAC80\uC0C9\uD558\uBA74 \u2605\uB85C \uB098\uC640\uC694)"), f.own && canShare && linked && /* @__PURE__ */ React.createElement("label", { className: "row small" }, /* @__PURE__ */ React.createElement("input", { id: "fd-share", type: "checkbox", checked: share, onChange: (ev) => setShare(ev.target.checked) }), " \uC131\uBD84\uD45C\uB97C \uC62C\uB824 \uB2E4\uB978 \uD68C\uC6D0\uB3C4 \uC4F0\uAC8C \uD558\uAE30 (Crack GYM\xB7TEMPT PT \uD68C\uC6D0\uC774 \uBC14\uB85C \uAC80\uC0C9\uD560 \uC218 \uC788\uACE0, \uB0B4 \uC774\uB984\uC740 \uC548 \uBCF4\uC5EC\uC694)"), f.own && share && linked && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "form cols3", id: "fd-more" }, num("sugar", "\uB2F9\uB958 g (\uC120\uD0DD)"), num("satfat", "\uD3EC\uD654\uC9C0\uBC29 g (\uC120\uD0DD)"), num("sodium", "\uB098\uD2B8\uB968 mg (\uC120\uD0DD)")), missing && /* @__PURE__ */ React.createElement("p", { className: "small muted", id: "fd-missing" }, missing)), f.base && f.base.shared && /* @__PURE__ */ React.createElement("div", { className: "food-info small", id: "fd-shared" }, /* @__PURE__ */ React.createElement("div", { className: "row between" }, /* @__PURE__ */ React.createElement("b", null, "1\uD68C \uC591 ", f.base.unit), /* @__PURE__ */ React.createElement("span", { className: "muted" }, srcText(f.base))), /* @__PURE__ */ React.createElement("p", { className: "num" }, "\uC5F4\uB7C9 ", fmt(f.base.kcal), "kcal \xB7 \uD0C4\uC218\uD654\uBB3C ", fmt(f.base.carb, 1), "g \xB7 \uB2E8\uBC31\uC9C8 ", fmt(f.base.protein, 1), "g \xB7 \uC9C0\uBC29 ", fmt(f.base.fat, 1), "g", f.base.sugar != null && ` \xB7 \uB2F9\uB958 ${fmt(f.base.sugar, 1)}g`, f.base.satfat != null && ` \xB7 \uD3EC\uD654\uC9C0\uBC29 ${fmt(f.base.satfat, 1)}g`, f.base.sodium != null && ` \xB7 \uB098\uD2B8\uB968 ${fmt(f.base.sodium)}mg`), f.base.own ? /* @__PURE__ */ React.createElement("p", { className: "muted" }, "\uB0B4\uAC00 \uC62C\uB9B0 \uC74C\uC2DD\uC774\uC5D0\uC694(", f.base.users, "\uBA85 \uC0AC\uC6A9). ", /* @__PURE__ */ React.createElement("button", { type: "button", className: "linkbtn", id: "fd-remove", disabled: busy, onClick: () => removeMine(f.base.sid) }, "\uC62C\uB9B0 \uC74C\uC2DD \uC9C0\uC6B0\uAE30"), reported === "rmfail" && " \uC9C0\uC6B0\uC9C0 \uBABB\uD588\uC5B4\uC694. \uC7A0\uC2DC \uB4A4 \uB2E4\uC2DC \uB20C\uB7EC \uC8FC\uC138\uC694.") : /* @__PURE__ */ React.createElement("p", { className: "muted" }, "\uD68C\uC6D0\uC774 \uC62C\uB9B0 \uC131\uBD84\uD45C\uC608\uC694(", f.base.users, "\uBA85 \uC0AC\uC6A9). ", reported === "ok" ? /* @__PURE__ */ React.createElement("span", { id: "fd-reported" }, "\uC2E0\uACE0\uD588\uC5B4\uC694. 3\uBA85\uC774 \uC2E0\uACE0\uD558\uBA74 \uBAA9\uB85D\uC5D0\uC11C \uC228\uACA8\uC838\uC694.") : /* @__PURE__ */ React.createElement("button", { type: "button", className: "linkbtn", id: "fd-report", onClick: () => report(f.base.sid) }, "\uAC12\uC774 \uC774\uC0C1\uD574\uC694 \xB7 \uC2E0\uACE0"), reported === "fail" && " \uC9C0\uAE08\uC740 \uC2E0\uACE0\uB97C \uBCF4\uB0B4\uC9C0 \uBABB\uD588\uC5B4\uC694. \uC7A0\uC2DC \uB4A4 \uB2E4\uC2DC \uB20C\uB7EC \uC8FC\uC138\uC694.")), msg && /* @__PURE__ */ React.createElement("p", { className: "small " + (msg.bad ? "errtxt" : ""), id: "food-msg", role: "status" }, msg.t), /* @__PURE__ */ React.createElement("button", { className: "btn", id: "food-add", onClick: add, disabled: busy || !f.name.trim() || f.kcal === "" || !!missing }, SLOTS.find(([k]) => k === slot)[1], "\uC5D0 \uCD94\uAC00", f.own && share && linked ? "\uD558\uACE0 \uC62C\uB9AC\uAE30" : ""), f.own && share && linked && /* @__PURE__ */ React.createElement("button", { className: "btn ghost small", id: "food-uponly", onClick: uploadOnly, disabled: busy || !f.name.trim() || f.kcal === "" || !!missing }, "\uC62C\uB9AC\uAE30\uB9CC (\uC2DD\uB2E8\uC5D0\uB294 \uC548 \uC801\uAE30)"))) : /* @__PURE__ */ React.createElement("p", { className: "small muted", id: "meal-ro" }, "\uC2DD\uB2E8\uC740 \uD68C\uC6D0\uC774 \uC9C1\uC811 \uC801\uC5B4\uC694. \uAC15\uC0AC\uB294 \uBCF4\uAE30\uB9CC \uD560 \uC218 \uC788\uC5B4\uC694."));
 }
 function NutritionTab({ d, go }) {
   var _a;
@@ -4098,7 +4147,7 @@ function SharedFoodReports() {
     if (error) alertMsg(errMsg(error));
     else load();
   };
-  return /* @__PURE__ */ React.createElement(Card, { title: `\uC2E0\uACE0\uB41C \uD68C\uC6D0 \uC74C\uC2DD \xB7 ${rows ? rows.length : 0}\uAC1C`, right: /* @__PURE__ */ React.createElement("button", { className: "btn ghost small", id: "ms-foods-reload", onClick: load }, "\uC0C8\uB85C\uACE0\uCE68") }, rows && rows.length ? /* @__PURE__ */ React.createElement("ul", { className: "clist", id: "ms-foods" }, rows.map((r) => /* @__PURE__ */ React.createElement("li", { key: r.id, "data-food": r.name }, /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement("b", null, r.name), " ", /* @__PURE__ */ React.createElement("span", { className: "small muted" }, r.unit, " \xB7 ", fmt(+r.kcal), "kcal \xB7 \uD0C4", fmt(+r.carb), " \uB2E8", fmt(+r.protein), " \uC9C0", fmt(+r.fat), " \xB7 ", r.users, "\uBA85 \uC500 \xB7 \uC2E0\uACE0 ", r.reports), r.hidden && /* @__PURE__ */ React.createElement("span", { className: "small warnc" }, " \xB7 \uC228\uAE40")), /* @__PURE__ */ React.createElement("span", { className: "row nowrap" }, /* @__PURE__ */ React.createElement("button", { className: "btn ghost small", disabled: busy, onClick: () => act(r.id, "restore") }, "\uB418\uC0B4\uB9AC\uAE30"), /* @__PURE__ */ React.createElement("button", { className: "btn small", disabled: busy, onClick: () => act(r.id, "delete") }, "\uC9C0\uC6B0\uAE30"))))) : /* @__PURE__ */ React.createElement("p", { className: "small muted" }, "\uC2E0\uACE0\uB41C \uC74C\uC2DD\uC774 \uC5C6\uC5B4\uC694."), /* @__PURE__ */ React.createElement("p", { className: "small muted" }, "\uD68C\uC6D0\uC774 \uC9C1\uC811 \uC785\uB825\uD574 \uACF5\uC720\uD55C \uC74C\uC2DD\uC740 2\uBA85 \uC774\uC0C1 \uC4F0\uBA74 \uB2E4\uB978 \uD68C\uC6D0 \uAC80\uC0C9\uC5D0 \uB098\uC640\uC694. 3\uBA85\uC774 \uC2E0\uACE0\uD558\uBA74 \uC790\uB3D9\uC73C\uB85C \uC228\uACA8\uC838\uC694."));
+  return /* @__PURE__ */ React.createElement(Card, { title: `\uC2E0\uACE0\uB41C \uD68C\uC6D0 \uC74C\uC2DD \xB7 ${rows ? rows.length : 0}\uAC1C`, right: /* @__PURE__ */ React.createElement("button", { className: "btn ghost small", id: "ms-foods-reload", onClick: load }, "\uC0C8\uB85C\uACE0\uCE68") }, rows && rows.length ? /* @__PURE__ */ React.createElement("ul", { className: "clist", id: "ms-foods" }, rows.map((r) => /* @__PURE__ */ React.createElement("li", { key: r.id, "data-food": r.name }, /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement("b", null, r.name), " ", /* @__PURE__ */ React.createElement("span", { className: "small muted" }, r.unit, " \xB7 ", fmt(+r.kcal), "kcal \xB7 \uD0C4", fmt(+r.carb), " \uB2E8", fmt(+r.protein), " \uC9C0", fmt(+r.fat), " \xB7 ", r.users, "\uBA85 \uC500 \xB7 \uC2E0\uACE0 ", r.reports), r.hidden && /* @__PURE__ */ React.createElement("span", { className: "small warnc" }, " \xB7 \uC228\uAE40")), /* @__PURE__ */ React.createElement("span", { className: "row nowrap" }, /* @__PURE__ */ React.createElement("button", { className: "btn ghost small", disabled: busy, onClick: () => act(r.id, "restore") }, "\uB418\uC0B4\uB9AC\uAE30"), /* @__PURE__ */ React.createElement("button", { className: "btn small", disabled: busy, onClick: () => act(r.id, "delete") }, "\uC9C0\uC6B0\uAE30"))))) : /* @__PURE__ */ React.createElement("p", { className: "small muted" }, "\uC2E0\uACE0\uB41C \uC74C\uC2DD\uC774 \uC5C6\uC5B4\uC694."), /* @__PURE__ */ React.createElement("p", { className: "small muted" }, "\uD68C\uC6D0\uC774 \uC62C\uB9B0 \uC74C\uC2DD \uC131\uBD84\uD45C\uB294 \uBC14\uB85C \uB2E4\uB978 \uD68C\uC6D0 \uAC80\uC0C9\uC5D0 \uB098\uC640\uC694(TEMPT PT \uD68C\uC6D0\uC774 \uC62C\uB9B0 \uAC83 \uD3EC\uD568). 3\uBA85\uC774 \uC2E0\uACE0\uD558\uBA74 \uC790\uB3D9\uC73C\uB85C \uC228\uACA8\uC838\uC694."));
 }
 function TodayCard({ go }) {
   const { db, srv } = useStore();
