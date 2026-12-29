@@ -48,6 +48,7 @@ async function open(browser, tag, opts = PHONE) {
   const ctx = await browser.newContext(opts); await setup(ctx);
   const p = await ctx.newPage(); PAGES.push([tag, p]); p.on("pageerror", (e) => errors.push(tag + " " + e.message));
   p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errors.push(tag + " console " + m.text()); });
+  await ctx.addInitScript(require("./unfold"));
   await ctx.addInitScript((k) => { localStorage.setItem("crackgym.v1.server", JSON.stringify({ url: "https://test.supabase.co", key: k })); if (!sessionStorage.getItem("cg-tour")) localStorage.setItem("crackgym.v1.tour", "*"); }, ANON);
   await p.goto(FILE);
   await p.waitForSelector("text=로그인 없이 이 기기에서만 쓰기");
@@ -73,7 +74,7 @@ async function overflowCheck(p, tag) {
       const r = el.getBoundingClientRect(); if (!r.width) return;
       const lh = parseFloat(getComputedStyle(el).lineHeight) || parseFloat(getComputedStyle(el).fontSize) * 1.5;
       const pad = parseFloat(getComputedStyle(el).paddingTop) + parseFloat(getComputedStyle(el).paddingBottom) + parseFloat(getComputedStyle(el).borderTopWidth) * 2;
-      if (r.height - pad > lh * 1.6) out.push("wrap " + (el.id || el.className) + ": " + el.textContent.trim().slice(0, 30));
+      if (!el.closest(".tiles") && r.height - pad > lh * 1.6) out.push("wrap " + (el.id || el.className) + ": " + el.textContent.trim().slice(0, 30));
     });
     return out;
   });
@@ -130,7 +131,7 @@ const names = (p) => p.$$eval(".mlist .mlrow", (l) => l.map((x) => x.dataset.mem
   // ── 수업 현황
   const hd = () => D.$$eval("#hold-dash .utile", (x) => x.map((e) => e.textContent).join());
   ok(await hd() === "2명진행 중,1명곧 끝남,1명수업 없음", "수업 현황 개수 " + await hd());
-  ok((await D.textContent('.mlrow[data-member="가회원"] .mhold')).includes("10회 수업 남은 10/10회") && (await D.textContent('.mlrow[data-member="다회원"] .mhold')).includes("개설된 수업 없음"), "회원 목록에 남은 수업");
+  ok((await D.textContent('.mlrow[data-member="가회원"] .mhold')).includes("10회 수업10/10회 남음") && (await D.textContent('.mlrow[data-member="다회원"] .mhold')).includes("수업 없음"), "회원 목록에 남은 수업");
   await D.click('#hold-dash [data-h="none"]'); ok(await names(D) === "다회원", "수업 없음만 보기"); await D.click("#hold-filter .linkbtn"); ok(await names(D) === "가회원,나회원,다회원", "전체 보기");
   // ── 일정: 날짜 고르기 · 종류 탭
   await tab(D, "schedule"); await D.click(".calbar .seg >> text=일간"); await D.click("#cal-jump"); await D.waitForSelector(".datepop"); await shot(D, "pc-datepop"); await D.keyboard.press("Escape"); await wait(200); ok(!(await D.$(".datepop")), "날짜 고르기 창 Esc로 닫기");
@@ -165,16 +166,16 @@ const names = (p) => p.$$eval(".mlist .mlrow", (l) => l.map((x) => x.dataset.mem
 
   // ── 파스텔 모드: 바로 적용 · 계정 저장 · 화면마다 글자 대비 4.5
   const mode = (p) => p.evaluate(() => document.documentElement.dataset.theme);
-  await P.click('button[aria-label="계정과 저장 상태"]'); ok(await mode(P) === "dark", "처음에는 다크 모드"); await P.click('[data-mode="pastel"]'); await wait(400); ok(await mode(P) === "pastel", "파스텔 모드 바로 적용"); await P.click(".sheet >> text=닫기");
+  await P.click("#my-btn"); await P.click("#menu-my"); ok(await mode(P) === "dark", "처음에는 다크 모드"); await P.click('[data-mode="pastel"]'); await wait(400); ok(await mode(P) === "pastel", "파스텔 모드 바로 적용"); await P.click(".sheet >> text=닫기");
   const E = await open(browser, "다른 기기"); await login(E, "t@ui.kr"); ok(await mode(E) === "pastel", "다른 기기에서 로그인해도 고른 모드");
-  await M.click('button[aria-label="계정과 저장 상태"]'); await M.click('[data-mode="pastel"]'); await wait(300); await M.click(".sheet >> text=닫기");
+  await M.click("#my-btn"); await M.click("#menu-my"); await M.click('[data-mode="pastel"]'); await wait(300); await M.click(".sheet >> text=닫기");
   const bad = []; const chk = async (p, n) => { await wait(250); (await lowContrast(p)).forEach((x) => bad.push(n + ": " + x)); await shot(p, "pastel-" + n); };
   await chk(M, "m-chat"); for (const k of ["home", "schedule", "trainers", "workout", "nutrition", "stats", "member"]) { await tab(M, k); await chk(M, "m-" + k); }
   await tab(M, "trainers"); await M.click('#trainers > .seg button:has-text("강사 찾기")'); await chk(M, "m-find");
   for (const k of ["home", "schedule", "member", "staff", "workout", "nutrition", "stats", "usage", "inbox"]) { await tab(E, k); await chk(E, "t-" + k); }
   await E.click('#chat-list [data-chat] .minfo').catch(async () => { await tab(E, "inbox"); await E.click('#chat-list [data-chat] .minfo'); }); await E.waitForSelector("#chat-room"); await chk(E, "t-chat");
   if (bad.length) console.log([...new Set(bad)].join("\n")); ok(!bad.length, "파스텔: 화면마다 글자 대비 (찾기·채팅·문의 포함)");
-  await E.click('button[aria-label="계정과 저장 상태"]'); await E.click('[data-mode="dark"]'); await wait(300); await E.reload(); ok(await mode(E) === "dark", "다크로 되돌리고 새로고침해도 그대로");
+  await E.click("#my-btn"); await E.click("#menu-my"); await E.click('[data-mode="dark"]'); await wait(300); await E.reload(); ok(await mode(E) === "dark", "다크로 되돌리고 새로고침해도 그대로");
   ok(!errors.length, "페이지 오류 없음 " + errors.join(" | "));
   console.log(`\n${passed}개 통과`); await browser.close(); await pool.end();
 })().catch(async (e) => { console.error(e); for (const [t, p] of PAGES) { try { await p.screenshot({ path: `${SHOTS}/FAIL-${t}.png` }); } catch (x) {} } process.exit(1); });

@@ -207,4 +207,4 @@ async function storage(method, u, headers, bodyText, bodyBuf) {
   } catch (e) { return [e.code === "42501" ? 403 : 400, { statusCode: "403", error: "Unauthorized", message: e.message }]; }
   return [404, { message: "storage " + p }];
 }
-module.exports = { handle, pool, ANON, log, toss, billing, serviceRpc };
+module.exports = { users, handle, pool, ANON, log, toss, billing, serviceRpc };

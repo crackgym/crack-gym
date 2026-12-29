@@ -875,6 +875,12 @@ language sql security definer set search_path = public as $$
   update public.notifications set read = true where user_id = auth.uid() and not read and (upto is null or id <= upto);
 $$;
 
+-- 알림을 하나씩(또는 고른 종류만) 읽음으로. 내 알림만 바뀜
+create or replace function public.read_notes(ids bigint[]) returns void
+language sql security definer set search_path = public as $$
+  update public.notifications set read = true where user_id = auth.uid() and not read and id = any(ids);
+$$;
+
 -- 마스터: 구독 만료일·강사 등급 지정 (결제 연동 전 임시). p_plan이 null이면 등급은 그대로
 drop function if exists public.set_subscription(uuid, date);
 create or replace function public.set_subscription(uid uuid, until date, p_plan text default null) returns void
@@ -1045,7 +1051,7 @@ create policy notifications_delete on public.notifications for delete to authent
 -- 함수 실행 권한: 로그인한 사람만
 do $$ declare f text; begin
   foreach f in array array['claim_member(text)', 'unlink_trainer(text, uuid)', 'set_fav_exercises(text[])', 'decide_request(uuid, boolean, timestamptz, integer)',
-    'submit_assignment(text, jsonb, text)', 'bulk_schedule(jsonb)', 'read_notifications(bigint)', 'set_subscription(uuid, date, text)', 'request_subscription(text)'] loop
+    'submit_assignment(text, jsonb, text)', 'bulk_schedule(jsonb)', 'read_notifications(bigint)', 'read_notes(bigint[])', 'set_subscription(uuid, date, text)', 'request_subscription(text)'] loop
     execute format('revoke all on function public.%s from public, anon', f);
     execute format('grant execute on function public.%s to authenticated', f);
   end loop;

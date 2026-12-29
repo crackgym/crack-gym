@@ -27,6 +27,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     if (LIBS[name]) return route.fulfill({ status: 200, contentType: "application/javascript", body: fs.readFileSync(LIBS[name]) });
     return route.fulfill({ status: 200, body: "" });
   });
+  await ctx.addInitScript(require("./unfold"));
   await ctx.addInitScript(() => {
     if (window !== window.top) return;
     localStorage.setItem("crackgym.v1.localOnly", "1");

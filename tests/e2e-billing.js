@@ -63,7 +63,7 @@ async function signup(p, role, name, email) {
   await p.click("button[type=submit]");
   await p.waitForSelector("nav.nav, #trainer-lock");
 }
-async function acct(p) { while (await p.$(".sheet")) { await p.click(".sheet >> text=닫기"); await wait(200); } await p.click('button[aria-label="계정과 저장 상태"]'); await p.waitForSelector("#tplan-line"); }
+async function acct(p) { while (await p.$(".sheet")) { await p.click(".sheet >> text=닫기"); await wait(200); } await p.click("#my-btn"); await p.click("#menu-my"); await p.waitForSelector("#tplan-line"); }
 async function reload(p) { await p.click("text=서버에서 새로고침"); await wait(700); }
 const shot = async (p, n) => { await p.screenshot({ path: `${SHOTS}/${n}.png` }); const el = (await p.$(".card:has(#tplan-line)")) || (await p.$("#trainer-lock")); if (el) await el.screenshot({ path: `${SHOTS}/${n}-card.png` }).catch(() => {}); };
 async function overflowCheck(p, tag) {
@@ -78,7 +78,7 @@ async function overflowCheck(p, tag) {
       const r = el.getBoundingClientRect(); if (!r.width) return;
       const lh = parseFloat(getComputedStyle(el).lineHeight) || parseFloat(getComputedStyle(el).fontSize) * 1.5;
       const pad = parseFloat(getComputedStyle(el).paddingTop) + parseFloat(getComputedStyle(el).paddingBottom) + parseFloat(getComputedStyle(el).borderTopWidth) * 2;
-      if (r.height - pad > lh * 1.6) out.push("wrap " + (el.id || el.className) + ": " + el.textContent.trim().slice(0, 30));
+      if (!el.closest(".tiles") && r.height - pad > lh * 1.6) out.push("wrap " + (el.id || el.className) + ": " + el.textContent.trim().slice(0, 30));
     });
     return out;
   });
