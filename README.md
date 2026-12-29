@@ -17,7 +17,7 @@
    ```
 4. **Project Settings → API**에서 *Project URL*과 *anon public* 키를 복사합니다.
    - 앱에 넣는 키는 **anon public 키만**. `service_role` / `sb_secret_` 키는 앱·채팅·저장소 어디에도 넣지 않습니다.
-5. `app/app.jsx`의 `SUPABASE_URL`, `SUPABASE_ANON_KEY`에 넣고 빌드하거나, 비워 둔 채 앱의 **사람 아이콘 → 서버 설정**에서 넣습니다.
+5. `app/app.jsx`의 `SUPABASE_URL`, `SUPABASE_ANON_KEY`에 넣고 빌드하거나, 비워 둔 채 앱의 **사람 아이콘 → 마이페이지 → 서버 설정**에서 넣습니다.
 6. (선택) Authentication → URL Configuration의 Site URL을 GitHub Pages 주소로 바꾸면 인증 메일 링크가 앱으로 돌아옵니다.
 
 ## 2. 빌드 · 공개
