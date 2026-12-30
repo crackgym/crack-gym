@@ -267,6 +267,8 @@ create table if not exists public.meals (
   updated_at timestamptz not null default now(),
   created_at timestamptz not null default now()
 );
+-- 당류 g (선택, 모르면 비어 있음. 탄수화물에 포함된 양)
+alter table public.meals add column if not exists sugar numeric check (sugar >= 0 and sugar <= 2000);
 create index if not exists meals_member_idx on public.meals(member_id, date);
 drop trigger if exists meals_stamp on public.meals;
 create trigger meals_stamp before insert or update on public.meals for each row execute function public.record_stamp();

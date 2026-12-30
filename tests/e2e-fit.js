@@ -275,6 +275,10 @@ async function overflowCheck(p, tag) {
   await M.fill("#food-q", "현미"); await M.click('.food-hit:has-text("현미밥")'); await M.click("#food-add"); await wait(1500);
   const ml = await q1("select * from meals where member_id=$1", [mid]);
   ok(ml.length === 1 && ml[0].name === "현미밥" && +ml[0].kcal === 361 && ml[0].created_by === muid, "식단: 회원이 적은 음식 서버 저장");
+  await M.fill("#food-q", "시험 우유"); await M.click("#food-own"); await M.selectOption("#fd-pu", "ml"); await M.fill("#fd-eat", "250"); await M.fill("#fd-kcal", "60"); await M.fill("#fd-sugar", "5"); await M.click("#food-add"); await wait(1500);
+  const mk = (await q1("select * from meals where member_id=$1 and name='시험 우유'", [mid]))[0];
+  ok(mk && mk.unit === "250ml" && +mk.kcal === 150 && +mk.sugar === 12.5 && ml[0].sugar === null, "식단: 먹은 양·당류 서버 저장, 모르는 당류는 빈 값");
+  await M.click('[data-meal="시험 우유"] .x'); await wait(1500); // 뒤 시험은 현미밥 한 개 기준
   ok(!!(await asRole(tid, "insert into public.meals(id, member_id, date, name, kcal) values ('mhack', $1, current_date, 'x', 1)", [mid])).error, "서버: 강사는 회원 식단을 적을 수 없음");
   ok(((await asRole(tid, "delete from public.meals where member_id=$1", [mid])).rowCount || 0) === 0, "서버: 강사는 회원 식단을 지울 수 없음");
   ok((await asRole(tid, "select * from public.meals where member_id=$1", [mid])).rows.length === 1, "서버: 연결된 강사는 회원 식단을 볼 수 있음");
