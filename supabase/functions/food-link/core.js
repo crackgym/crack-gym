@@ -1,4 +1,4 @@
-// 자매 앱(TEMPT PT) 서버가 보낸 음식 공유 요청 처리. 할 수 있는 일은 아래 6가지뿐이고, 음식 표 말고는 닿지 않음.
+// 자매 앱(TEMPT PT) 서버가 보낸 음식 공유 요청 처리. 할 수 있는 일은 아래 7가지뿐이고, 음식 표 말고는 닿지 않음.
 const num = (v) => { const n = Number(v ?? 0); if (!Number.isFinite(n)) throw new Error("bad_number"); return n; };
 const opt = (v) => (v == null || v === "" ? null : num(v)); // 안 적은 성분은 빈칸
 const str = (v, n) => String(v ?? "").slice(0, n);
@@ -6,6 +6,7 @@ const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const fid = (v) => { if (!UUID.test(String(v))) throw new Error("bad_id"); return v; };
 const ACTIONS = {
   search: (b) => ["ext_find_shared_foods", { q: String(b.q ?? "").slice(0, 40) }],
+  mine: (b, ext) => ["ext_find_my_foods", { p_ext: ext }],
   add: (b, ext) => ["ext_add_shared_food", { p_ext: ext, p_name: str(b.name, 40), p_kind: str(b.kind, 12), p_source: str(b.source, 40), p_unit: str(b.unit, 30),
     p_kcal: num(b.kcal), p_carb: num(b.carb), p_protein: num(b.protein), p_fat: num(b.fat), p_sugar: opt(b.sugar), p_satfat: opt(b.satfat), p_sodium: opt(b.sodium) }],
   remove: (b, ext) => ["ext_remove_shared_food", { p_ext: ext, fid: fid(b.id) }],

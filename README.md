@@ -70,7 +70,7 @@ TZ=Asia/Seoul node tests/e2e-billing.js /tmp/billshots
 
 ## 5. TEMPT PT와 음식 공유 켜기
 
-회원이 올린 음식 성분표(`shared_foods`)만 TEMPT PT와 함께 씁니다. TEMPT PT 서버가 `supabase/functions/food-link`를 부르고, 이 함수는 음식 검색·올리기·지우기·사용·신고·탈퇴 정리 여섯 가지만 합니다. 회원 정보에는 닿지 않고, TEMPT PT 회원은 익명 번호로만 셉니다.
+'뉴트리션 아카이브' 탭과 영양 탭에서 쓰는 음식 성분표(`shared_foods`)만 TEMPT PT와 함께 씁니다. TEMPT PT 서버가 `supabase/functions/food-link`를 부르고, 이 함수는 음식 검색·내가 등록한 음식 보기·등록·지우기·사용·신고·탈퇴 정리 일곱 가지만 합니다. 회원 정보에는 닿지 않고, TEMPT PT 이용자는 익명 번호로만 셉니다.
 
 1. SQL Editor에서 `supabase/schema.sql`을 다시 실행합니다 (기존 데이터 그대로).
 2. Edge Functions에 `food-link`(`index.ts`, `core.js`)를 배포합니다. **Verify JWT는 끕니다** (비밀 키로 직접 확인).

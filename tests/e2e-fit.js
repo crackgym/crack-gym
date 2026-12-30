@@ -131,7 +131,7 @@ async function overflowCheck(p, tag) {
   await q1("update profiles set sub_until = current_date + 30, plan = 'basic' where id=$1", [tid]); // 실서버에서는 마스터가 등급 + 1개월
   await T.click("#lock-check"); await T.waitForSelector("nav.nav");
   ok(!(await T.$("#trainer-lock")), "구독되면 잠금이 풀림");
-  ok((await T.$$eval("nav button span", (s) => s.map((x) => x.textContent))).join() === "홈,일정,회원 관리,강사", "강사 탭: 홈·일정(캘린더·과제)·회원 관리(운동·영양·분석 포함)·강사");
+  ok((await T.$$eval("nav button span", (s) => s.map((x) => x.textContent))).join() === "홈,일정,회원 관리,아카이브,강사", "강사 탭: 홈·일정(캘린더·과제)·회원 관리(운동·영양·분석 포함)·강사");
   ok(await T.textContent(".wm") === "CrackGYM", "머리글 이름 Crack GYM");
   ok((await T.title()) === "Crack GYM", "문서 제목 Crack GYM");
   ok(!(await T.content()).includes("선생님"), "화면에 '선생님' 표현 없음");
@@ -252,7 +252,7 @@ async function overflowCheck(p, tag) {
   const M = await open(browser, "member");
   await signup(M, "회원", "박회원", "m1@test.kr");
   await M.waitForSelector("#claim-code");
-  ok((await M.$$eval("nav button span", (s) => s.map((x) => x.textContent))).join() === "홈,일정,강사,운동,영양,분석,내 정보", "회원 탭: 홈·일정(캘린더·과제)·강사·운동·영양·분석·내 정보");
+  ok((await M.$$eval("nav button span", (s) => s.map((x) => x.textContent))).join() === "홈,일정,강사,운동,영양,아카이브,분석,내 정보", "회원 탭: 홈·일정(캘린더·과제)·강사·운동·영양·분석·내 정보");
   await shot(M, "m-start");
   await M.fill("#claim-code", code); await M.click("#claim-go"); await wait(1200);
   const muid = (await q1("select id from profiles where display_name='박회원'"))[0].id;
@@ -265,8 +265,8 @@ async function overflowCheck(p, tag) {
   ok((await M.textContent("#tour")).includes("둘러볼까요"), "첫 로그인: 사용법 둘러볼지 물어봄");
   await M.click("#tour-yes"); await M.waitForSelector("#tour-next");
   const seen = [];
-  for (let i = 0; i < 7; i++) { seen.push(await M.$eval("nav button.on", (b) => b.dataset.tab)); await M.click("#tour-next"); await wait(150); }
-  ok(seen.join() === "home,schedule,trainers,workout,nutrition,stats,member", "둘러보기: 탭을 하나씩 열며 설명 " + seen.join());
+  for (let i = 0; i < 8; i++) { seen.push(await M.$eval("nav button.on", (b) => b.dataset.tab)); await M.click("#tour-next"); await wait(150); }
+  ok(seen.join() === "home,schedule,trainers,workout,nutrition,archive,stats,member", "둘러보기: 탭을 하나씩 열며 설명 " + seen.join());
   ok((await M.textContent("#tour-guide")).includes("회원용 안내서") && (await M.textContent("#tour-guide")).includes("용어집"), "마지막: 안내서·용어집 위치 안내");
   await shot(M, "m-tour-guide");
   await M.click("#tour-done"); await reopen(M); await M.waitForSelector("nav.nav"); await wait(400);
@@ -556,7 +556,7 @@ async function overflowCheck(p, tag) {
   ok(((await asRole(m3, "select * from public.shared_foods")).rows || []).length === 0, "서버: 음식 표는 직접 못 읽음");
   ok(!!(await asRole(m3, "select public.moderate_shared_food($1, 'delete')", [sf[0].id])).error, "서버: 마스터가 아니면 남의 음식을 못 지움");
   await asRoleCommit(m3, "select public.add_shared_food('현미 도시락', 'restaurant', '한솥', '1인분 400g', 520, 80, 20, 12, null, null, 900)");
-  await M.fill("#food-q", "한솥"); await M.waitForSelector('.food-hit:has-text("회원 등록 · 1명 사용")');
+  await M.fill("#food-q", "한솥"); await M.waitForSelector('.food-hit:has-text("아카이브 · 1명 사용")');
   ok((await M.textContent("#food-hits")).includes("현미 도시락 한솥"), "검색: 다른 회원이 올린 음식이 출처와 함께 바로 나옴");
   await M.click('.food-hit:has-text("현미 도시락")');
   ok((await M.inputValue("#fd-kcal")) === "520" && (await M.textContent("#fd-shared")).includes("나트륨 900mg"), "고르면 성분표를 보고 그대로 내 식단에");
@@ -571,6 +571,14 @@ async function overflowCheck(p, tag) {
   ok((await T2.textContent('#ms-foods li:has-text("현미 도시락")')).includes("숨김"), "마스터: 신고된 회원 음식 목록 (출처·숨김 표시)");
   await T2.click('#ms-foods li:has-text("현미 도시락") button:has-text("되살리기")'); await wait(800);
   ok((await q1("select hidden from shared_foods where id=$1", [pb]))[0].hidden === false && (await count(`shared_food_reports where food_id='${pb}'`)) === 0, "마스터: 되살리기 → 다시 검색에 나옴, 신고 기록 지움");
+  // 뉴트리션 아카이브 탭: 마스터(강사 계정)가 등록 → 회원이 찾아 식단에 담기
+  await tab(T2, "archive"); await T2.waitForSelector("#arc-add"); await T2.click("#arc-add");
+  for (const [k, v] of [["name", "그릭요거트"], ["source", "그릭데이"], ["kcal", "97"], ["carb", "4"], ["protein", "9"], ["fat", "5"]]) await T2.fill("#fd-" + k, v);
+  await T2.click("#arc-save"); await T2.waitForSelector("#food-msg"); await wait(600); await T2.click('#archive-tab .seg button:has-text("내가 등록")'); await wait(600);
+  ok((await T2.$$eval("#arc-hits .food-hit", (l) => l.length)) === 1 && (await T2.textContent("#arc-hits")).includes("그릭요거트"), "강사: 아카이브에 음식 등록, 내가 등록에는 내 것만"); await shot(T2, "t-archive");
+  await tab(M, "archive"); await M.fill("#arc-q", "그릭데이"); await wait(900); await M.click(".food-hit"); await M.waitForSelector("#fd-report"); await shot(M, "m-archive");
+  await M.click("#arc-eat"); await M.waitForSelector("#food-form"); await M.click("#food-add"); await wait(1200);
+  ok((await count("meals where name='그릭요거트 (그릭데이)'")) === 1, "회원: 아카이브에서 내 식단에 담기");
   await tab(M3, "trainers"); await M3.waitForSelector("#trainers");
   ok((await M3.$$eval("#trainers > .seg button", (b) => b.map((x) => x.textContent))).join() === "내 강사,강사 찾기,채팅", "회원 강사 탭: [내 강사 | 강사 찾기 | 채팅]");
   await M3.click('#trainers > .seg button:has-text("강사 찾기")'); await M3.waitForSelector("#f-go");

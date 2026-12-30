@@ -49,7 +49,14 @@ const rpc = async (fn, args) => {
   const addA = (who, src) => as("authenticated", who, "select public.add_shared_food('닭가슴살샐러드', 'brand', $1, '1팩 200g', 320.4, 20, 25, 14, null, null, null)", [src]);
   await addA(a, " 하림 "); ok((await app(b, "샐러드")).length === 1 && (await app(b, "샐러드"))[0].users === 2, "출처와 값이 같은 음식은 하나로 합침");
   await addA(a, "오뚜기"); ok((await app(b, "샐러드")).length === 2, "브랜드가 다르면 따로 나옴");
-  ok(!!(await as("authenticated", t, "select public.add_shared_food('x', 'home', null, '1회', 1, 0, 0, 0, null, null, null)")).error, "강사는 올릴 수 없음 (회원만)");
+  await as("authenticated", t, "select public.add_shared_food('강사 셰이크', 'home', null, '300ml', 200, 10, 30, 4, null, null, null)");
+  ok((await app(a, "강사 셰이크")).length === 1, "강사가 등록한 음식도 회원 검색에 나옴");
+  const my = await as("authenticated", t, "select * from public.find_my_foods()");
+  ok(my.length === 1 && my[0].name === "강사 셰이크" && my[0].mine && (await as("authenticated", b, "select * from public.find_my_foods()")).length === 0, "내가 등록: 본인 것만");
+  const em = (await call({ action: "mine", who: W(1) }))[1].data;
+  ok(em.length === 1 && em[0].id === x[0].id && (await call({ action: "mine", who: W(2) }))[1].data.length === 0 && (await call({ action: "mine" }))[0] === 400, "자매 앱의 내가 등록: 익명 번호가 맞는 것만");
+  const top = await app(a, ""); ok(top.length === 3 && top[0].id === x[0].id, "검색어가 없으면 많이 쓰는 음식부터");
+  ok(!!(await as("anon", "", "select * from public.find_my_foods()")).error && !!(await as("authenticated", "", "select public.add_shared_food('x', 'home', null, '1회', 1, 0, 0, 0, null, null, null)")).error, "로그인 안 하면 등록·보기 안 됨");
   // 예전 앱(2명 이상 쓰면 검색된다는 안내)으로 올린 음식
   await as("authenticated", a, "select public.share_food('옛날 김밥', '1줄', 400, 60, 10, 12)");
   ok((await app(b, "옛날김밥")).length === 0 && (await search("옛날김밥")).length === 0, "예전 방식으로 올린 음식은 1명일 때 안 나옴 (그때 안내대로)");
@@ -76,7 +83,7 @@ const rpc = async (fn, args) => {
 
   for (const who of ["anon", "authenticated"]) {
     const calls = ["select public.ext_add_shared_food('tempt:' || repeat('a', 64), 'x', 'home', null, '1회', 1, 0, 0, 0, null, null, null)", "select * from public.ext_find_shared_foods('샐러드')",
-      "select public.put_shared_food(null, 'x', 'x', 'home', null, '1회', 1, 0, 0, 0, null, null, null)", "select public.ext_forget_shared_food_user('tempt:' || repeat('1', 64))", "select public.ext_report_shared_food('tempt:' || repeat('1', 64), null)"];
+      "select public.put_shared_food(null, 'x', 'x', 'home', null, '1회', 1, 0, 0, 0, null, null, null)", "select public.ext_forget_shared_food_user('tempt:' || repeat('1', 64))", "select * from public.ext_find_my_foods('tempt:' || repeat('1', 64))", "select * from public.own_shared_foods(null, 'tempt:' || repeat('1', 64))", "select public.ext_report_shared_food('tempt:' || repeat('1', 64), null)"];
     const res = []; for (const c of calls) res.push(await as(who, a, c));
     ok(res.every((z) => /permission denied/.test(z.error || "")), `앱에서는 통로 함수를 직접 못 부름 (${who})`);
     const rows = await as(who, a, "select * from public.shared_food_ext_uses");
