@@ -30,7 +30,7 @@ async function signup(p, role, name, email) { await p.click(".authwrap .seg >> t
   await p.fill("#a-name", name); await p.fill("#a-email", email); await p.fill("#a-pw", "secret12"); await p.click("button[type=submit]"); await p.waitForSelector("nav.nav, #trainer-lock"); }
 const shot = (p, n) => p.screenshot({ path: `${OUT}/${n}.png` });
 async function refresh(p) { while (await p.$(".modal-bg")) { await p.keyboard.press("Escape"); await wait(150); }
-  await p.click('button[aria-label="계정과 저장 상태"]'); await p.click("text=서버에서 새로고침"); await wait(900); await p.click(".sheet >> text=닫기"); await wait(400); }
+  await p.click("#my-btn"); await p.click("#menu-my"); await p.click("text=서버에서 새로고침"); await wait(900); await p.click(".sheet >> text=닫기"); await wait(400); }
 async function relog(p, email) { await p.reload(); await p.waitForSelector("nav.nav, #a-email"); await wait(1500);
   if (!(await p.$("nav.nav"))) { await p.fill("#a-email", email); await p.fill("#a-pw", "secret12"); await p.click("form button[type=submit]"); await p.waitForSelector("nav.nav"); }
   await wait(1200); }

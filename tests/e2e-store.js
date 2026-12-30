@@ -67,7 +67,7 @@ async function signup(p, role, name, email) {
   await p.click("button[type=submit]");
   await p.waitForSelector("nav.nav, #trainer-lock");
 }
-const acct = async (p) => { await p.click('button[aria-label="계정과 저장 상태"]'); await p.waitForSelector(".sheet"); };
+const acct = async (p) => { await p.click("#my-btn"); await p.click("#menu-my"); await p.waitForSelector(".sheet"); };
 const closeSheet = async (p) => { await p.click(".sheet >> text=닫기"); await wait(200); };
 async function overflowCheck(p, tag) {
   const bad = await p.evaluate(() => {
@@ -192,7 +192,7 @@ const deleteMe = async (p) => {
   await q1("insert into notifications(user_id, kind, title, body) values ($1, 'test', '테스트', '푸시 트리거 확인')", [sid]);
   ok((await count(`notifications where user_id='${sid}' and kind='test'`)) === 1, "푸시 트리거: pg_net이 없어도 알림 저장은 됨");
   // 로그아웃하면 이 기기 토큰 지움
-  await S.click("#acct-logout"); await S.waitForSelector("text=로그인 없이 이 기기에서만 쓰기");
+  await S.click(".sheet >> text=닫기"); await S.click("#my-btn"); await S.click("#acct-logout"); await S.waitForSelector("text=로그인 없이 이 기기에서만 쓰기");
   ok((await count(`push_tokens where user_id='${sid}'`)) === 0, "스토어 앱: 로그아웃하면 이 기기로 푸시 안 감(토큰 지움)");
 
   // 웹은 그대로: 잠금 화면에 가격·결제
