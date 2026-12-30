@@ -1,15 +1,15 @@
 # Crack GYM 약관 페이지 만들기: python3 manual-src/legal/make.py → docs/legal/{terms,refund,privacy}.html
-# 사업자등록·통신판매업 신고가 끝나면 아래 BIZ를 채우고 다시 실행하세요 (app.jsx의 BIZ도 같이).
+# TEMPT PT(tempt-fit.github.io)의 BIZ와 같은 회사예요. 통신판매업 신고번호·전화가 정해지면 아래 BIZ를 채우고 다시 실행하세요 (app.jsx의 BIZ도 같이).
 import os, html
 BIZ = {
-    "name": "",        # 상호
-    "owner": "",       # 대표자
-    "regNo": "",       # 사업자등록번호
+    "name": "크랙짐(CrackGym)",        # 상호
+    "owner": "신석환",       # 대표자
+    "regNo": "550-08-02926",       # 사업자등록번호
     "mailOrder": "",   # 통신판매업 신고번호
-    "addr": "",        # 사업장 주소
-    "tel": "",         # 전화
-    "email": "",       # 이메일
-    "privacyOfficer": "",  # 개인정보 보호책임자 (보통 대표자)
+    "addr": "서울특별시 용산구 효창원로 184, 5층 501호(청파동3가)",        # 사업장 주소
+    "tel": "",         # 전화 (비우면 전화 칸을 안 보여 줌)
+    "email": "crackgym00@gmail.com",       # 이메일
+    "privacyOfficer": "신석환",  # 개인정보 보호책임자 (보통 대표자)
 }
 EFFECTIVE = "2026년 12월 1일"
 OUT = os.path.join(os.path.dirname(__file__), "..", "..", "docs", "legal")
@@ -17,7 +17,10 @@ v = lambda k: html.escape(BIZ[k]) if BIZ[k] else '<span class="tbd">등록 중</
 
 def biz_table():
     rows = [("상호", "name"), ("대표자", "owner"), ("사업자등록번호", "regNo"), ("통신판매업 신고번호", "mailOrder"), ("주소", "addr"), ("전화", "tel"), ("이메일", "email")]
-    return "<table class='biz'>" + "".join(f"<tr><th>{a}</th><td>{v(b)}</td></tr>" for a, b in rows) + "</table>"
+    return "<table class='biz'>" + "".join(f"<tr><th>{a}</th><td>{v(b)}</td></tr>" for a, b in rows if b != "tel" or BIZ["tel"]) + "</table>"
+
+tel_row = f"<tr><th>전화</th><td>{v('tel')}</td></tr>" if BIZ["tel"] else ""
+ask = "이메일·전화로" if BIZ["tel"] else "이메일로"
 
 TERMS = f"""
 <h1>이용약관</h1><p class="eff">시행일 {EFFECTIVE}</p>
@@ -79,7 +82,7 @@ REFUND = f"""
 <li>결제 오류로 두 번 결제되었거나, 회사의 잘못으로 연속 24시간 넘게 서비스를 쓰지 못했다면 해당 금액을 일할 계산해 환불합니다. 아래 연락처로 알려 주세요.</li></ul>
 <h2>4. 환불 방법과 기간</h2><ul>
 <li>결제한 카드로 승인을 취소합니다. 카드사에 따라 취소가 반영되기까지 영업일 기준 3~7일 걸릴 수 있습니다.</li>
-<li>이메일·전화로 요청한 환불은 확인 후 3영업일 안에 처리합니다.</li></ul>
+<li>{ask} 요청한 환불은 확인 후 3영업일 안에 처리합니다.</li></ul>
 <h2>문의</h2>{biz_table()}
 """
 
@@ -114,7 +117,7 @@ PRIVACY = f"""
 <li>데이터베이스 접근 규칙(행 단위 보안)으로 본인과 연결된 강사만 기록을 볼 수 있게 합니다.</li>
 <li>결제 키처럼 민감한 값은 앱에서 읽을 수 없는 서버 전용 공간에 둡니다.</li></ul>
 <h2>8. 쿠키와 기기 저장</h2><p>로그인 유지와 화면 설정(마지막으로 본 탭 등)을 위해 브라우저 저장소를 씁니다. 브라우저 설정에서 지울 수 있으며, 지우면 다시 로그인해야 합니다.</p>
-<h2>9. 개인정보 보호책임자</h2><table class="biz"><tr><th>책임자</th><td>{v('privacyOfficer')}</td></tr><tr><th>이메일</th><td>{v('email')}</td></tr><tr><th>전화</th><td>{v('tel')}</td></tr></table>
+<h2>9. 개인정보 보호책임자</h2><table class="biz"><tr><th>책임자</th><td>{v('privacyOfficer')}</td></tr><tr><th>이메일</th><td>{v('email')}</td></tr>{tel_row}</table>
 <p>개인정보 침해 신고·상담: 개인정보침해신고센터(privacy.kisa.or.kr, 국번 없이 118), 개인정보분쟁조정위원회(kopico.go.kr, 1833-6972), 대검찰청(spo.go.kr, 1301), 경찰청(ecrm.police.go.kr, 182).</p>
 <h2>10. 바뀌는 경우</h2><p>이 방침을 바꾸면 시행 7일 전부터 서비스 안에 알립니다.</p>
 <h2>판매자 정보</h2>{biz_table()}
@@ -145,7 +148,7 @@ table.biz th{{width:38%}}.tbd{{color:#E8B48A}}
 PAGES = [("terms", "이용약관", TERMS), ("refund", "환불 정책", REFUND), ("privacy", "개인정보처리방침", PRIVACY)]
 os.makedirs(OUT, exist_ok=True)
 for key, title, body in PAGES:
-    nav = "".join(f'<a href="{k}.html"' + (' class="on"' if k == key else "") + f">{t}</a>" for k, t, _ in PAGES)
+    nav = "".join(f'<a href="{k}.html"' + (' class="on"' if k == key else "") + f">{t}</a>" for k, t, _ in PAGES) + '<a href="delete-account.html">계정 삭제</a>'
     with open(os.path.join(OUT, key + ".html"), "w", encoding="utf-8") as f:
         f.write(PAGE.format(title=title, nav=nav, body=body))
 print("ok", OUT)
