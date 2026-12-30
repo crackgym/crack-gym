@@ -135,8 +135,8 @@ async function overflowCheck(p, tag) {
   const appEx = await T.evaluate(() => DEFAULT_EXERCISES.map((e) => [e.id, e.name, e.cat, e.p.join(), e.s.join(), e.eq, e.note]));
   const srvEx = (await q1("select id, name, category, muscles, muscles2, equipment, note from exercises where created_by is null")).map((r) => [r.id, r.name, r.category, r.muscles.join(), r.muscles2.join(), r.equipment, r.note]);
   const srt = (l) => JSON.stringify(l.slice().sort((a, b) => (a[0] < b[0] ? -1 : 1)));
-  ok(appEx.length === 249 && srt(appEx) === srt(srvEx), "기본 운동 249개: 앱과 서버 내용이 같음");
-  ok(new Set(appEx.map((e) => e[1].replace(/\s/g, ""))).size === 249, "기본 운동 이름이 겹치지 않음");
+  ok(appEx.length === 656 && srt(appEx) === srt(srvEx), "기본 운동 656개: 앱과 서버 내용이 같음");
+  ok(new Set(appEx.map((e) => e[1].replace(/\s/g, ""))).size === 656, "기본 운동 이름이 겹치지 않음");
   ok(await T.evaluate(() => DEFAULT_EXERCISES.every((e) => e.p.length && [...e.p, ...e.s].every((k) => MUSCLES[k]) && !e.s.some((k) => e.p.includes(k)) && eqFor(e.cat).includes(e.eq))), "기본 운동마다 부위·도구가 있음");
   ok(await T.evaluate(() => Object.keys(MUSCLES).every((k) => TERMS["mu_" + k] && (BODY.f[k] || BODY.b[k]))), "부위마다 설명과 신체도 그림이 있음 (전완·내전근 포함)");
 
