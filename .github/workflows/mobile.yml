@@ -111,6 +111,8 @@ jobs:
         working-directory: mobile/ios/App
         run: xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tail -30
       - name: 앱이 켜지는지 확인 (시뮬레이터, 올리지 않을 때만)
+        timeout-minutes: 20        # iOS 27 시뮬레이터가 오래 멈추는 문제가 있어(actions/runner-images #15608) 서명 확인까지는 이어서 함
+        continue-on-error: true
         if: github.event_name == 'workflow_dispatch' && !inputs.upload
         working-directory: mobile/ios/App
         run: |
