@@ -22,7 +22,7 @@ const addD = (n) => { const x = new Date(); x.setDate(x.getDate() + n); return i
 const at = (date, t) => new Date(`${date}T${t}:00`).toISOString();
 const KIND = process.argv[3] || "ios";
 const PHONE = { viewport: KIND === "android" ? { width: 440, height: 880 } : { width: 440, height: 956 }, deviceScaleFactor: KIND === "android" ? 2.5 : 3, isMobile: true, hasTouch: true, timezoneId: "Asia/Seoul", locale: "ko-KR" };
-async function open(browser) { const ctx = await browser.newContext(PHONE); await setup(ctx); const p = await ctx.newPage(); p.on("pageerror", (e) => console.log("PAGEERR", e.message));
+async function open(browser) { const ctx = await browser.newContext(PHONE); await setup(ctx); const p = await ctx.newPage(); p.setDefaultTimeout(8000); p.on("pageerror", (e) => console.log("PAGEERR", e.message));
   await ctx.addInitScript(() => { window.Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios", registerPlugin: () => ({ checkPermissions: async () => ({ receive: "denied" }), addListener: async () => ({}) }) }; });
   await ctx.addInitScript((k) => { localStorage.setItem("crackgym.v1.server", JSON.stringify({ url: "https://test.supabase.co", key: k })); if (!sessionStorage.getItem("cg-tour")) localStorage.setItem("crackgym.v1.tour", "*"); }, ANON);
   await p.goto(FILE); await p.waitForSelector("text=로그인 없이 이 기기에서만 쓰기"); return p; }
@@ -34,7 +34,7 @@ async function refresh(p) { while (await p.$(".modal-bg")) { await p.keyboard.pr
 async function relog(p, email) { await p.reload(); await p.waitForSelector("nav.nav, #a-email"); await wait(1500);
   if (!(await p.$("nav.nav"))) { await p.fill("#a-email", email); await p.fill("#a-pw", "secret12"); await p.click("form button[type=submit]"); await p.waitForSelector("nav.nav"); }
   await wait(1200); }
-const SUB = { assign: ["schedule", "과제"], trainers: ["member", "내 강사"] };
+const SUB = { assign: ["schedule", "과제"], trainersOld: ["member", "내 강사"] };
 const tab = async (p, k) => { if (SUB[k]) { await p.click(`nav [data-tab=${SUB[k][0]}]`); await wait(250); await p.click(`#sub-${SUB[k][0]} > .seg button:has-text("${SUB[k][1]}")`); } else await p.click(`nav [data-tab=${k}]`); await wait(300); };
 
 (async () => {
@@ -67,12 +67,17 @@ const tab = async (p, k) => { if (SUB[k]) { await p.click(`nav [data-tab=${SUB[k
   await q("insert into requests(trainer_id, member_id, kind, want_at, reason) values ($1,$2,'book',$3,'')", [tid, ids[1], at(addD(3), "20:00")]).catch((e) => console.log("req", e.message));
   await q("insert into requests(trainer_id, member_id, kind, schedule_id, reason) values ($1,$2,'cancel','s5','야근이 잡혔어요')", [tid, ids[2]]).catch((e) => console.log("req2", e.message));
   { const c = await pool.connect(); await c.query("begin"); await c.query("select set_config('app.admin','1',true)"); await c.query("update assignments set done_at=$1, member_note='마지막 세트까지 완료!' where id in ('a1','a2','a4')", [at(addD(-2), "20:30")]); await c.query("commit"); c.release(); }
+  // 김하늘: 인바디와 운동 기록
+  for (let k = 0; k < 3; k++) await q("insert into measurements(id, member_id, date, height_cm, weight_kg, smm_kg, body_fat_pct) values ($1,'dm0',$2,164,$3,$4,$5)", ["ms" + k, addD(-56 + k * 27), 60.4 - k * 1.1, 22.1 + k * 0.4, 28.6 - k * 1.5]);
+  const st = (w, r) => [0, 1, 2].map((i) => ({ w, r: r - i, rir: 2 - (i > 1 ? 1 : 0) }));
+  const LOG = [[1, ["squat", 45, 10], ["hipthrust", 70, 10]], [3, ["latpull", 32.5, 12], ["row", 30, 12]], [6, ["squat", 42.5, 10], ["legcurl", 25, 12]], [8, ["bench", 25, 10], ["ohp", 17.5, 10]], [11, ["hipthrust", 65, 10], ["rdl", 40, 10]], [13, ["latpull", 30, 12]]];
+  for (const [ago, ...ex] of LOG) await q("insert into sessions(id, member_id, date, time, entries, trainer_ids) values ($1,'dm0',$2,'19:00',$3,$4)", ["ss" + ago, addD(-ago), JSON.stringify(ex.map(([exId, w, r], i) => ({ id: "e" + i, kind: "strength", exId, sets: st(w, r) })).concat(ago === 3 ? [{ id: "c", kind: "cardio", mode: "러닝", minutes: 30, avgHR: 142 }] : [])), [tid]]);
   await relog(T, "coach@demo.kr");
   await tab(T, "home"); await shot(T, "t-home");
-  await tab(T, "schedule"); await T.click(".calbar .seg >> text=주간"); await wait(300); await T.click(".calbar >> text=오늘"); await wait(300); await shot(T, "t-week");
+  await tab(T, "schedule"); await T.click(".calbar .seg >> text=주간"); await wait(300); await T.click("#cal-now"); await wait(300); await shot(T, "t-week");
   await T.click('button[aria-label="다음"]'); await wait(300); await shot(T, "t-week-next");
-  await T.click(".calbar .seg >> text=월간"); await wait(300); await T.click(".calbar >> text=오늘"); await wait(300); await shot(T, "t-month");
-  await T.click(".calbar .seg >> text=일간"); await wait(300); await T.click(".calbar >> text=오늘"); await T.click('button[aria-label="다음"]'); await T.click('button[aria-label="다음"]'); await wait(300); await shot(T, "t-day");
+  await T.click(".calbar .seg >> text=월간"); await wait(300); await T.click("#cal-now"); await wait(300); await shot(T, "t-month");
+  await T.click(".calbar .seg >> text=일간"); await wait(300); await T.click("#cal-now"); await T.click('button[aria-label="다음"]'); await T.click('button[aria-label="다음"]'); await wait(300); await shot(T, "t-day");
   await tab(T, "assign"); await shot(T, "t-assign");
   await tab(T, "member"); await shot(T, "t-members");
   // 회원 계정
@@ -90,7 +95,7 @@ const tab = async (p, k) => { if (SUB[k]) { await p.click(`nav [data-tab=${SUB[k
   await M.click('[data-as="코어 루틴"] .asrow').catch((e) => console.log("as", e.message)); await wait(400); await shot(M, "m-stamp");
   await M.keyboard.press("Escape"); await wait(200);
   while (await M.$(".modal-bg")) { await M.keyboard.press("Escape"); await wait(150); }
-  await M.click("nav [data-tab=member]"); await wait(300); await M.click('#sub-member > .seg button:has-text("내 강사")'); await wait(400); await shot(M, "m-trainers");
-  await M.click('[data-trainer] .minfo').catch((e) => console.log("tr", e.message)); await wait(500); await shot(M, "m-trainer");
+  await tab(M, "trainers"); await wait(400); await shot(M, "m-trainer");
+  await tab(M, "workout"); await shot(M, "m-workout"); await tab(M, "nutrition"); await shot(M, "m-nutrition"); await tab(M, "stats"); await shot(M, "m-stats");
   await browser.close(); await pool.end(); console.log("done");
 })().catch((e) => { console.error(e); process.exit(1); });

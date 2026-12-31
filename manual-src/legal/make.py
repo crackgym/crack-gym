@@ -134,7 +134,7 @@ PAGE = """<!doctype html><html lang="ko" translate="no"><head><meta charset="utf
 main{{max-width:760px;margin:0 auto;padding:20px 16px 48px}}
 nav{{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:14px;padding-bottom:12px;border-bottom:1px solid var(--line)}}
 nav a{{color:var(--muted);text-decoration:none}}nav a.on{{color:var(--gold);font-weight:700}}
-h1{{font-size:24px;color:var(--gold);margin:22px 0 2px}}h2{{font-size:16.5px;margin:26px 0 6px}}
+h1{{font-size:24px;color:var(--gold);margin:22px 0 2px}}h3{{font-size:15px;margin:14px 0 2px}}h2{{font-size:16.5px;margin:26px 0 6px}}
 .eff{{color:var(--muted);font-size:13px;margin:0 0 14px}}
 a{{color:var(--gold)}}ol,ul{{padding-left:20px}}li{{margin:3px 0}}
 table{{width:100%;border-collapse:collapse;font-size:13.5px;margin:8px 0}}th,td{{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}}th{{color:var(--muted);font-weight:600;white-space:nowrap}}
@@ -148,10 +148,23 @@ table.biz th{{width:38%}}.tbd{{color:#E8B48A}}
 <a class="back" href="../">‹ Crack GYM으로 돌아가기</a>
 </main></body></html>"""
 
-PAGES = [("terms", "이용약관", TERMS), ("refund", "환불 정책", REFUND), ("privacy", "개인정보처리방침", PRIVACY)]
+# 스토어 등록용 고객 지원 페이지 (App Store Connect 지원 URL)
+SUPPORT = f"""
+<h1>고객 지원</h1>
+<p>Crack GYM을 쓰다가 궁금한 점이나 문제가 있으면 이메일로 알려 주세요. 휴대폰 기종과 문제가 생긴 화면을 함께 적어 주시면 더 빨리 확인할 수 있어요.</p>
+<p>이메일: <a href="mailto:{BIZ['email']}">{BIZ['email']}</a></p>
+<h2>자주 묻는 질문</h2>
+<h3>강사와 어떻게 연결하나요?</h3><p>강사에게 받은 6자리 초대 코드를 강사 탭의 "초대 코드 입력"에 넣으면 연결돼요. 코드가 없어도 혼자 기록할 수 있어요.</p>
+<h3>상대를 신고하거나 차단하고 싶어요.</h3><p>채팅방이나 강사 프로필의 "신고·차단"을 누르세요. 신고는 24시간 안에 확인해요.</p>
+<h3>계정을 지우고 싶어요.</h3><p>오른쪽 위 내 메뉴 › 마이페이지 아래쪽의 "계정 삭제하기"에서 바로 지울 수 있어요. 자세한 내용은 <a href="delete-account.html">계정 삭제 안내</a>를 보세요.</p>
+<h3>사용법을 알고 싶어요.</h3><p><a href="../guide/member.html">회원용 안내서</a>와 <a href="../guide/trainer.html">강사용 안내서</a>를 준비해 두었어요.</p>
+<h2>운영자 정보</h2>{biz_table()}
+"""
+
+PAGES = [("support", "고객 지원", SUPPORT), ("terms", "이용약관", TERMS), ("refund", "환불 정책", REFUND), ("privacy", "개인정보처리방침", PRIVACY)]
 os.makedirs(OUT, exist_ok=True)
 for key, title, body in PAGES:
-    nav = "".join(f'<a href="{k}.html"' + (' class="on"' if k == key else "") + f">{t}</a>" for k, t, _ in PAGES) + '<a href="delete-account.html">계정 삭제</a>'
+    nav = "".join(f'<a href="{k}.html"' + (' class="on"' if k == key else "") + f">{t}</a>" for k, t, _ in PAGES if k != "support" or key == "support") + '<a href="delete-account.html">계정 삭제</a>'
     with open(os.path.join(OUT, key + ".html"), "w", encoding="utf-8") as f:
         f.write(PAGE.format(title=title, nav=nav, body=body))
 print("ok", OUT)
