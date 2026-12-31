@@ -1824,6 +1824,8 @@ function Spark({ data, h = 44, unit = "" }) {
     </svg>
   );
 }
+// 회복 %: 다 되기 전에는 반올림으로 100%가 되지 않게 99%까지만
+const pct100 = (x) => (x >= 1 ? 100 : Math.min(99, Math.round(x * 100)));
 function Bar({ pct, color }) { return <div className="bar"><i style={{ width: `${Math.min(100, Math.max(0, pct * 100))}%`, background: color || "var(--accent)" }} /></div>; }
 const ZCOL = ["var(--z1)", "var(--z2)", "var(--z3)", "var(--z4)", "var(--z5)"];
 
@@ -1848,7 +1850,7 @@ function Home({ d, go }) {
       </div>
 
       <div className="grid2">
-        <Card title="오늘 목표 섭취" onClick={() => go("nutrition")} right={<span className="chip">{energy ? (energy.method === "katch" ? <Term k="katch">Katch-McArdle</Term> : <Term k="mifflin">Mifflin</Term>) : ""}</span>}>
+        <Card title="오늘 목표 섭취" onClick={() => go("nutrition")} right={energy && <span className="chip">{energy.method === "katch" ? <Term k="katch">Katch-McArdle</Term> : <Term k="mifflin">Mifflin</Term>}</span>}>
           {energy ? <>
             <p className="big">{fmt(energy.target)}<small> kcal</small></p>
             <div className="macro-row"><span>단 {fmt(energy.protein)}g</span><span>탄 {fmt(energy.carb)}g</span><span>지 {fmt(energy.fat)}g</span></div>
@@ -1868,13 +1870,13 @@ function Home({ d, go }) {
       <Card title="부위별 회복 상태" onClick={() => go("recovery")} right={<span className="muted small">운동 가능 {ready.length}/{Object.keys(MUSCLES).length}</span>}>
         <div className="chips">
           {ready.map((k) => <span key={k} className="chip ok">{MUSCLES[k].name}</span>)}
-          {resting.map((k) => <span key={k} className="chip wait">{MUSCLES[k].name} {Math.round(recovery[k].pct * 100)}%</span>)}
+          {resting.map((k) => <span key={k} className="chip wait">{MUSCLES[k].name} {pct100(recovery[k].pct)}%</span>)}
         </div>
         {lowVol.length > 0 && <p className="small muted" style={{ marginTop: 10 }}>이번 주 10세트 미만: {lowVol.join(", ")}</p>}
       </Card>
 
       </div><div className="pcol">
-      <Card title="심박 존" onClick={() => go("heart")} right={<span className="muted small">최대 {d.hrMax} bpm</span>}>
+      <Card title="심박 존" onClick={() => go("heart")} right={d.hrMax ? <span className="muted small">최대 {d.hrMax} bpm</span> : null}>
         <div className="zstrip">{zones.map((z) => <div key={z.z} style={{ background: ZCOL[z.z - 1] }}><b>Z{z.z}</b><span>{z.from}–{z.to}</span></div>)}</div>
         <p className="small muted" style={{ marginTop: 10 }}>이번 주 유산소 {cardioWeek}분 · 템플릿 「{tpl.name}」 목표 <span className="nw">{tpl.total[0]}–{tpl.total[1]}분</span></p>
         <Bar pct={cardioWeek / tpl.total[0]} />
@@ -3044,7 +3046,7 @@ function RecoveryTab({ d }) {
             const r = recovery[k]; const pct = r ? r.pct : 1; const st = pct >= 1 ? "ok" : pct >= 0.7 ? "mid" : "low";
             return (
               <div key={k} className={"rcell " + st}>
-                <div className="row between"><b><Term k={"mu_" + k}>{mu.name}</Term></b><span className="num small">{Math.round(pct * 100)}%</span></div>
+                <div className="row between"><b><Term k={"mu_" + k}>{mu.name}</Term></b><span className="num small">{pct100(pct)}%</span></div>
                 <Bar pct={pct} color={st === "ok" ? "var(--ok-fill)" : st === "mid" ? "var(--z3)" : "var(--z5)"} />
                 <p className="small muted rsub">{r ? (pct >= 1 ? <><span>준비됨</span><span>마지막 {r.last.slice(5).replace("-", "/")}</span></> : <><span>{fmtT(r.readyAt)} 이후</span><span>회복 {r.need}시간</span></>) : "최근 기록 없음"}</p>
               </div>
