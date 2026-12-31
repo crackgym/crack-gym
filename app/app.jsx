@@ -1149,16 +1149,19 @@ function getSB(cfg) {
   }
   return sbCache.client;
 }
+const USED_EMAIL = "이미 가입된 이메일이에요. 로그인해 주세요. 비밀번호가 없거나 기억나지 않으면 ‘비밀번호를 잊었어요’를 누르세요.";
 function errMsg(e) {
   const s = String((e && (e.message || e.error_description)) || e || "");
   if (/fetch|network|load failed/i.test(s)) return "서버에 연결할 수 없습니다. 인터넷 연결과 서버 주소를 확인하세요.";
   if (/does not exist|PGRST20[25]|schema cache/i.test(s) || (e && (e.code === "42P01" || e.code === "PGRST205"))) return "서버에 표가 아직 없습니다. 안내서대로 schema.sql을 SQL Editor에서 실행하세요.";
   if (/Invalid login credentials/i.test(s)) return "이메일 또는 비밀번호가 맞지 않습니다.";
   if (/Email not confirmed/i.test(s)) return "메일 인증이 아직 안 됐습니다. 메일함의 인증 링크를 누른 뒤 다시 로그인하세요.";
-  if (/already registered|already been registered/i.test(s)) return "이미 가입된 이메일입니다. 로그인해 주세요.";
+  if (/already registered|already been registered/i.test(s)) return USED_EMAIL;
   if (/rate limit|too many/i.test(s)) return "잠시 뒤에 다시 시도해 주세요. 짧은 시간에 요청이 너무 많았습니다.";
   if (/Email address .* is invalid|invalid format|validate email/i.test(s)) return "이 이메일 주소는 쓸 수 없습니다. 다른 주소로 가입해 주세요.";
   if (/Signups not allowed/i.test(s)) return "지금은 새 가입이 막혀 있습니다. 잠시 뒤 다시 시도하세요.";
+  if (/different from the old password/i.test(s)) return "지금 쓰는 비밀번호와 달라야 해요.";
+  if (/session.{0,12}missing|session_not_found/i.test(s)) return "링크의 기한이 지났어요. 재설정 메일을 다시 받아 주세요.";
   if (/Password should be/i.test(s)) return "비밀번호는 6자 이상이어야 합니다.";
   if (/master_only/.test(s)) return "마스터만 할 수 있는 작업이에요.";
   if (/not_billable/.test(s)) return "결제할 수 있는 강사 계정이 아니에요.";
@@ -1303,11 +1306,45 @@ async function pushDiff(sb, diff, me) {
 }
 function localDBRaw() { try { const raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
 
+/* 메일의 링크로 들어온 경우 (비밀번호 재설정, 만료된 링크). 화면을 그리면 주소가 정리되므로 처음에 읽어 둠 */
+const APP_URL = "https://crackgym.github.io/crack-gym/";
+const MAIL_LINK = (() => { const h = (typeof location !== "undefined" && location.hash) || ""; return /type=recovery/.test(h) ? "recovery" : /error_code=otp_expired|error=access_denied/.test(h) ? "expired" : ""; })();
+if (MAIL_LINK === "expired") { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} }
+
+/* 새 비밀번호 정하기 (재설정 메일의 링크로 들어왔을 때) */
+function NewPassword({ sb, email, onDone, onCancel }) {
+  const [a, setA] = useState(""), [b, setB] = useState(""), [busy, setBusy] = useState(false), [err, setErr] = useState("");
+  const save = async (e) => {
+    e.preventDefault(); setErr("");
+    if (a.length < 6) { setErr("비밀번호는 6자 이상으로 입력하세요."); return; }
+    if (a !== b) { setErr("두 비밀번호가 서로 달라요."); return; }
+    setBusy(true);
+    let error; try { ({ error } = await sb.auth.updateUser({ password: a })); } catch (x) { error = x; }
+    setBusy(false);
+    if (error) setErr(errMsg(error)); else onDone();
+  };
+  return (
+    <div className="app"><header className="top"><div className="brand"><img src={window.CRACKGYM_MARK} alt="" className="mark" /><div className="wm"><b>Crack</b><small>GYM</small></div></div></header>
+      <main className="main"><div className="stack authwrap"><Card title="새 비밀번호 정하기">
+        <form className="form" onSubmit={save} noValidate>
+          <p className="small muted">{email} 계정의 비밀번호를 바꿔요. 앱에서도 새 비밀번호로 로그인하세요.</p>
+          <input type="hidden" autoComplete="username" value={email} readOnly />
+          <Field label="새 비밀번호" hint="6자 이상"><input id="np-a" type="password" value={a} onChange={(e) => setA(e.target.value)} autoComplete="new-password" /></Field>
+          <Field label="한 번 더"><input id="np-b" type="password" value={b} onChange={(e) => setB(e.target.value)} autoComplete="new-password" /></Field>
+          {err && <p className="small errtxt" id="np-err" role="status">{err}</p>}
+          <button className="btn" id="np-save" type="submit" disabled={busy}>{busy ? "잠시만요…" : "바꾸기"}</button>
+          <button className="btn ghost" type="button" onClick={onCancel}>바꾸지 않기</button>
+        </form>
+      </Card></div></main>
+    </div>
+  );
+}
+
 /* 로그인 · 가입 화면 */
 function AuthScreen({ sb, onLocal, onSettings }) {
   const [tab, setTab] = useState("in");
   const [f, setF] = useState({ email: "", pw: "", name: "", role: "member" });
-  const [busy, setBusy] = useState(false), [msg, setMsg] = useState(null);
+  const [busy, setBusy] = useState(false), [msg, setMsg] = useState(MAIL_LINK === "expired" ? { err: true, t: "이미 썼거나 기한이 지난 메일 링크예요. 인증을 마쳤다면 그대로 로그인하고, 비밀번호를 바꾸려면 메일을 다시 받아 주세요." } : null);
   const set = (k, v) => setF({ ...f, [k]: v });
   useEffect(() => { const el = msg && document.getElementById("a-msg"); if (el) el.scrollIntoView({ block: "center", behavior: "smooth" }); }, [msg]);
   const [remember, setRememberS] = useState(rememberOn);
@@ -1315,6 +1352,13 @@ function AuthScreen({ sb, onLocal, onSettings }) {
     e.preventDefault(); setMsg(null);
     const email = f.email.replace(/\s+/g, "");
     if (!email || !/^[^@]+@[^@]+\.[^@]+$/.test(email)) { setMsg({ err: true, t: "이메일 주소를 정확히 입력하세요. 예: name@gmail.com" }); return; }
+    if (tab === "forgot") {
+      setBusy(true);
+      let error; try { ({ error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: APP_URL })); } catch (x) { error = x; }
+      setBusy(false);
+      setMsg(error ? { err: true, t: errMsg(error) } : { t: "가입된 이메일이면 재설정 메일이 가요. 메일의 링크를 누르고 새 비밀번호를 정한 뒤 로그인하세요. 안 보이면 스팸함도 확인해 주세요." });
+      return;
+    }
     if (f.pw.length < 6) { setMsg({ err: true, t: "비밀번호는 6자 이상으로 입력하세요." }); return; }
     if (tab === "up" && !f.name.trim()) { setMsg({ err: true, t: "이름을 입력하세요." }); return; }
     setBusy(true);
@@ -1327,7 +1371,9 @@ function AuthScreen({ sb, onLocal, onSettings }) {
         const data0 = { role: f.role, display_name: f.name.trim() };
         const { data, error } = await sb.auth.signUp({ email, password: f.pw, options: { data: data0 } });
         if (error) throw error;
-        if (!data.session) { setMsg({ t: "가입 완료! 메일함에 온 인증 링크를 누른 뒤 여기서 로그인하세요." }); setTab("in"); }
+        // 이미 있는 이메일이면 서버가 오류 대신 빈 계정을 돌려주고 메일은 보내지 않음
+        if (!data.session && data.user && data.user.identities && !data.user.identities.length) { setMsg({ err: true, t: USED_EMAIL }); setTab("in"); }
+        else if (!data.session) { setMsg({ t: "가입 완료! 메일함에 온 인증 링크를 누른 뒤 여기서 로그인하세요." }); setTab("in"); }
       }
     } catch (err) { setMsg({ err: true, t: errMsg(err) }); }
     setBusy(false);
@@ -1337,17 +1383,19 @@ function AuthScreen({ sb, onLocal, onSettings }) {
       <header className="top"><div className="brand"><img src={window.CRACKGYM_MARK} alt="" className="mark" /><div className="wm"><b>Crack</b><small>GYM</small></div></div></header>
       <main className="main">
         <div className="stack authwrap">
-          <Card title={tab === "in" ? "로그인" : "회원가입"} right={<Seg value={tab} options={[["in", "로그인"], ["up", "가입"]]} onChange={(v) => { setTab(v); setMsg(null); }} small />}>
+          <Card title={tab === "in" ? "로그인" : tab === "up" ? "회원가입" : "비밀번호 재설정"} right={<Seg value={tab} options={[["in", "로그인"], ["up", "가입"]]} onChange={(v) => { setTab(v); setMsg(null); }} small />}>
             <form className="form" onSubmit={submit} noValidate>
               {tab === "up" && <Field label="나는"><Seg value={f.role} options={[["member", "회원"], ["trainer", "강사"]]} onChange={(v) => set("role", v)} small /></Field>}
               {tab === "up" && f.role === "member" && <p className="small muted" id="a-member-hint">회원은 가입한 뒤 강사에게 받은 초대 코드를 넣으면 강사와 연결돼요. 코드가 없어도 혼자 기록할 수 있어요.</p>}
               {tab === "up" && f.role === "trainer" && <p className="small muted" id="a-trainer-hint">강사는 가입한 뒤 회원을 등록하고 초대 코드를 보내 연결해요.</p>}
               {tab === "up" && <Field label="이름"><input id="a-name" value={f.name} onChange={(e) => set("name", e.target.value)} autoComplete="name" /></Field>}
               <Field label="이메일"><input id="a-email" type="email" inputMode="email" autoCapitalize="off" autoCorrect="off" spellCheck="false" value={f.email} onChange={(e) => set("email", e.target.value)} autoComplete="email" /></Field>
-              <Field label="비밀번호" hint={tab === "up" ? "6자 이상" : ""}><input id="a-pw" type="password" value={f.pw} onChange={(e) => set("pw", e.target.value)} autoComplete={tab === "in" ? "current-password" : "new-password"} /></Field>
-              <label className="check" htmlFor="a-remember"><input id="a-remember" type="checkbox" checked={remember} onChange={(e) => setRememberS(e.target.checked)} /><span>자동 로그인</span><em className="muted small">{remember ? "이 기기에서 로그인 상태 유지" : "브라우저를 닫으면 로그아웃"}</em></label>
+              {tab === "forgot" && <p className="small muted">가입한 이메일로 비밀번호를 새로 정하는 링크를 보내 드려요.</p>}
+              {tab !== "forgot" && <Field label="비밀번호" hint={tab === "up" ? "6자 이상" : ""}><input id="a-pw" type="password" value={f.pw} onChange={(e) => set("pw", e.target.value)} autoComplete={tab === "in" ? "current-password" : "new-password"} /></Field>}
+              {tab !== "forgot" && <label className="check" htmlFor="a-remember"><input id="a-remember" type="checkbox" checked={remember} onChange={(e) => setRememberS(e.target.checked)} /><span>자동 로그인</span><em className="muted small">{remember ? "이 기기에서 로그인 상태 유지" : "브라우저를 닫으면 로그아웃"}</em></label>}
               {msg && <p id="a-msg" className={"small" + (msg.err ? " errtxt" : "")} role="status" >{msg.t}</p>}
-              <button className="btn" type="submit" disabled={busy}>{busy ? "잠시만요…" : tab === "in" ? "로그인" : "가입하기"}</button>
+              <button className="btn" type="submit" disabled={busy}>{busy ? "잠시만요…" : tab === "in" ? "로그인" : tab === "up" ? "가입하기" : "재설정 메일 받기"}</button>
+              {tab === "in" && <button className="linkbtn" id="a-forgot" type="button" onClick={() => { setTab("forgot"); setMsg(null); }}>비밀번호를 잊었어요</button>}
               {tab === "up" && <p className="small muted" id="a-terms">가입하면 <LegalLinks keys={["terms", "privacy"]} />에 동의하게 돼요. 욕설, 괴롭힘, 성적인 내용은 허용하지 않으며, 신고가 확인되면 이용이 제한돼요.</p>}
             </form>
           </Card>
@@ -5230,6 +5278,7 @@ function App() {
   const synced = useRef(null), dbRef = useRef(db), timer = useRef(null), flushing = useRef(false), again = useRef(false), meRef = useRef(null), lastLoad = useRef(0), notesRef = useRef(notes);
   dbRef.current = db; notesRef.current = notes;
 
+  const [recover, setRecover] = useState(MAIL_LINK === "recovery");
   const userId = session?.user?.id || null;
   const mode = !cfg || !sb || localOnly ? "local" : session === undefined ? "checking" : !session ? "auth" : !profile ? "loading" : "server";
   meRef.current = mode === "server" ? { sb, id: userId, role: profile.role } : null;
@@ -5242,7 +5291,7 @@ function App() {
     if (!sb) { setSession(null); return; }
     let alive = true;
     sb.auth.getSession().then(({ data }) => { if (alive) setSession(data.session || null); }).catch(() => alive && setSession(null));
-    const { data } = sb.auth.onAuthStateChange((_e, s) => { if (alive) setSession(s || null); });
+    const { data } = sb.auth.onAuthStateChange((e, s) => { if (alive) { if (e === "PASSWORD_RECOVERY") setRecover(true); setSession(s || null); } });
     return () => { alive = false; data?.subscription?.unsubscribe(); };
   }, [sb]);
 
@@ -5460,6 +5509,7 @@ function App() {
     else if (n.kind === "link") { if (role === "member") go("trainers"); else if (n.ref && db.members.some((m) => m.id === n.ref)) ctx.openMember(n.ref); else go("member", "list"); }
   };
 
+  if (recover && sb && session) return <NewPassword sb={sb} email={session.user.email} onDone={() => { setRecover(false); lsSet(LOCAL_ONLY_KEY, null); setLocalOnly(false); }} onCancel={() => setRecover(false)} />;
   if (mode === "checking" || mode === "loading") return (
     <div className="app"><main className="main"><div className="stack authwrap">
       <Card title={sync.state === "error" ? "불러오지 못했습니다" : "불러오는 중…"}>

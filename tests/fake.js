@@ -85,7 +85,7 @@ async function handle(method, url, headers, bodyText, bodyBuf) {
   log.push(method + " " + p + u.search);
   if (p.startsWith("/auth/v1/")) {
     if (p === "/auth/v1/signup") {
-      if (users.has(body.email)) return [422, { code: 422, error_code: "user_already_exists", msg: "User already registered" }];
+      if (users.has(body.email)) return [200, { id: "00000000-0000-0000-0000-000000000000", aud: "authenticated", role: "", email: body.email, identities: [], user_metadata: {}, app_metadata: {} }]; // 실서버처럼 오류 대신 빈 계정
       let r;
       try { r = await pool.query("insert into auth.users(raw_user_meta_data) values ($1) returning id, raw_user_meta_data", [body.data || {}]); }
       catch (e) { return [500, { code: 500, error_code: "unexpected_failure", msg: "Database error saving new user" }]; }
@@ -97,9 +97,10 @@ async function handle(method, url, headers, bodyText, bodyBuf) {
       if (!uu || uu.password !== body.password) return [400, { error: "invalid_grant", error_description: "Invalid login credentials", code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" }];
       return [200, sessionFor(uu, body.email)];
     }
+    if (p === "/auth/v1/recover") return [200, {}];
     if (p === "/auth/v1/logout") return [204, null];
     if (p === "/auth/v1/user" && method === "PUT") { // 계정 설정 저장 (화면 모드·달력 설정)
-      const sub = tokenUser(headers); for (const [e, uu] of users) if (uu.id === sub) { uu.meta = { ...uu.meta, ...((body || {}).data || {}) }; return [200, sessionFor(uu, e).user]; } return [401, { msg: "no" }];
+      const sub = tokenUser(headers); for (const [e, uu] of users) if (uu.id === sub) { uu.meta = { ...uu.meta, ...((body || {}).data || {}) }; if (body && body.password) uu.password = body.password; return [200, sessionFor(uu, e).user]; } return [401, { msg: "no" }];
     }
     if (p === "/auth/v1/user") { const sub = tokenUser(headers); for (const [e, uu] of users) if (uu.id === sub) return [200, sessionFor(uu, e).user]; return [401, { msg: "no" }]; }
     return [404, { msg: "auth " + p }];

@@ -52,6 +52,7 @@ TZ=Asia/Seoul node tests/e2e-billing.js /tmp/billshots
 
 ```bash
 TZ=Asia/Seoul node tests/e2e-safety.js /tmp/safeshots
+TZ=Asia/Seoul node tests/e2e-login.js /tmp/loginshots
 ```
 채팅·강사 프로필·상담 요청서의 신고와 차단, 부적절한 말 막기, 마스터의 이용 제한을 확인합니다 (30개, 애플 심사 1.2).
 
