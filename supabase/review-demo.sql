@@ -21,10 +21,9 @@ begin
 
   delete from public.members where (id like pre || '%' or id like 'demo\_m%') and (trainer_id = t or user_id = m);
   delete from public.chat_rooms where trainer_id = t and member_uid = m;
-  delete from public.notifications where user_id in (t, m);
 
   -- 강사: 심사 동안 잠기지 않게 1년, 강사 찾기에는 안 보이게(실제 회원이 문의하지 않도록)
-  update public.profiles set sub_until = today + 365, plan = 'standard', tprofile = jsonb_build_object('nickname', '강민', 'philosophy', '무리하지 않고 꾸준히', 'career', '예시로 만든 소개예요.', 'certs', '', 'regions', '["서울 용산구"]'::jsonb, 'services', '["diet"]'::jsonb, 'listed', false) where id = t;
+  update public.profiles set sub_until = today + 365, plan = 'standard', tprofile = jsonb_build_object('nickname', '', 'philosophy', '무리하지 않고 꾸준히', 'career', '예시로 만든 소개예요.', 'certs', '', 'regions', '["서울 용산구"]'::jsonb, 'services', '["diet"]'::jsonb, 'listed', false) where id = t;
 
   for i in 1..6 loop
     insert into public.members (id, trainer_id, user_id, name, data) values (pre || 'm' || i, t, case when i = 1 then m end, names[i],
@@ -60,7 +59,7 @@ begin
   -- 채팅: 심사 담당자가 신고·차단을 바로 볼 수 있게
   insert into public.chat_rooms (trainer_id, member_uid) values (t, m) returning id into rid;
   insert into public.chat_messages (room_id, sender, body, created_at) values (rid, m, '안녕하세요, 다음 주 수업 시간을 바꿀 수 있을까요?', now() - interval '2 hours'), (rid, t, '네, 일정 탭에서 요청해 주시면 확인할게요.', now() - interval '1 hour');
-  delete from public.notifications where user_id in (t, m);
+  delete from public.notifications where user_id in (t, m) and created_at >= now(); -- 방금 예시를 넣으며 생긴 알림만
   perform set_config('app.admin', '', true);
   raise notice '심사용 예시를 넣었어요. 회원 6명, 일정 %개', (select count(*) from public.schedules where trainer_id = t);
 end $$;
