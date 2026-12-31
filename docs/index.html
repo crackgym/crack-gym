@@ -2078,6 +2078,182 @@ async function pushOff(sb) {
   }
   lsSet(PUSH_KEY, null);
 }
+const PCAL_KEY = KEY + ".pcal", PCAL_LAST = PCAL_KEY + ".last", PCAL_TITLE = "Crack GYM", PCAL_DAYS = 90, PCAL_BACK = 30, DAY_MS = 864e5;
+const pcalPref = (uid2) => {
+  try {
+    return { on: false, task: false, hide: false, ...JSON.parse(lsGet(PCAL_KEY + "." + uid2) || "{}") };
+  } catch (e) {
+    return { on: false, task: false, hide: false };
+  }
+};
+let pcalPlugin = null, pcalQueue = Promise.resolve();
+const pcal = () => STORE_APP && window.Capacitor.registerPlugin ? pcalPlugin = pcalPlugin || window.Capacitor.registerPlugin("CapacitorCalendar") : null;
+const pcalAndroid = () => !!(window.Capacitor.getPlatform && window.Capacitor.getPlatform() === "android");
+const pcalTag = (uid2) => `[cg:${uid2.slice(0, 8)}:`;
+const pcalRun = (fn) => {
+  const r = pcalQueue.then(fn);
+  pcalQueue = r.catch(() => {
+  });
+  return r;
+};
+async function pcalAllowed(ask) {
+  const c = pcal(), get = async () => (await Promise.all(["readCalendar", "writeCalendar"].map((scope) => c.checkPermission({ scope })))).every((r) => r.result === "granted");
+  if (await get()) return true;
+  if (!ask) return false;
+  await c.requestFullCalendarAccess();
+  return get();
+}
+const pcalMine = (c) => (c.title || c.internalTitle) === PCAL_TITLE && c.allowsContentModifications !== false && !c.isSubscribed;
+async function pcalCals() {
+  return ((await pcal().listCalendars()).result || []).filter(pcalMine).map((c) => c.id);
+}
+async function pcalNewCal() {
+  const o = { title: PCAL_TITLE, color: "#C9A24B", accountName: PCAL_TITLE, ownerAccount: PCAL_TITLE };
+  try {
+    return (await pcal().createCalendar(o)).id;
+  } catch (e) {
+    if (pcalAndroid()) throw e;
+    for (const src of (await pcal().fetchAllCalendarSources()).result || []) {
+      try {
+        return (await pcal().createCalendar({ ...o, sourceId: src.id })).id;
+      } catch (x) {
+      }
+    }
+    throw e;
+  }
+}
+async function pcalList(uid2, cals, from, to) {
+  const out = /* @__PURE__ */ new Map();
+  if (!cals.length) return out;
+  const { result } = await pcal().listEventsInRange({ from, to, calendarIds: cals }), tag = pcalTag(uid2);
+  for (const e of result || []) {
+    const t = e.description || "", i = t.indexOf(tag);
+    if (i < 0) continue;
+    const k = t.slice(i + tag.length).split("]")[0];
+    out.set(k, [...out.get(k) || [], e]);
+  }
+  for (const l of out.values()) l.sort((a, b) => (a.creationDate || 0) - (b.creationDate || 0) || String(a.id).localeCompare(String(b.id)));
+  return out;
+}
+const pcalDel = async (ids) => {
+  if (ids.length) {
+    const r = await pcal().deleteEventsById({ ids });
+    if (r && r.result && r.result.failed && r.result.failed.length) throw new Error("calendar delete");
+  }
+};
+function pcalWant({ uid: uid2, role, db, pref, people }, today) {
+  var _a;
+  const isMem = role === "member", mine = new Set(db.members.filter((m) => m.mine).map((m) => m.id)), ok = (x) => isMem ? mine.has(x.memberId) : x.trainerId === uid2;
+  const from = today - PCAL_BACK * DAY_MS, to = today + PCAL_DAYS * DAY_MS, name = (x) => pref.hide ? "" : " \xB7 " + memberName(db, x.memberId), out = /* @__PURE__ */ new Map();
+  for (const s of db.schedules || []) if (ok(s) && s.status !== "canceled" && +s.at >= from && +s.at < to)
+    out.set("s" + s.id, { title: SCH_KIND[s.kind] + (isMem ? ` \xB7 ${((_a = people[s.trainerId]) == null ? void 0 : _a.name) ? people[s.trainerId].name + " \uAC15\uC0AC" : PCAL_TITLE}` : name(s)), startDate: +s.at, endDate: +schEnd(s), isAllDay: false });
+  if (pref.task) for (const a of db.assignments || []) {
+    const at = +/* @__PURE__ */ new Date(a.dueOn + "T00:00");
+    if (ok(a) && !a.doneAt && at >= from && at < to) out.set("a" + a.id, { title: "\uACFC\uC81C \uAE30\uD55C" + (isMem ? a.title ? " \xB7 " + a.title : "" : name(a)), startDate: at, endDate: at, isAllDay: true });
+  }
+  return out;
+}
+const pcalSame = (e, w) => {
+  if (e.title !== w.title || !!e.isAllDay !== w.isAllDay) return false;
+  if (!w.isAllDay) return Math.abs(e.startDate - w.startDate) < 1e3 && Math.abs(e.endDate - w.endDate) < 1e3;
+  const day = iso(new Date(w.startDate));
+  return pcalAndroid() ? new Date(e.startDate).toISOString().slice(0, 10) === day && e.endDate - e.startDate === DAY_MS : iso(new Date(e.startDate)) === day && e.endDate - e.startDate < DAY_MS + 1e3;
+};
+async function pcalSync(ctx) {
+  if (!await pcalAllowed(false)) return "denied";
+  const { uid: uid2 } = ctx, today = +/* @__PURE__ */ new Date(todayISO() + "T00:00"), want = pcalWant(ctx, today);
+  let cals = await pcalCals();
+  const have = await pcalList(uid2, cals, today - PCAL_BACK * DAY_MS, today + 400 * DAY_MS), c = pcal(), del = [];
+  for (const [k, l] of have) {
+    const w = want.get(k);
+    if (!w) del.push(...l.map((e) => e.id));
+    else {
+      del.push(...l.slice(1).map((e) => e.id));
+      if (!pcalSame(l[0], w)) await c.modifyEvent({ id: l[0].id, ...w });
+    }
+  }
+  await pcalDel(del);
+  const add = [...want].filter(([k, w]) => !have.has(k) && w.startDate >= today);
+  if (add.length && !cals.length) cals = [await pcalNewCal()];
+  if (add.length) lsSet(PCAL_LAST, uid2);
+  for (const [k, w] of add) await c.createEvent({ ...w, calendarId: cals[0], alerts: [], description: `Crack GYM \uC571\uC774 \uB123\uC740 \uC77C\uC815\uC774\uC5D0\uC694. \uBC14\uAFB8\uB824\uBA74 \uC571\uC5D0\uC11C \uBC14\uAFD4 \uC8FC\uC138\uC694.
+${pcalTag(uid2)}${k}]` });
+  return "ok";
+}
+async function pcalClear(uid2) {
+  if (!await pcalAllowed(false)) return "denied";
+  const now = Date.now();
+  await pcalDel([...(await pcalList(uid2, await pcalCals(), now - 730 * DAY_MS, now + 400 * DAY_MS)).values()].flat().map((e) => e.id));
+  if (lsGet(PCAL_LAST) === uid2) lsSet(PCAL_LAST, null);
+  return "ok";
+}
+function usePhoneCal({ sb, session, ready, uid: uid2, role, db, people }) {
+  const [pref, setPrefS] = useState(() => pcalPref(uid2)), [state, setState] = useState("");
+  const live = useRef({});
+  live.current = { uid: uid2, role, db, people, pref, ready };
+  useEffect(() => {
+    setPrefS(pcalPref(uid2));
+    setState("");
+  }, [uid2]);
+  const setPref = (p) => {
+    lsSet(PCAL_KEY + "." + uid2, JSON.stringify(p));
+    live.current.pref = p;
+    setPrefS(p);
+  };
+  const sync = () => pcalRun(async () => {
+    const c = { ...live.current };
+    if (!c.ready || !c.uid || !c.pref.on) return;
+    try {
+      setState(await pcalSync(c));
+    } catch (e) {
+      setState("error");
+    }
+  });
+  useEffect(() => {
+    if (!pcal() || !ready || !pref.on) return;
+    const t = setTimeout(sync, 500);
+    return () => clearTimeout(t);
+  }, [ready, uid2, role, db.schedules, db.assignments, db.members, people, pref]);
+  useEffect(() => {
+    const last = pcal() && lsGet(PCAL_LAST);
+    if (!last || !sb || session === void 0 || uid2 === last) return;
+    if (!uid2 && authStore.getItem(KEY + ".auth")) return;
+    pcalRun(() => pcalClear(last)).catch(() => {
+    });
+  }, [sb, session, uid2]);
+  if (!pcal()) return null;
+  return {
+    pref,
+    state,
+    toggle: async (on) => {
+      if (state === "busy") return;
+      setState("busy");
+      try {
+        if (on) {
+          const ok = await pcalAllowed(true);
+          if (!ok) {
+            setState("denied");
+            return;
+          }
+          lsSet(PCAL_LAST, uid2);
+          setPref({ ...pref, on: true });
+        } else {
+          setPref({ ...pref, on: false });
+          const r = await pcalRun(() => pcalClear(uid2));
+          setState(r === "denied" ? "left" : "");
+        }
+      } catch (e) {
+        setState(on ? "error" : "left");
+      }
+    },
+    set: (x) => setPref({ ...pref, ...x })
+  };
+}
+function PhoneCalSettings({ cal, isMem }) {
+  const { pref, state } = cal;
+  const msg = { busy: "\uB9DE\uCD94\uB294 \uC911\uC774\uC5D0\uC694\u2026", denied: "\uD734\uB300\uD3F0\uC5D0\uC11C \uCE98\uB9B0\uB354 \uAD8C\uD55C\uC774 \uAEBC\uC838 \uC788\uC5B4\uC694. \uD734\uB300\uD3F0 \uC124\uC815 \u203A \uC571 \u203A Crack GYM\uC5D0\uC11C \uCE98\uB9B0\uB354 \uC811\uADFC(\uC544\uC774\uD3F0\uC740 \u2018\uC804\uCCB4 \uC811\uADFC\u2019)\uC744 \uD5C8\uC6A9\uD55C \uB4A4 \uB2E4\uC2DC \uCF1C \uC8FC\uC138\uC694.", error: "\uD734\uB300\uD3F0 \uCE98\uB9B0\uB354\uC5D0 \uB123\uC9C0 \uBABB\uD588\uC5B4\uC694. \uC7A0\uC2DC \uB4A4 \uC571\uC744 \uB2E4\uC2DC \uC5F4\uC5B4 \uC8FC\uC138\uC694.", left: "\uB123\uC5B4 \uB454 \uC77C\uC815\uC744 \uC9C0\uC6B0\uC9C0 \uBABB\uD588\uC5B4\uC694. \uD734\uB300\uD3F0 \uCE98\uB9B0\uB354\uC5D0\uC11C \u2018Crack GYM\u2019 \uCE98\uB9B0\uB354\uB97C \uC9C0\uC6CC \uC8FC\uC138\uC694." }[state];
+  return /* @__PURE__ */ React.createElement("div", { className: "calset-b", id: "pcal" }, /* @__PURE__ */ React.createElement("b", { className: "small" }, "\uD734\uB300\uD3F0 \uCE98\uB9B0\uB354"), /* @__PURE__ */ React.createElement("label", { className: "check" }, /* @__PURE__ */ React.createElement("input", { type: "checkbox", id: "pcal-on", checked: pref.on, disabled: state === "busy", onChange: (e) => cal.toggle(e.target.checked) }), /* @__PURE__ */ React.createElement("span", null, "\uD734\uB300\uD3F0 \uCE98\uB9B0\uB354\uC5D0 \uC790\uB3D9 \uB4F1\uB85D")), pref.on && /* @__PURE__ */ React.createElement("label", { className: "check" }, /* @__PURE__ */ React.createElement("input", { type: "checkbox", id: "pcal-task", checked: pref.task, onChange: (e) => cal.set({ task: e.target.checked }) }), /* @__PURE__ */ React.createElement("span", null, "\uACFC\uC81C \uAE30\uD55C\uB3C4 \uB123\uAE30")), pref.on && !isMem && /* @__PURE__ */ React.createElement("label", { className: "check" }, /* @__PURE__ */ React.createElement("input", { type: "checkbox", id: "pcal-hide", checked: pref.hide, onChange: (e) => cal.set({ hide: e.target.checked }) }), /* @__PURE__ */ React.createElement("span", null, "\uD68C\uC6D0 \uC774\uB984 \uAC00\uB9AC\uAE30")), msg && /* @__PURE__ */ React.createElement("p", { className: "small " + (state === "busy" ? "muted" : "errtxt"), id: "pcal-msg" }, msg), /* @__PURE__ */ React.createElement("p", { className: "small muted" }, pref.on ? "\uC624\uB298\uBD80\uD130 90\uC77C\uAE4C\uC9C0\uC758 \uC77C\uC815\uC774 \u2018Crack GYM\u2019 \uCE98\uB9B0\uB354\uC5D0 \uB4E4\uC5B4\uAC00\uC694. \uBC14\uB010 \uC77C\uC815\uC740 \uC571\uC744 \uC5F4 \uB54C \uB9DE\uCDB0\uC9C0\uACE0, \uD734\uB300\uD3F0 \uCE98\uB9B0\uB354\uC5D0\uC11C \uACE0\uCCD0\uB3C4 \uC571 \uC77C\uC815\uC740 \uBC14\uB00C\uC9C0 \uC54A\uC544\uC694." : "\uCF1C\uBA74 \uB0B4 \uC218\uC5C5\xB7\uBCF4\uAC15\uC774 \uC774 \uD734\uB300\uD3F0\uC758 \uAE30\uBCF8 \uCE98\uB9B0\uB354\uC5D0 \uB4E4\uC5B4\uAC00\uC694. \uAC1C\uC778 \uC77C\uC815\uC740 \uAC00\uC838\uAC00\uC9C0 \uC54A\uC544\uC694."));
+}
 function serverCfg() {
   try {
     const c = JSON.parse(lsGet(CFG_KEY) || "null");
@@ -4079,14 +4255,14 @@ function calFirst(user) {
   const v = lsGet(KEY + ".calview");
   return CAL_VIEWS[v] ? v : window.innerWidth >= 1024 ? "week" : "day";
 }
-function CalSettings({ pref, onChange, err }) {
+function CalSettings({ pref, onChange, err, phone, isMem }) {
   const { first, order } = pref;
   const move = (i, n) => {
     const o = [...order];
     [o[i], o[i + n]] = [o[i + n], o[i]];
     onChange({ first, order: o });
   };
-  return /* @__PURE__ */ React.createElement("div", { className: "calset", id: "cal-set" }, /* @__PURE__ */ React.createElement("div", { className: "calset-b" }, /* @__PURE__ */ React.createElement("b", { className: "small" }, "\uC77C\uC815\uC744 \uC5F4 \uB54C \uBA3C\uC800 \uBCFC \uD654\uBA74"), /* @__PURE__ */ React.createElement("div", { className: "chips", id: "cal-first", role: "radiogroup", "aria-label": "\uC77C\uC815\uC744 \uC5F4 \uB54C \uBA3C\uC800 \uBCFC \uD654\uBA74" }, [...order, "last"].map((v) => /* @__PURE__ */ React.createElement("button", { key: v, type: "button", role: "radio", "aria-checked": first === v, "data-v": v, className: "chip tog" + (first === v ? " on" : ""), onClick: () => onChange({ first: v, order }) }, CAL_VIEWS[v] || "\uB9C8\uC9C0\uB9C9\uC5D0 \uBCF8 \uD654\uBA74")))), /* @__PURE__ */ React.createElement("div", { className: "calset-b" }, /* @__PURE__ */ React.createElement("b", { className: "small" }, "\uC704\uCABD \uBC84\uD2BC \uC21C\uC11C"), /* @__PURE__ */ React.createElement("ol", { id: "cal-order" }, order.map((v, i) => /* @__PURE__ */ React.createElement("li", { key: v, "data-v": v }, /* @__PURE__ */ React.createElement("span", null, i + 1, ". ", CAL_VIEWS[v]), /* @__PURE__ */ React.createElement("span", { className: "row nowrap" }, /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn ghost small", "aria-label": CAL_VIEWS[v] + " \uC55E\uC73C\uB85C", disabled: i === 0, onClick: () => move(i, -1) }, "\u2191"), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn ghost small", "aria-label": CAL_VIEWS[v] + " \uB4A4\uB85C", disabled: i === 2, onClick: () => move(i, 1) }, "\u2193")))))), err ? /* @__PURE__ */ React.createElement("p", { className: "small errtxt", id: "cal-set-err" }, err) : /* @__PURE__ */ React.createElement("p", { className: "small muted" }, "\uBC14\uAFB8\uBA74 \uBC14\uB85C \uC800\uC7A5\uB418\uACE0, \uAC19\uC740 \uACC4\uC815\uC73C\uB85C \uB85C\uADF8\uC778\uD55C \uB2E4\uB978 \uAE30\uAE30\uC5D0\uB3C4 \uC801\uC6A9\uB3FC\uC694."));
+  return /* @__PURE__ */ React.createElement("div", { className: "calset", id: "cal-set" }, /* @__PURE__ */ React.createElement("div", { className: "calset-b" }, /* @__PURE__ */ React.createElement("b", { className: "small" }, "\uC77C\uC815\uC744 \uC5F4 \uB54C \uBA3C\uC800 \uBCFC \uD654\uBA74"), /* @__PURE__ */ React.createElement("div", { className: "chips", id: "cal-first", role: "radiogroup", "aria-label": "\uC77C\uC815\uC744 \uC5F4 \uB54C \uBA3C\uC800 \uBCFC \uD654\uBA74" }, [...order, "last"].map((v) => /* @__PURE__ */ React.createElement("button", { key: v, type: "button", role: "radio", "aria-checked": first === v, "data-v": v, className: "chip tog" + (first === v ? " on" : ""), onClick: () => onChange({ first: v, order }) }, CAL_VIEWS[v] || "\uB9C8\uC9C0\uB9C9\uC5D0 \uBCF8 \uD654\uBA74")))), /* @__PURE__ */ React.createElement("div", { className: "calset-b" }, /* @__PURE__ */ React.createElement("b", { className: "small" }, "\uC704\uCABD \uBC84\uD2BC \uC21C\uC11C"), /* @__PURE__ */ React.createElement("ol", { id: "cal-order" }, order.map((v, i) => /* @__PURE__ */ React.createElement("li", { key: v, "data-v": v }, /* @__PURE__ */ React.createElement("span", null, i + 1, ". ", CAL_VIEWS[v]), /* @__PURE__ */ React.createElement("span", { className: "row nowrap" }, /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn ghost small", "aria-label": CAL_VIEWS[v] + " \uC55E\uC73C\uB85C", disabled: i === 0, onClick: () => move(i, -1) }, "\u2191"), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn ghost small", "aria-label": CAL_VIEWS[v] + " \uB4A4\uB85C", disabled: i === 2, onClick: () => move(i, 1) }, "\u2193")))))), err ? /* @__PURE__ */ React.createElement("p", { className: "small errtxt", id: "cal-set-err" }, err) : /* @__PURE__ */ React.createElement("p", { className: "small muted" }, "\uBC14\uAFB8\uBA74 \uBC14\uB85C \uC800\uC7A5\uB418\uACE0, \uAC19\uC740 \uACC4\uC815\uC73C\uB85C \uB85C\uADF8\uC778\uD55C \uB2E4\uB978 \uAE30\uAE30\uC5D0\uB3C4 \uC801\uC6A9\uB3FC\uC694."), phone && /* @__PURE__ */ React.createElement(PhoneCalSettings, { cal: phone, isMem }));
 }
 const CAL_KINDS = [["lesson", "\uC218\uC5C5"], ["bonus", "\uBCF4\uAC15"], ["task", "\uACFC\uC81C"]];
 function useCalTrainers(own) {
@@ -4257,7 +4433,7 @@ function ScheduleTab() {
   }, onClose: () => setJump(false) }), /* @__PURE__ */ React.createElement("button", { type: "button", className: "calgear" + (setting ? " on" : ""), id: "cal-gear", "aria-label": "\uB2EC\uB825 \uC124\uC815", "aria-expanded": setting, onClick: () => {
     setSetting(!setting);
     setPrefErr("");
-  } }, /* @__PURE__ */ React.createElement("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement("path", { d: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01" })), /* @__PURE__ */ React.createElement("span", null, "\uB2EC\uB825 \uC124\uC815"))), setting && /* @__PURE__ */ React.createElement(CalSettings, { pref, onChange: savePref, err: prefErr }), /* @__PURE__ */ React.createElement("div", { className: "calbar sched" }, /* @__PURE__ */ React.createElement("div", { className: "calrow" }, /* @__PURE__ */ React.createElement("div", { className: "caltabs", id: "cal-tabs", role: "tablist", "aria-label": "\uC77C\uC815 \uC885\uB958" }, [["all", "\uC804\uCCB4"], ...CAL_KINDS].map(([v, l]) => /* @__PURE__ */ React.createElement("button", { key: v, type: "button", role: "tab", "data-k": v, "aria-selected": kind === v, className: kind === v ? "on" : "", onClick: () => setKind(v) }, l, v !== "all" && /* @__PURE__ */ React.createElement("i", null, c[v])))), trainers.length > 0 && /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn ghost small calby" + (byT || someOff ? " on" : ""), id: "cal-by", "aria-expanded": byT, onClick: () => setByT(!byT) }, "\uAC15\uC0AC\uBCC4\uBCF4\uAE30")), /* @__PURE__ */ React.createElement("div", { className: "calrow" }, /* @__PURE__ */ React.createElement("div", { className: "row nowrap calnav" }, /* @__PURE__ */ React.createElement("button", { className: "btn ghost small", "aria-label": "\uC774\uC804", onClick: () => shift(-1) }, "\u2039"), /* @__PURE__ */ React.createElement("button", { className: "btn ghost small", id: "cal-now", onClick: () => setDate(todayISO()) }, { day: "\uC624\uB298", week: "\uC774\uBC88\uC8FC", month: "\uC774\uBC88\uB2EC" }[view]), /* @__PURE__ */ React.createElement("button", { className: "btn ghost small", "aria-label": "\uB2E4\uC74C", onClick: () => shift(1) }, "\u203A")), /* @__PURE__ */ React.createElement(Seg, { value: view, options: pref.order.map((v) => [v, CAL_VIEWS[v]]), onChange: setView, small: true }))), byT && trainers.length > 0 && /* @__PURE__ */ React.createElement(CalTrainers, { off, change, trainers }), noT && /* @__PURE__ */ React.createElement("p", { className: "small warn", id: "cal-f-none" }, "\uAC15\uC0AC\uBCC4\uBCF4\uAE30\uC5D0\uC11C \uACE0\uB978 \uAC15\uC0AC\uAC00 \uC5C6\uC5B4 \uC77C\uC815\uC774 \uBCF4\uC774\uC9C0 \uC54A\uC544\uC694."), view === "month" ? /* @__PURE__ */ React.createElement(MonthGrid, { ym: date.slice(0, 7), sch, asg, onDay: goDay }) : /* @__PURE__ */ React.createElement(TimeGrid, { key: view, days: view === "day" ? [date] : Array.from({ length: 7 }, (_, i) => addDays(range[0], i)), sch, own: own.sch, asg, all, tasks: kind === "task", onTap: tap, onOpen: setOpen, onDay: view === "week" ? goDay : null, onDrop: setDrop }), /* @__PURE__ */ React.createElement("p", { className: "small muted legend" }, /* @__PURE__ */ React.createElement("span", { className: "lg k-lesson" }), "\uC218\uC5C5 ", /* @__PURE__ */ React.createElement("span", { className: "lg k-bonus" }), "\uBCF4\uAC15 ", /* @__PURE__ */ React.createElement("span", { className: "lg k-task" }), "\uACFC\uC81C \uAE30\uD55C ", /* @__PURE__ */ React.createElement("span", { className: "lg k-noshow" }), "\uB178\uC1FC"), /* @__PURE__ */ React.createElement("p", { className: "small muted cal-hint", id: "cal-hint" }, kind === "task" && view !== "month" ? "\uACFC\uC81C\uB97C \uB204\uB974\uBA74 \uACFC\uC81C \uD654\uBA74\uC73C\uB85C \uAC00\uC694" : isMem ? "\uBE48 \uCE78\uC744 \uB204\uB974\uBA74 \uC218\uC5C5 \uC77C\uC815\uC744 \uC694\uCCAD\uD574\uC694" : view === "month" ? "\uB0A0\uC9DC\uB97C \uB204\uB974\uBA74 \uADF8\uB0A0 \uC77C\uAC04\uC73C\uB85C \uAC00\uC694" : `\uBE48 \uCE78 \uC704\uCABD\uC740 \uC815\uC2DC, \uC544\uB798\uCABD\uC740 30\uBD84\uC5D0 \uC7A1\uC544\uC694. \uC77C\uC815\uC744 ${wide ? "" : "\uAE38\uAC8C \uB20C\uB7EC "}\uB04C\uBA74 \uC2DC\uAC04\uC744 \uBC14\uAFB8\uAC70\uB098 \uBCF5\uC0AC\uD574\uC694`)), /* @__PURE__ */ React.createElement("button", { type: "button", className: "calfab", id: "cal-add", "aria-label": isMem ? "\uC218\uC5C5 \uC77C\uC815 \uC694\uCCAD\uD558\uAE30" : "\uC77C\uC815 \uCD94\uAC00", onClick: plus }, /* @__PURE__ */ React.createElement("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement("path", { d: "M12 5v14M5 12h14" }))), open && /* @__PURE__ */ React.createElement(ScheduleSheet, { id: open.id, draft: open.draft, onClose: () => setOpen(null) }), drop && /* @__PURE__ */ React.createElement(DropSheet, { ...drop, onClose: () => setDrop(null) }), quick && (isMem ? /* @__PURE__ */ React.createElement(RequestBook, { date: quick.date, time: quick.time, onClose: () => setQuick(null) }) : /* @__PURE__ */ React.createElement(QuickAdd, { date: quick.date, time: quick.time, free: quick.free, onClose: () => setQuick(null), onMore: (dft) => {
+  } }, /* @__PURE__ */ React.createElement("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement("path", { d: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01" })), /* @__PURE__ */ React.createElement("span", null, "\uB2EC\uB825 \uC124\uC815"))), setting && /* @__PURE__ */ React.createElement(CalSettings, { pref, onChange: savePref, err: prefErr, phone: srv.phoneCal, isMem }), /* @__PURE__ */ React.createElement("div", { className: "calbar sched" }, /* @__PURE__ */ React.createElement("div", { className: "calrow" }, /* @__PURE__ */ React.createElement("div", { className: "caltabs", id: "cal-tabs", role: "tablist", "aria-label": "\uC77C\uC815 \uC885\uB958" }, [["all", "\uC804\uCCB4"], ...CAL_KINDS].map(([v, l]) => /* @__PURE__ */ React.createElement("button", { key: v, type: "button", role: "tab", "data-k": v, "aria-selected": kind === v, className: kind === v ? "on" : "", onClick: () => setKind(v) }, l, v !== "all" && /* @__PURE__ */ React.createElement("i", null, c[v])))), trainers.length > 0 && /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn ghost small calby" + (byT || someOff ? " on" : ""), id: "cal-by", "aria-expanded": byT, onClick: () => setByT(!byT) }, "\uAC15\uC0AC\uBCC4\uBCF4\uAE30")), /* @__PURE__ */ React.createElement("div", { className: "calrow" }, /* @__PURE__ */ React.createElement("div", { className: "row nowrap calnav" }, /* @__PURE__ */ React.createElement("button", { className: "btn ghost small", "aria-label": "\uC774\uC804", onClick: () => shift(-1) }, "\u2039"), /* @__PURE__ */ React.createElement("button", { className: "btn ghost small", id: "cal-now", onClick: () => setDate(todayISO()) }, { day: "\uC624\uB298", week: "\uC774\uBC88\uC8FC", month: "\uC774\uBC88\uB2EC" }[view]), /* @__PURE__ */ React.createElement("button", { className: "btn ghost small", "aria-label": "\uB2E4\uC74C", onClick: () => shift(1) }, "\u203A")), /* @__PURE__ */ React.createElement(Seg, { value: view, options: pref.order.map((v) => [v, CAL_VIEWS[v]]), onChange: setView, small: true }))), byT && trainers.length > 0 && /* @__PURE__ */ React.createElement(CalTrainers, { off, change, trainers }), noT && /* @__PURE__ */ React.createElement("p", { className: "small warn", id: "cal-f-none" }, "\uAC15\uC0AC\uBCC4\uBCF4\uAE30\uC5D0\uC11C \uACE0\uB978 \uAC15\uC0AC\uAC00 \uC5C6\uC5B4 \uC77C\uC815\uC774 \uBCF4\uC774\uC9C0 \uC54A\uC544\uC694."), view === "month" ? /* @__PURE__ */ React.createElement(MonthGrid, { ym: date.slice(0, 7), sch, asg, onDay: goDay }) : /* @__PURE__ */ React.createElement(TimeGrid, { key: view, days: view === "day" ? [date] : Array.from({ length: 7 }, (_, i) => addDays(range[0], i)), sch, own: own.sch, asg, all, tasks: kind === "task", onTap: tap, onOpen: setOpen, onDay: view === "week" ? goDay : null, onDrop: setDrop }), /* @__PURE__ */ React.createElement("p", { className: "small muted legend" }, /* @__PURE__ */ React.createElement("span", { className: "lg k-lesson" }), "\uC218\uC5C5 ", /* @__PURE__ */ React.createElement("span", { className: "lg k-bonus" }), "\uBCF4\uAC15 ", /* @__PURE__ */ React.createElement("span", { className: "lg k-task" }), "\uACFC\uC81C \uAE30\uD55C ", /* @__PURE__ */ React.createElement("span", { className: "lg k-noshow" }), "\uB178\uC1FC"), /* @__PURE__ */ React.createElement("p", { className: "small muted cal-hint", id: "cal-hint" }, kind === "task" && view !== "month" ? "\uACFC\uC81C\uB97C \uB204\uB974\uBA74 \uACFC\uC81C \uD654\uBA74\uC73C\uB85C \uAC00\uC694" : isMem ? "\uBE48 \uCE78\uC744 \uB204\uB974\uBA74 \uC218\uC5C5 \uC77C\uC815\uC744 \uC694\uCCAD\uD574\uC694" : view === "month" ? "\uB0A0\uC9DC\uB97C \uB204\uB974\uBA74 \uADF8\uB0A0 \uC77C\uAC04\uC73C\uB85C \uAC00\uC694" : `\uBE48 \uCE78 \uC704\uCABD\uC740 \uC815\uC2DC, \uC544\uB798\uCABD\uC740 30\uBD84\uC5D0 \uC7A1\uC544\uC694. \uC77C\uC815\uC744 ${wide ? "" : "\uAE38\uAC8C \uB20C\uB7EC "}\uB04C\uBA74 \uC2DC\uAC04\uC744 \uBC14\uAFB8\uAC70\uB098 \uBCF5\uC0AC\uD574\uC694`)), /* @__PURE__ */ React.createElement("button", { type: "button", className: "calfab", id: "cal-add", "aria-label": isMem ? "\uC218\uC5C5 \uC77C\uC815 \uC694\uCCAD\uD558\uAE30" : "\uC77C\uC815 \uCD94\uAC00", onClick: plus }, /* @__PURE__ */ React.createElement("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement("path", { d: "M12 5v14M5 12h14" }))), open && /* @__PURE__ */ React.createElement(ScheduleSheet, { id: open.id, draft: open.draft, onClose: () => setOpen(null) }), drop && /* @__PURE__ */ React.createElement(DropSheet, { ...drop, onClose: () => setDrop(null) }), quick && (isMem ? /* @__PURE__ */ React.createElement(RequestBook, { date: quick.date, time: quick.time, onClose: () => setQuick(null) }) : /* @__PURE__ */ React.createElement(QuickAdd, { date: quick.date, time: quick.time, free: quick.free, onClose: () => setQuick(null), onMore: (dft) => {
     setQuick(null);
     setOpen({ draft: dft });
   }, onBulk: (memberId) => {
@@ -6145,7 +6321,8 @@ function App() {
     }
   };
   const noteSeen = (kind, ref) => setNotes((L) => L.map((n) => n.kind === kind && n.ref === ref ? { ...n, read: true } : n));
-  const srv = mode === "server" ? { sb, user: session.user, profile, staff, reload, flush, markRead, noteSeen, ...smeta } : null;
+  const phoneCal = usePhoneCal({ sb, session, uid: userId, role, db, people: smeta.people, ready: mode === "server" && !!db.server && (role !== "trainer" || smeta.master || subState(profile.sub_until).on) });
+  const srv = mode === "server" ? { sb, user: session.user, profile, staff, reload, flush, markRead, noteSeen, phoneCal, ...smeta } : null;
   const favs = mode === "server" ? profile.fav_exercises || [] : favLocal;
   const setFavs = (ids) => {
     if (mode === "server") {

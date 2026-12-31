@@ -1126,6 +1126,125 @@ async function pushOn(sb, onTap, onArrive) {
   } catch (e) {}
 }
 async function pushOff(sb) { const t = lsGet(PUSH_KEY); if (!t || !sb || !STORE_APP) return; try { await sb.rpc("drop_push_token", { tok: t }); } catch (e) {} lsSet(PUSH_KEY, null); }
+/* 휴대폰 기본 캘린더에 자동 등록 (스토어 앱만, 켠 사람만, 앱 → 휴대폰 한 방향)
+   'Crack GYM'이라는 별도 캘린더에만 넣고, 일정 설명 끝의 [cg:계정:일정] 표시가 있는 것만 고치거나 지움. 개인 일정은 건드리지 않고 서버로 보내지 않음.
+   설정은 이 기기에 계정마다 저장. PCAL_LAST = 이 기기 캘린더에 일정을 넣어 둔 계정(로그아웃하면 그 계정 것만 지움) */
+const PCAL_KEY = KEY + ".pcal", PCAL_LAST = PCAL_KEY + ".last", PCAL_TITLE = "Crack GYM", PCAL_DAYS = 90, PCAL_BACK = 30, DAY_MS = 864e5;
+const pcalPref = (uid) => { try { return { on: false, task: false, hide: false, ...JSON.parse(lsGet(PCAL_KEY + "." + uid) || "{}") }; } catch (e) { return { on: false, task: false, hide: false }; } };
+let pcalPlugin = null, pcalQueue = Promise.resolve();
+const pcal = () => (STORE_APP && window.Capacitor.registerPlugin ? (pcalPlugin = pcalPlugin || window.Capacitor.registerPlugin("CapacitorCalendar")) : null);
+const pcalAndroid = () => !!(window.Capacitor.getPlatform && window.Capacitor.getPlatform() === "android");
+const pcalTag = (uid) => `[cg:${uid.slice(0, 8)}:`;
+const pcalRun = (fn) => { const r = pcalQueue.then(fn); pcalQueue = r.catch(() => {}); return r; }; // 겹치지 않게 차례대로
+async function pcalAllowed(ask) {
+  const c = pcal(), get = async () => (await Promise.all(["readCalendar", "writeCalendar"].map((scope) => c.checkPermission({ scope })))).every((r) => r.result === "granted");
+  if (await get()) return true;
+  if (!ask) return false;
+  await c.requestFullCalendarAccess(); return get();
+}
+const pcalMine = (c) => (c.title || c.internalTitle) === PCAL_TITLE && c.allowsContentModifications !== false && !c.isSubscribed;
+async function pcalCals() { return ((await pcal().listCalendars()).result || []).filter(pcalMine).map((c) => c.id); }
+async function pcalNewCal() {
+  const o = { title: PCAL_TITLE, color: "#C9A24B", accountName: PCAL_TITLE, ownerAccount: PCAL_TITLE };
+  try { return (await pcal().createCalendar(o)).id; }
+  catch (e) { // 아이폰에 iCloud 캘린더가 꺼져 있으면 만들 수 있는 다른 계정에
+    if (pcalAndroid()) throw e;
+    for (const src of (await pcal().fetchAllCalendarSources()).result || []) { try { return (await pcal().createCalendar({ ...o, sourceId: src.id })).id; } catch (x) {} }
+    throw e;
+  }
+}
+// 앱이 넣은 이 계정의 일정: { 일정 표시: [휴대폰 일정…] }
+async function pcalList(uid, cals, from, to) {
+  const out = new Map(); if (!cals.length) return out;
+  const { result } = await pcal().listEventsInRange({ from, to, calendarIds: cals }), tag = pcalTag(uid);
+  for (const e of result || []) {
+    const t = e.description || "", i = t.indexOf(tag); if (i < 0) continue;
+    const k = t.slice(i + tag.length).split("]")[0]; out.set(k, [...(out.get(k) || []), e]);
+  }
+  for (const l of out.values()) l.sort((a, b) => (a.creationDate || 0) - (b.creationDate || 0) || String(a.id).localeCompare(String(b.id)));
+  return out;
+}
+const pcalDel = async (ids) => { if (ids.length) { const r = await pcal().deleteEventsById({ ids }); if (r && r.result && r.result.failed && r.result.failed.length) throw new Error("calendar delete"); } };
+// 휴대폰에 있어야 할 일정. 지난 일정도 넣어 두어야 이미 들어간 것을 남길지 지울지 알 수 있음
+function pcalWant({ uid, role, db, pref, people }, today) {
+  const isMem = role === "member", mine = new Set(db.members.filter((m) => m.mine).map((m) => m.id)), ok = (x) => (isMem ? mine.has(x.memberId) : x.trainerId === uid);
+  const from = today - PCAL_BACK * DAY_MS, to = today + PCAL_DAYS * DAY_MS, name = (x) => (pref.hide ? "" : " · " + memberName(db, x.memberId)), out = new Map();
+  for (const s of db.schedules || []) if (ok(s) && s.status !== "canceled" && +s.at >= from && +s.at < to)
+    out.set("s" + s.id, { title: SCH_KIND[s.kind] + (isMem ? ` · ${people[s.trainerId]?.name ? people[s.trainerId].name + " 강사" : PCAL_TITLE}` : name(s)), startDate: +s.at, endDate: +schEnd(s), isAllDay: false });
+  if (pref.task) for (const a of db.assignments || []) { const at = +new Date(a.dueOn + "T00:00"); if (ok(a) && !a.doneAt && at >= from && at < to) out.set("a" + a.id, { title: "과제 기한" + (isMem ? (a.title ? " · " + a.title : "") : name(a)), startDate: at, endDate: at, isAllDay: true }); }
+  return out;
+}
+const pcalSame = (e, w) => {
+  if (e.title !== w.title || !!e.isAllDay !== w.isAllDay) return false;
+  if (!w.isAllDay) return Math.abs(e.startDate - w.startDate) < 1000 && Math.abs(e.endDate - w.endDate) < 1000;
+  const day = iso(new Date(w.startDate)); // 안드로이드의 종일 일정은 UTC 자정, 끝은 다음 날 0시
+  return pcalAndroid() ? new Date(e.startDate).toISOString().slice(0, 10) === day && e.endDate - e.startDate === DAY_MS : iso(new Date(e.startDate)) === day && e.endDate - e.startDate < DAY_MS + 1000;
+};
+// 앱 일정에 맞춤. 결과: ok | denied
+async function pcalSync(ctx) {
+  if (!(await pcalAllowed(false))) return "denied";
+  const { uid } = ctx, today = +new Date(todayISO() + "T00:00"), want = pcalWant(ctx, today);
+  let cals = await pcalCals();
+  const have = await pcalList(uid, cals, today - PCAL_BACK * DAY_MS, today + 400 * DAY_MS), c = pcal(), del = [];
+  for (const [k, l] of have) { const w = want.get(k); if (!w) del.push(...l.map((e) => e.id)); else { del.push(...l.slice(1).map((e) => e.id)); if (!pcalSame(l[0], w)) await c.modifyEvent({ id: l[0].id, ...w }); } }
+  await pcalDel(del);
+  const add = [...want].filter(([k, w]) => !have.has(k) && w.startDate >= today);
+  if (add.length && !cals.length) cals = [await pcalNewCal()];
+  if (add.length) lsSet(PCAL_LAST, uid);
+  for (const [k, w] of add) await c.createEvent({ ...w, calendarId: cals[0], alerts: [], description: `Crack GYM 앱이 넣은 일정이에요. 바꾸려면 앱에서 바꿔 주세요.\n${pcalTag(uid)}${k}]` });
+  return "ok";
+}
+// 끄거나 로그아웃할 때: 이 계정으로 앱이 넣은 일정만 지움 (빈 캘린더는 남김)
+async function pcalClear(uid) {
+  if (!(await pcalAllowed(false))) return "denied";
+  const now = Date.now(); await pcalDel([...(await pcalList(uid, await pcalCals(), now - 730 * DAY_MS, now + 400 * DAY_MS)).values()].flat().map((e) => e.id));
+  if (lsGet(PCAL_LAST) === uid) lsSet(PCAL_LAST, null);
+  return "ok";
+}
+function usePhoneCal({ sb, session, ready, uid, role, db, people }) {
+  const [pref, setPrefS] = useState(() => pcalPref(uid)), [state, setState] = useState(""); // state: "" | busy | ok | denied | error
+  const live = useRef({}); live.current = { uid, role, db, people, pref, ready };
+  useEffect(() => { setPrefS(pcalPref(uid)); setState(""); }, [uid]);
+  const setPref = (p) => { lsSet(PCAL_KEY + "." + uid, JSON.stringify(p)); live.current.pref = p; setPrefS(p); };
+  const sync = () => pcalRun(async () => {
+    const c = { ...live.current }; if (!c.ready || !c.uid || !c.pref.on) return;
+    try { setState(await pcalSync(c)); } catch (e) { setState("error"); }
+  });
+  // 일정이 바뀌거나 다시 받아 올 때마다 맞춤
+  useEffect(() => { if (!pcal() || !ready || !pref.on) return; const t = setTimeout(sync, 500); return () => clearTimeout(t); }, [ready, uid, role, db.schedules, db.assignments, db.members, people, pref]);
+  // 로그아웃·계정 삭제: 넣어 둔 일정 지우기. 인터넷이 없어 로그인 확인만 못 한 때(저장된 로그인이 남아 있음)는 그대로 둠
+  useEffect(() => {
+    const last = pcal() && lsGet(PCAL_LAST); if (!last || !sb || session === undefined || uid === last) return;
+    if (!uid && authStore.getItem(KEY + ".auth")) return;
+    pcalRun(() => pcalClear(last)).catch(() => {});
+  }, [sb, session, uid]);
+  if (!pcal()) return null;
+  return {
+    pref, state,
+    toggle: async (on) => {
+      if (state === "busy") return;
+      setState("busy");
+      try {
+        if (on) { const ok = await pcalAllowed(true); if (!ok) { setState("denied"); return; } lsSet(PCAL_LAST, uid); setPref({ ...pref, on: true }); }
+        else { setPref({ ...pref, on: false }); const r = await pcalRun(() => pcalClear(uid)); setState(r === "denied" ? "left" : ""); }
+      } catch (e) { setState(on ? "error" : "left"); }
+    },
+    set: (x) => setPref({ ...pref, ...x }),
+  };
+}
+function PhoneCalSettings({ cal, isMem }) {
+  const { pref, state } = cal;
+  const msg = { busy: "맞추는 중이에요…", denied: "휴대폰에서 캘린더 권한이 꺼져 있어요. 휴대폰 설정 › 앱 › Crack GYM에서 캘린더 접근(아이폰은 ‘전체 접근’)을 허용한 뒤 다시 켜 주세요.", error: "휴대폰 캘린더에 넣지 못했어요. 잠시 뒤 앱을 다시 열어 주세요.", left: "넣어 둔 일정을 지우지 못했어요. 휴대폰 캘린더에서 ‘Crack GYM’ 캘린더를 지워 주세요." }[state];
+  return (
+    <div className="calset-b" id="pcal"><b className="small">휴대폰 캘린더</b>
+      <label className="check"><input type="checkbox" id="pcal-on" checked={pref.on} disabled={state === "busy"} onChange={(e) => cal.toggle(e.target.checked)} /><span>휴대폰 캘린더에 자동 등록</span></label>
+      {pref.on && <label className="check"><input type="checkbox" id="pcal-task" checked={pref.task} onChange={(e) => cal.set({ task: e.target.checked })} /><span>과제 기한도 넣기</span></label>}
+      {pref.on && !isMem && <label className="check"><input type="checkbox" id="pcal-hide" checked={pref.hide} onChange={(e) => cal.set({ hide: e.target.checked })} /><span>회원 이름 가리기</span></label>}
+      {msg && <p className={"small " + (state === "busy" ? "muted" : "errtxt")} id="pcal-msg">{msg}</p>}
+      <p className="small muted">{pref.on ? "오늘부터 90일까지의 일정이 ‘Crack GYM’ 캘린더에 들어가요. 바뀐 일정은 앱을 열 때 맞춰지고, 휴대폰 캘린더에서 고쳐도 앱 일정은 바뀌지 않아요." : "켜면 내 수업·보강이 이 휴대폰의 기본 캘린더에 들어가요. 개인 일정은 가져가지 않아요."}</p>
+    </div>
+  );
+}
 function serverCfg() {
   try { const c = JSON.parse(lsGet(CFG_KEY) || "null"); if (c && c.url && c.key) return c; } catch (e) {}
   return SUPABASE_URL && SUPABASE_ANON_KEY ? { url: SUPABASE_URL, key: SUPABASE_ANON_KEY, builtIn: true } : null;
@@ -3397,7 +3516,7 @@ function calFirst(user) {
   if (first !== "last") return first;
   const v = lsGet(KEY + ".calview"); return CAL_VIEWS[v] ? v : window.innerWidth >= 1024 ? "week" : "day";
 }
-function CalSettings({ pref, onChange, err }) {
+function CalSettings({ pref, onChange, err, phone, isMem }) {
   const { first, order } = pref;
   const move = (i, n) => { const o = [...order]; [o[i], o[i + n]] = [o[i + n], o[i]]; onChange({ first, order: o }); };
   return (
@@ -3415,6 +3534,7 @@ function CalSettings({ pref, onChange, err }) {
             </span></li>))}
         </ol></div>
       {err ? <p className="small errtxt" id="cal-set-err">{err}</p> : <p className="small muted">바꾸면 바로 저장되고, 같은 계정으로 로그인한 다른 기기에도 적용돼요.</p>}
+      {phone && <PhoneCalSettings cal={phone} isMem={isMem} />}
     </div>
   );
 }
@@ -3557,7 +3677,7 @@ function ScheduleTab() {
           {jump && <DatePop date={date} view={view} range={range} onPick={(d) => { setDate(d); setJump(false); }} onClose={() => setJump(false)} />}
           <button type="button" className={"calgear" + (setting ? " on" : "")} id="cal-gear" aria-label="달력 설정" aria-expanded={setting} onClick={() => { setSetting(!setting); setPrefErr(""); }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01" /></svg><span>달력 설정</span></button>
         </div>
-        {setting && <CalSettings pref={pref} onChange={savePref} err={prefErr} />}
+        {setting && <CalSettings pref={pref} onChange={savePref} err={prefErr} phone={srv.phoneCal} isMem={isMem} />}
         <div className="calbar sched">
           <div className="calrow">
             <div className="caltabs" id="cal-tabs" role="tablist" aria-label="일정 종류">
@@ -5469,7 +5589,9 @@ function App() {
     if (error) { put(false); alertMsg("읽음으로 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요."); }
   };
   const noteSeen = (kind, ref) => setNotes((L) => L.map((n) => (n.kind === kind && n.ref === ref ? { ...n, read: true } : n))); // 채팅을 열면 서버가 읽음으로 바꾸므로 화면만 맞춤
-  const srv = mode === "server" ? { sb, user: session.user, profile, staff, reload, flush, markRead, noteSeen, ...smeta } : null;
+  // 휴대폰 캘린더 자동 등록 (스토어 앱). 구독이 끝나 잠긴 강사는 맞추지 않고 그대로 둠
+  const phoneCal = usePhoneCal({ sb, session, uid: userId, role, db, people: smeta.people, ready: mode === "server" && !!db.server && (role !== "trainer" || smeta.master || subState(profile.sub_until).on) });
+  const srv = mode === "server" ? { sb, user: session.user, profile, staff, reload, flush, markRead, noteSeen, phoneCal, ...smeta } : null;
   // 즐겨찾기 운동: 계정마다 (서버는 profiles.fav_exercises, 로컬은 이 기기)
   const favs = mode === "server" ? profile.fav_exercises || [] : favLocal;
   const setFavs = (ids) => {

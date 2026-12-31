@@ -76,6 +76,10 @@
 	<string>운동 영상을 찍을 때 소리를 함께 녹음해요.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>과제 인증 사진과 운동 영상을 앨범에서 고를 때 써요.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>내 수업 일정을 휴대폰 캘린더에 넣고, 바뀌거나 취소되면 고치기 위해 써요. 개인 일정은 가져가지 않아요.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>내 수업 일정을 휴대폰 캘린더에 넣고, 바뀌거나 취소되면 고치기 위해 써요. 개인 일정은 가져가지 않아요.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 </dict>

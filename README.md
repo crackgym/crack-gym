@@ -60,6 +60,11 @@ TZ=Asia/Seoul node tests/e2e-login.js /tmp/loginshots
 ```
 이미 있는 이메일로 가입, 비밀번호 재설정, 만료된 메일 링크를 확인합니다 (13개).
 
+```bash
+TZ=Asia/Seoul node tests/e2e-phonecal.js /tmp/phonecalshots
+```
+가짜 휴대폰 캘린더(아이폰·안드로이드)로 자동 등록 켜기·끄기, 권한 거절, 변경·취소 맞추기, 로그아웃, 웹에서 안 보임을 확인합니다.
+
 ## 4. 강사 구독 결제 켜기 (토스페이먼츠 자동결제)
 
 앱의 `TOSS_CLIENT_KEY`가 비어 있으면 예전처럼 "구독 신청 → 마스터가 +1개월"로 동작합니다. 켜는 순서:
