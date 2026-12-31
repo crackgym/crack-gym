@@ -1176,6 +1176,10 @@ function errMsg(e) {
   if (/region_required/.test(s)) return "받고 싶은 지역을 골라 주세요.";
   if (/trainer_not_found/.test(s)) return "지금은 문의할 수 없는 강사예요.";
   if (/not_in_room/.test(s)) return "이 채팅방에 들어갈 수 없어요.";
+  if (/chat_banned/.test(s)) return "신고가 확인돼 채팅과 강사 찾기를 쓸 수 없어요. 문의: " + BIZ.email;
+  if (/chat_blocked/.test(s)) return "이 상대와는 대화할 수 없어요.";
+  if (/bad_words/.test(s)) return "욕설이나 성적인 표현이 있어 보내거나 저장할 수 없어요. 표현을 바꿔 주세요.";
+  if (/already_reported/.test(s)) return "이미 신고했어요. 운영자가 확인하고 있어요.";
   if (/empty_message/.test(s)) return "메시지를 입력하세요.";
   if (/trainer_inactive/.test(s)) return "구독 중인 강사만 상담을 시작할 수 있어요.";
   if (/member_limit/.test(s)) return "구독 등급의 회원 수 한도를 넘었어요." + UPGRADE_HINT;
@@ -1344,10 +1348,11 @@ function AuthScreen({ sb, onLocal, onSettings }) {
               <label className="check" htmlFor="a-remember"><input id="a-remember" type="checkbox" checked={remember} onChange={(e) => setRememberS(e.target.checked)} /><span>자동 로그인</span><em className="muted small">{remember ? "이 기기에서 로그인 상태 유지" : "브라우저를 닫으면 로그아웃"}</em></label>
               {msg && <p id="a-msg" className={"small" + (msg.err ? " errtxt" : "")} role="status" >{msg.t}</p>}
               <button className="btn" type="submit" disabled={busy}>{busy ? "잠시만요…" : tab === "in" ? "로그인" : "가입하기"}</button>
+              {tab === "up" && <p className="small muted" id="a-terms">가입하면 <LegalLinks keys={["terms", "privacy"]} />에 동의하게 돼요. 욕설, 괴롭힘, 성적인 내용은 허용하지 않으며, 신고가 확인되면 이용이 제한돼요.</p>}
             </form>
           </Card>
           <p className="small muted center">로그인하면 PC·휴대폰 어디서든 같은 기록을 봅니다. 강사는 회원 수업 일정과 과제를 관리하고, 회원은 강사에게 받은 초대 코드로 연결해 일정과 과제를 함께 봅니다.</p>
-          <div className="row center"><button className="linkbtn" onClick={onLocal}>로그인 없이 이 기기에서만 쓰기</button><button className="linkbtn" onClick={onSettings}>서버 설정</button></div>
+          <div className="row center"><button className="linkbtn" onClick={onLocal}>로그인 없이 이 기기에서만 쓰기</button>{!STORE_APP && <button className="linkbtn" onClick={onSettings}>서버 설정</button>}</div>
         </div>
       </main>
     </div>
@@ -1567,6 +1572,7 @@ function AccountSheet({ onClose, cfg, saveCfg, srv, sync, flush, local, goLogin,
           <p className="small">로그인 전에 이 기기에 저장한 회원 {localData.members.length}명(인바디 {localData.measurements.length}회, 운동 {localData.sessions.length}회)이 있습니다. 서버로 옮기면 다른 기기에서도 보입니다.</p>
           <button className="btn" onClick={importLocal}>서버로 올리기</button>
         </Card>}
+        {srv && <BlockedCard srv={srv} />}
         {srv && <DeleteAccountCard srv={srv} deleted={deleted} />}
         {STORE_APP && <p className="small muted center"><LegalLinks id="acct-legal" keys={["terms", "privacy"]} /></p>}
         {!STORE_APP && <Card title="서버 설정" right={cfg ? <span className="pill ok">설정됨</span> : <span className="pill">없음</span>} onClick={showCfg ? undefined : () => setShowCfg(true)}>
@@ -4350,7 +4356,7 @@ function FindTrainers({ onChat }) {
   };
   useEffect(() => { search(); }, []);
   const t0 = open && (list || []).find((t) => t.id === open);
-  if (t0) return <PublicTrainer t={t0} onBack={() => setOpen(null)} onChat={onChat} />;
+  if (t0) return <PublicTrainer t={t0} onBack={() => setOpen(null)} onChat={onChat} onBlocked={() => { setOpen(null); search(); }} />;
   const where = q.sido ? (q.sgg ? q.sido + " " + q.sgg : q.sido + " 전체") : "전국";
   return (
     <div className="stack" id="find">
@@ -4382,10 +4388,10 @@ function FindTrainers({ onChat }) {
     </div>
   );
 }
-function PublicTrainer({ t, onBack, onChat }) {
+function PublicTrainer({ t, onBack, onChat, onBlocked }) {
   useBack(onBack);
   const { srv } = useStore();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false), [safe, setSafe] = useState(false);
   const sec = (label, v, id) => v ? <div className="tp-sec" id={id}><span>{label}</span><p>{v}</p></div> : null;
   const ask = async () => { setBusy(true); const { data, error } = await srv.sb.rpc("open_chat", { tid: t.id }); setBusy(false); if (error) { alertMsg(errMsg(error)); return; } onChat(data); };
   return (
@@ -4398,6 +4404,8 @@ function PublicTrainer({ t, onBack, onChat }) {
         <button className="btn wide" id="pub-ask" disabled={busy} onClick={ask}>{busy ? "여는 중…" : "문의하기"}</button>
         <p className="small muted">문의하면 이 강사와 1:1 채팅방이 열려요. 전화번호는 서로 보이지 않아요.</p>
       </Card>
+      <div className="danger-zone"><button className="btn ghost small" id="pub-safe" onClick={() => setSafe(true)}>신고·차단</button></div>
+      {safe && <SafetySheet who={{ id: t.id, name: t.name, kind: "profile" }} onClose={() => setSafe(false)} onBlocked={onBlocked} />}
     </div>
   );
 }
@@ -4436,6 +4444,66 @@ function MyConsults() {
   </li>)}</ul>;
 }
 
+/* 신고 · 차단 (채팅방 · 강사 프로필 · 상담 요청서 공용). who = { id, name, kind: chat|profile|consult } */
+const REPORT_REASONS = [["abuse", "욕설·괴롭힘"], ["sexual", "성적인 내용"], ["spam", "광고·도배"], ["fraud", "사기·거짓 정보"], ["etc", "그 밖의 문제"]];
+const REPORT_KINDS = { chat: "채팅", profile: "강사 프로필", consult: "상담 요청서" };
+function SafetySheet({ who, onClose, onBlocked }) {
+  const { srv } = useStore();
+  const [reason, setReason] = useState(""), [detail, setDetail] = useState(""), [alsoBlock, setAlso] = useState(true), [busy, setBusy] = useState(false), [msg, setMsg] = useState(""), [sent, setSent] = useState(false), [ask, setAsk] = useState(false);
+  const block = async () => { const { error } = await srv.sb.rpc("block_user", { uid: who.id }); if (error) { setMsg(errMsg(error)); return false; } return true; };
+  const report = async () => {
+    setBusy(true); setMsg("");
+    const { error } = await srv.sb.rpc("report_user", { uid: who.id, p_kind: who.kind, p_reason: reason, p_detail: detail.trim() });
+    if (error) { setBusy(false); setMsg(errMsg(error)); return; }
+    const okk = alsoBlock ? await block() : false;
+    setBusy(false); setSent(true); if (okk) { alertMsg(`신고를 보내고 ${who.name} 님을 차단했어요.`); onClose(); onBlocked && onBlocked(); }
+  };
+  const only = async () => { setBusy(true); setMsg(""); const okk = await block(); setBusy(false); if (okk) { alertMsg(`${who.name} 님을 차단했어요.`); onClose(); onBlocked && onBlocked(); } };
+  return (
+    <Modal title="신고 · 차단" onClose={onClose} id="safety">
+      {sent ? <div className="stack"><p className="small" id="safety-sent">신고를 받았어요. 운영자가 24시간 안에 확인하고, 문제가 있으면 상대의 이용을 제한해요.</p>{msg && <p className="small errtxt">{msg}</p>}</div> :
+      <div className="form">
+        <Field label={`${who.name} 님을 신고하는 이유`}><select id="rp-reason" value={reason} onChange={(e) => setReason(e.target.value)}><option value="">골라 주세요</option>{REPORT_REASONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
+        <Field label="자세한 내용 (선택)"><textarea id="rp-detail" rows="2" maxLength={500} value={detail} onChange={(e) => setDetail(e.target.value)} /></Field>
+        <label className="check" htmlFor="rp-block"><input id="rp-block" type="checkbox" checked={alsoBlock} onChange={(e) => setAlso(e.target.checked)} /><span>이 사람도 차단하기</span></label>
+        <p className="small muted">{who.kind === "chat" ? "최근 메시지 20개가 운영자에게 함께 가요. " : "이 사람이 쓴 글이 운영자에게 함께 가요. "}신고한 사실은 상대에게 알리지 않아요.</p>
+        <button className="btn" id="rp-go" disabled={busy || !reason} onClick={report}>{busy ? "보내는 중…" : "신고하기"}</button>
+        <div className="danger-zone">{!ask ? <button className="btn ghost small" id="bl-ask" onClick={() => setAsk(true)}>신고 없이 차단만 하기</button> :
+          <div className="row wrap"><span className="small">서로 채팅과 상담 요청을 할 수 없어요. 연결된 수업·일정은 그대로예요. 마이페이지에서 풀 수 있어요.</span><button className="btn danger small" id="bl-go" disabled={busy} onClick={only}>차단</button><button className="btn ghost small" onClick={() => setAsk(false)}>취소</button></div>}</div>
+        {msg && <p className="small errtxt" id="rp-err" role="status">{msg}</p>}
+      </div>}
+    </Modal>
+  );
+}
+/* 마이페이지: 차단한 사람 (있을 때만) */
+function BlockedCard({ srv }) {
+  const [rows, setRows] = useState([]), [busy, setBusy] = useState(false);
+  const load = () => srv.sb.rpc("my_blocks").then(({ data, error }) => setRows(error ? [] : data || []), () => {});
+  useEffect(() => { load(); }, []);
+  if (!rows.length) return null;
+  const un = async (id) => { setBusy(true); const { error } = await srv.sb.rpc("unblock_user", { uid: id }); setBusy(false); if (error) alertMsg(errMsg(error)); else load(); };
+  return <Card title={`차단한 사람 · ${rows.length}명`}><ul className="clist" id="blocked">{rows.map((r) => <li key={r.id} data-user={r.name}><span><b>{r.name}</b></span><button className="btn ghost small" disabled={busy} onClick={() => un(r.id)}>차단 풀기</button></li>)}</ul></Card>;
+}
+/* 마스터: 신고된 이용자 */
+function UserReports() {
+  const { srv } = useStore();
+  const [rows, setRows] = useState(null), [busy, setBusy] = useState(false);
+  const load = () => srv.sb.rpc("reported_users").then(({ data, error }) => setRows(error ? [] : data || []), () => setRows([]));
+  useEffect(() => { load(); }, []);
+  const act = async (id, a) => { setBusy(true); const { error } = await srv.sb.rpc("moderate_user", { p_id: id, act: a }); setBusy(false); if (error) alertMsg(errMsg(error)); else load(); };
+  const openN = (rows || []).filter((r) => r.status === "open").length;
+  return <Card title={`신고된 이용자 · ${openN}건`} right={<button className="btn ghost small" onClick={load}>새로고침</button>}>
+    {rows && rows.length ? <ul className="clist" id="ms-reports">{rows.map((r) => <li key={r.id} data-user={r.target_name}>
+      <span><b>{r.target_name}</b> <span className="small muted">{ROLE_NAME[r.target_role]} · {REPORT_KINDS[r.kind]} · {(REPORT_REASONS.find(([k]) => k === r.reason) || [])[1]} · 신고 {r.reporter_name} · {mdText(dayOf(new Date(r.created_at)))}</span>{r.banned && <span className="small warnc"> · 이용 제한 중</span>}</span>
+      {r.detail && <p className="small">{r.detail}</p>}
+      {r.evidence && <details className="small"><summary>신고된 내용 보기</summary><p className="small muted" style={{ whiteSpace: "pre-wrap" }}>{r.evidence}</p></details>}
+      <span className="row nowrap">{r.status === "open" && <button className="btn ghost small" disabled={busy} data-act="dismiss" onClick={() => act(r.id, "dismiss")}>문제 없음</button>}
+        {r.banned ? <button className="btn ghost small" disabled={busy} data-act="unban" onClick={() => act(r.id, "unban")}>제한 풀기</button> : <button className="btn small" disabled={busy} data-act="ban" onClick={() => act(r.id, "ban")}>이용 제한</button>}</span>
+    </li>)}</ul> : <p className="small muted">신고된 이용자가 없어요.</p>}
+    <p className="small muted">이용 제한을 누르면 그 사람은 채팅·상담 요청·강사 찾기를 쓸 수 없어요. 본인 기록과 수업은 그대로예요.</p>
+  </Card>;
+}
+
 /* 채팅 목록 (회원·강사 공용) */
 function ChatList({ onOpen, empty }) {
   const { srv } = useStore();
@@ -4457,7 +4525,7 @@ function ChatRoom({ rid, onBack }) {
   useBack(onBack);
   const { srv, db } = useStore();
   const me = srv.user.id, isTrainer = srv.profile.role === "trainer";
-  const [msgs, setMsgs] = useState([]), [room, setRoom] = useState(null), [text, setText] = useState(""), [busy, setBusy] = useState(false), [inv, setInv] = useState(false);
+  const [msgs, setMsgs] = useState([]), [room, setRoom] = useState(null), [text, setText] = useState(""), [busy, setBusy] = useState(false), [inv, setInv] = useState(false), [safe, setSafe] = useState(false);
   const box = useRef(null), last = useRef(0);
   const load = async () => {
     const { data, error } = await srv.sb.from("chat_messages").select("*").eq("room_id", rid).order("id");
@@ -4498,7 +4566,8 @@ function ChatRoom({ rid, onBack }) {
   return (
     <div className="stack" id="chat-room">
       <button className="btn ghost small back" onClick={onBack}>‹ 채팅 목록</button>
-      <Card title={room ? room.other_name || "채팅" : "채팅"} right={isTrainer && room && room.member_uid && !linked ? <button className="btn ghost small" id="chat-invite" onClick={() => setInv(true)}>회원 등록</button> : null}>
+      <Card title={room ? room.other_name || "채팅" : "채팅"} right={room && room.member_uid ? <span className="row nowrap">{isTrainer && !linked && <button className="btn ghost small" id="chat-invite" onClick={() => setInv(true)}>회원 등록</button>}<button className="btn ghost small" id="chat-safe" onClick={() => setSafe(true)}>신고·차단</button></span> : null}>
+        {safe && <SafetySheet who={{ id: isTrainer ? room.member_uid : room.trainer_id, name: room.other_name, kind: "chat" }} onClose={() => setSafe(false)} onBlocked={onBack} />}
         {inv && <div className="row wrap inv-ask" id="chat-invite-ask"><span className="small">{room.other_name} 님을 내 회원으로 등록하고 초대 코드를 채팅으로 보낼까요? 회원 수 한도에 1명이 더해져요.</span>
           <button className="btn small" id="chat-invite-go" disabled={busy} onClick={invite}>등록하고 코드 보내기</button><button className="btn ghost small" onClick={() => setInv(false)}>취소</button></div>}
         <div className="chat" ref={box} id="chat-msgs" aria-live="polite">
@@ -4522,7 +4591,7 @@ const consultLimitOf = (planId) => { const p = planOf(planId); return p ? p.cons
 function InboxTab() {
   const { srv } = useStore();
   const [chat, setChat] = useState(() => (window["__crackgym-inbox"] || {}).chat || null);
-  const [list, setList] = useState(null), [quota, setQuota] = useState(null), [busy, setBusy] = useState(false), [k, setK] = useState(0);
+  const [list, setList] = useState(null), [quota, setQuota] = useState(null), [busy, setBusy] = useState(false), [k, setK] = useState(0), [safe, setSafe] = useState(null);
   useTabCmd("crackgym-inbox", (x) => { if (x.chat) setChat(x.chat); });
   const load = async () => {
     const [a, b] = await Promise.all([srv.sb.rpc("consult_inbox"), srv.sb.rpc("consult_quota")]);
@@ -4543,11 +4612,12 @@ function InboxTab() {
     <span className="small muted nw">{mdText(dayOf(new Date(c.created_at)))}</span>
     {(c.services || []).length > 0 && <p className="small">{moreText(c.services.map((s) => SVC[s]).filter(Boolean))}</p>}
     {c.memo && <p className="small muted">{c.memo}</p>}
-    {c.status === "pending" ? <div className="row wrap"><button className="btn small" disabled={busy} data-act="accept" onClick={() => decide(c, true)}>상담 시작</button><button className="btn ghost small" disabled={busy} data-act="decline" onClick={() => decide(c, false)}>거절</button></div>
+    {c.status === "pending" ? <div className="row wrap"><button className="btn small" disabled={busy} data-act="accept" onClick={() => decide(c, true)}>상담 시작</button><button className="btn ghost small" disabled={busy} data-act="decline" onClick={() => decide(c, false)}>거절</button>{c.member_uid && <button className="btn ghost small" data-act="safe" onClick={() => setSafe(c)}>신고·차단</button>}</div>
       : c.status === "accepted" ? <button className="btn ghost small" onClick={() => c.room_id ? setChat(c.room_id) : decide(c, true)}>채팅 열기</button> : <span className="small muted">거절함</span>}
   </li>;
   return (
     <div className="stack" id="inbox">
+      {safe && <SafetySheet who={{ id: safe.member_uid, name: safe.member_name, kind: "consult" }} onClose={() => setSafe(null)} onBlocked={() => setK(k + 1)} />}
       {!tp.listed && <Card title="강사 찾기에 아직 안 보여요"><p className="small">강사 탭에서 활동 지역·전문 서비스를 넣고 "강사 찾기에 내 프로필 보이기"를 켜면 회원 검색과 상담 요청서를 받을 수 있어요.</p></Card>}
       <div className="pcols"><div className="pcol">
       <Card title="받은 상담 요청" right={quota && <span className="small nw" id="consult-quota">이번 주 <b>{used}</b>{lim == null ? "건 (무제한)" : ` / ${lim}건`}</span>}>
@@ -4594,10 +4664,10 @@ function TrainerProfileForm({ preview }) {
 
 /* ───────── 알림 ───────── */
 // 알림 종류: 서버의 kind에 일정 알림은 제목(새 … 일정 / 일정 변경 / 일정 취소)으로 예약·변경·취소를 나눔
-const NOTE_TYPES = { book: "예약", change: "일정 변경", cancel: "일정 취소", request: "일정 요청", task: "과제", link: "회원·강사 연결", billing: "구독", chat: "채팅", consult: "상담 요청", etc: "기타" };
+const NOTE_TYPES = { book: "예약", change: "일정 변경", cancel: "일정 취소", request: "일정 요청", task: "과제", link: "회원·강사 연결", billing: "구독", chat: "채팅", consult: "상담 요청", report: "신고", etc: "기타" };
 const noteType = (n) => (n.kind === "schedule" ? (n.title === "일정 취소" ? "cancel" : n.title === "일정 변경" ? "change" : "book")
-  : n.kind === "request" || n.kind === "decided" ? "request" : n.kind === "assignment" || n.kind === "submitted" ? "task" : n.kind === "link" || n.kind === "unlink" ? "link" : n.kind === "billing" || n.kind === "subreq" ? "billing" : n.kind === "chat" || n.kind === "consult" ? n.kind : "etc");
-const NOTE_GO = { schedule: "일정 보기", decided: "일정 보기", request: "요청 보기", assignment: "과제 보기", submitted: "과제 보기", billing: "내 구독 보기", subreq: "강사 구독 보기", chat: "채팅 보기", consult: "상담 요청 보기" };
+  : n.kind === "request" || n.kind === "decided" ? "request" : n.kind === "assignment" || n.kind === "submitted" ? "task" : n.kind === "link" || n.kind === "unlink" ? "link" : n.kind === "billing" || n.kind === "subreq" ? "billing" : n.kind === "chat" || n.kind === "consult" || n.kind === "report" ? n.kind : "etc");
+const NOTE_GO = { schedule: "일정 보기", decided: "일정 보기", request: "요청 보기", assignment: "과제 보기", submitted: "과제 보기", billing: "내 구독 보기", subreq: "강사 구독 보기", chat: "채팅 보기", consult: "상담 요청 보기", report: "신고 보기" };
 // 지운 일정은 목록에 없으므로 알림 글의 날짜(MM.DD, 바뀌었으면 뒤쪽)로 그날을 엶. 해가 바뀌는 때는 알림 받은 날과 가까운 해로
 const noteDay = (n) => {
   const m = (n.body.match(/\d\d\.\d\d(?= \d\d:\d\d)/g) || []).pop(); if (!m) return null;
@@ -4710,6 +4780,7 @@ function MasterTab() {
         </li>; })}</ul>
         <p className="small muted">회원은 구독료 없이 모든 기능을 무료로 써요.</p>
       </Card>
+      <UserReports />
       <SharedFoodReports />
     </div>
   );
@@ -5380,7 +5451,7 @@ function App() {
     setBell(false); if (!n.read) markRead([n.id]);
     if (n.kind === "schedule" || n.kind === "decided" || n.kind === "request") { const s = n.ref && (db.schedules || []).find((x) => x.id === n.ref); tabCmd("crackgym-cal", s ? { date: dayOf(s.at), view: "day", open: { id: s.id } } : n.kind === "request" ? {} : { date: noteDay(n) || todayISO(), view: "day" }); go("schedule"); }
     else if (n.kind === "assignment" || n.kind === "submitted") { tabCmd("crackgym-assign", n.ref && (db.assignments || []).some((a) => a.id === n.ref) ? { open: n.ref } : {}); go("assign"); }
-    else if (n.kind === "subreq") go("master");
+    else if (n.kind === "subreq" || n.kind === "report") go("master");
     else if (n.kind === "chat") { if (role === "member") { tabCmd("crackgym-trainers", { chat: n.ref }); go("trainers"); } else { tabCmd("crackgym-inbox", { chat: n.ref }); go("inbox"); } }
     else if (n.kind === "consult") { tabCmd("crackgym-inbox", {}); go("inbox"); }
     else if (n.kind === "billing") setAcct(true);
