@@ -66,27 +66,27 @@ const login = async (p, email, pw) => { await p.fill("#a-email", email); await p
 (async () => {
   const browser = await chromium.launch();
   const A = await open(browser, "first", true);
-  await A.click(".authwrap .seg >> text=가입"); await A.fill("#a-name", "재설정회원"); await login(A, "rp@test.kr", "secret12"); await A.waitForSelector("nav.nav");
+  await A.click(".authwrap .seg >> text=가입"); await A.fill("#a-name", "재설정회원"); await login(A, "rp+trainer@test.kr", "secret12"); await A.waitForSelector("nav.nav");
   // 메일 링크에 들어가는 토큰은 서버가 준 로그인 정보와 같은 모양
-  const [, s] = await handle("POST", "https://test.supabase.co/auth/v1/token?grant_type=password", {}, JSON.stringify({ email: "rp@test.kr", password: "secret12" }));
+  const [, s] = await handle("POST", "https://test.supabase.co/auth/v1/token?grant_type=password", {}, JSON.stringify({ email: "rp+trainer@test.kr", password: "secret12" }));
 
   const B = await open(browser, "again", true);
-  await B.click(".authwrap .seg >> text=가입"); await B.fill("#a-name", "다시"); await login(B, "rp@test.kr", "other123"); await B.waitForSelector("#a-msg");
+  await B.click(".authwrap .seg >> text=가입"); await B.fill("#a-name", "다시"); await login(B, "rp+trainer@test.kr", "other123"); await B.waitForSelector("#a-msg");
   ok(/이미 가입된 이메일/.test(await text(B)) && !(await B.$("#a-name")), "이미 있는 이메일로 가입하면 로그인하라고 알려 줌"); await shot(B, "used");
-  await login(B, "rp@test.kr", "wrong123"); await B.waitForFunction(() => /맞지 않습니다/.test((document.querySelector("#a-msg") || {}).textContent || "")); ok(true, "틀린 비밀번호 안내");
-  await B.click("#a-forgot"); ok(!(await B.$("#a-pw")) && (await B.inputValue("#a-email")) === "rp@test.kr", "재설정 화면: 이메일만 받고 쓰던 이메일이 남아 있음");
+  await login(B, "rp+trainer@test.kr", "wrong123"); await B.waitForFunction(() => /맞지 않습니다/.test((document.querySelector("#a-msg") || {}).textContent || "")); ok(true, "틀린 비밀번호 안내");
+  await B.click("#a-forgot"); ok(!(await B.$("#a-pw")) && (await B.inputValue("#a-email")) === "rp+trainer@test.kr", "재설정 화면: 이메일만 받고 쓰던 이메일이 남아 있음");
   await B.click("button[type=submit]"); await B.waitForSelector("text=재설정 메일이 가요");
   ok(log.some((l) => l.includes("/auth/v1/recover") && decodeURIComponent(l).includes("https://crackgym.github.io/crack-gym/")), "재설정 메일 요청, 링크는 공개 앱 주소로"); await shot(B, "forgot");
   ok(await B.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "가로로 넘치지 않음");
 
   const R = await open(browser, "recover", false, `#access_token=${s.access_token}&expires_in=3600&expires_at=${s.expires_at}&refresh_token=${s.refresh_token}&token_type=bearer&type=recovery`);
-  await R.waitForSelector("#np-a"); await shot(R, "new"); ok(/rp@test\.kr/.test(await R.textContent(".authwrap")), "메일 링크를 열면 새 비밀번호 화면");
+  await R.waitForSelector("#np-a"); await shot(R, "new"); ok(/rp\+trainer@test\.kr/.test(await R.textContent(".authwrap")), "메일 링크를 열면 새 비밀번호 화면");
   await R.fill("#np-a", "new12345"); await R.fill("#np-b", "new1234"); await R.click("#np-save"); ok(/서로 달라요/.test(await R.textContent("#np-err")), "두 번 다르게 쓰면 막음");
   await R.fill("#np-b", "new12345"); await R.click("#np-save"); await R.waitForSelector("nav.nav"); ok(!/access_token/.test(R.url()), "바꾸면 바로 앱으로, 주소에 토큰이 남지 않음");
   await R.reload(); await R.waitForSelector("nav.nav"); ok(!(await R.$("#np-a")), "새로 열면 다시 묻지 않음");
 
-  await B.click(".authwrap .seg >> text=로그인"); await login(B, "rp@test.kr", "secret12"); await B.waitForFunction(() => /맞지 않습니다/.test((document.querySelector("#a-msg") || {}).textContent || ""));
-  await login(B, "rp@test.kr", "new12345"); await B.waitForSelector("nav.nav"); ok(true, "예전 비밀번호는 안 되고 새 비밀번호로 로그인됨");
+  await B.click(".authwrap .seg >> text=로그인"); await login(B, "rp+trainer@test.kr", "secret12"); await B.waitForFunction(() => /맞지 않습니다/.test((document.querySelector("#a-msg") || {}).textContent || ""));
+  await login(B, "rp+trainer@test.kr", "new12345"); await B.waitForSelector("nav.nav"); ok(true, "예전 비밀번호는 안 되고 새 비밀번호로 로그인됨");
 
   const E = await open(browser, "expired", false, "#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired");
   await E.waitForSelector("#a-msg"); ok(/기한이 지난 메일 링크/.test(await text(E)) && !/otp_expired/.test(E.url()), "만료된 메일 링크: 무엇을 할지 알려 줌"); await shot(E, "expired");
