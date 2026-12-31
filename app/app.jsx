@@ -1306,6 +1306,7 @@ async function pushDiff(sb, diff, me) {
 }
 function localDBRaw() { try { const raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
 
+// 메일 링크가 돌아올 주소. 안 적으면 서버가 crackgym.github.io/ (빈 주소, 404)로 보냄
 /* 메일의 링크로 들어온 경우 (비밀번호 재설정, 만료된 링크). 화면을 그리면 주소가 정리되므로 처음에 읽어 둠 */
 const APP_URL = "https://crackgym.github.io/crack-gym/";
 const MAIL_LINK = (() => { const h = (typeof location !== "undefined" && location.hash) || ""; return /type=recovery/.test(h) ? "recovery" : /error_code=otp_expired|error=access_denied/.test(h) ? "expired" : ""; })();
@@ -1369,7 +1370,7 @@ function AuthScreen({ sb, onLocal, onSettings }) {
         if (error) throw error;
       } else {
         const data0 = { role: f.role, display_name: f.name.trim() };
-        const { data, error } = await sb.auth.signUp({ email, password: f.pw, options: { data: data0 } });
+        const { data, error } = await sb.auth.signUp({ email, password: f.pw, options: { data: data0, emailRedirectTo: APP_URL } });
         if (error) throw error;
         // 이미 있는 이메일이면 서버가 오류 대신 빈 계정을 돌려주고 메일은 보내지 않음
         if (!data.session && data.user && data.user.identities && !data.user.identities.length) { setMsg({ err: true, t: USED_EMAIL }); setTab("in"); }

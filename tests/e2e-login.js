@@ -67,6 +67,7 @@ const login = async (p, email, pw) => { await p.fill("#a-email", email); await p
   const browser = await chromium.launch();
   const A = await open(browser, "first", true);
   await A.click(".authwrap .seg >> text=가입"); await A.fill("#a-name", "재설정회원"); await login(A, "rp+trainer@test.kr", "secret12"); await A.waitForSelector("nav.nav");
+  ok(log.some((l) => l.includes("/auth/v1/signup") && decodeURIComponent(l).includes("redirect_to=https://crackgym.github.io/crack-gym/")), "가입 인증 메일의 링크도 공개 앱 주소로");
   // 메일 링크에 들어가는 토큰은 서버가 준 로그인 정보와 같은 모양
   const [, s] = await handle("POST", "https://test.supabase.co/auth/v1/token?grant_type=password", {}, JSON.stringify({ email: "rp+trainer@test.kr", password: "secret12" }));
 

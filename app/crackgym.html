@@ -2436,7 +2436,7 @@ function AuthScreen({ sb, onLocal, onSettings }) {
         if (error) throw error;
       } else {
         const data0 = { role: f.role, display_name: f.name.trim() };
-        const { data, error } = await sb.auth.signUp({ email, password: f.pw, options: { data: data0 } });
+        const { data, error } = await sb.auth.signUp({ email, password: f.pw, options: { data: data0, emailRedirectTo: APP_URL } });
         if (error) throw error;
         if (!data.session && data.user && data.user.identities && !data.user.identities.length) {
           setMsg({ err: true, t: USED_EMAIL });

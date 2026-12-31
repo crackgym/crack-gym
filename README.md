@@ -58,7 +58,7 @@ TZ=Asia/Seoul node tests/e2e-safety.js /tmp/safeshots
 ```bash
 TZ=Asia/Seoul node tests/e2e-login.js /tmp/loginshots
 ```
-이미 있는 이메일로 가입, 비밀번호 재설정, 만료된 메일 링크를 확인합니다 (12개).
+이미 있는 이메일로 가입, 비밀번호 재설정, 만료된 메일 링크를 확인합니다 (13개).
 
 ## 4. 강사 구독 결제 켜기 (토스페이먼츠 자동결제)
 
