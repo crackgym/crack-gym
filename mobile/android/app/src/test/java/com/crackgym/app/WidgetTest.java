@@ -61,6 +61,7 @@ public class WidgetTest {
         if (v instanceof TextView) b.append(((TextView) v).getText()).append('|');
         if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) texts(((ViewGroup) v).getChildAt(i), b);
     }
+    static java.util.List<View> all(View v) { java.util.List<View> l = new java.util.ArrayList<>(); l.add(v); if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) l.addAll(all(((ViewGroup) v).getChildAt(i))); return l; }
     /** 그려서 저장하고 적힌 글을 돌려줌. 몸통이 칸 아래로 넘치면 실패 */
     String shot(String name, RemoteViews rv, int w, int h) throws Exception {
         float d = c.getResources().getDisplayMetrics().density; FrameLayout box = new FrameLayout(c); View v = rv.apply(c, box); box.addView(v);
@@ -70,6 +71,7 @@ public class WidgetTest {
         File dir = new File("build/widget-shots"); dir.mkdirs(); try (FileOutputStream o = new FileOutputStream(new File(dir, name + ".png"))) { b.compress(Bitmap.CompressFormat.PNG, 100, o); }
         ViewGroup body = v.findViewById(R.id.w_body);
         for (int i = 0; i < body.getChildCount(); i++) assertTrue(name + ": 아래로 넘침 " + body.getChildAt(i).getBottom() + " > " + body.getHeight(), body.getChildAt(i).getBottom() <= body.getHeight() + 1);
+        for (View x : all(body)) if (x.getId() == R.id.w_col) { ViewGroup g = (ViewGroup) x; if (g.getChildCount() > 0) { View z = g.getChildAt(g.getChildCount() - 1); assertTrue(name + " " + h + ": 칸 아래로 잘림 " + z.getBottom() + " > " + g.getHeight(), z.getBottom() <= g.getHeight() + 1 && ((View) g.getParent()).getBottom() <= body.getHeight() + 1 && (!(z instanceof TextView) || ((TextView) z).getLayout() == null || z.getHeight() >= ((TextView) z).getLayout().getHeight())); } }
         StringBuilder s = new StringBuilder(); texts(v, s); return s.toString();
     }
 
@@ -88,6 +90,7 @@ public class WidgetTest {
         s = shot("t-day", r(f, false, 350, 260).calendar("day", 1), 350, 260); assertTrue(s, s.contains("09:00|김민수") && s.contains("이서연 · 지금") && s.contains("정하늘 · 보강") && s.contains("20:00"));
         s = shot("t-day-small", r(f, false, 250, 110).calendar("day", 1), 250, 110); assertTrue(s, !s.contains("09:00") && s.contains("이서연 · 지금") && s.contains("외"));
         s = shot("t-week", r(f, false, 350, 260).calendar("week", 1), 350, 260); assertTrue(s, s.contains("1.4–1.10") && s.contains("이서연") && !s.contains("19:00"));
+        for (int y = 110; y <= 260; y += 10) shot("tmp", r(f, false, 350, y).calendar("week", 1), 350, y); // 어떤 높이에서도 이름이 잘리지 않음
         WidgetRender wt = r(f, false, 350, 260); wt.weekTime = true; s = shot("t-week-time", wt.calendar("week", 1), 350, 260); assertTrue(s, s.contains("19:00") && !s.contains("이서연"));
         s = shot("t-week-mid", r(f, false, 350, 170).calendar("week", 1), 350, 170); assertTrue(s, s.contains("+"));
         assertEquals("박지훈", WidgetFeed.shortName("박지훈 강사"));

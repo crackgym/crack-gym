@@ -146,7 +146,7 @@ final class WidgetRender {
     }
     private RemoteViews chip(String s, int color) { RemoteViews t = view(R.layout.widget_chip); t.setTextViewText(R.id.w_text, s); t.setTextColor(R.id.w_text, color); return t; }
     private void week(RemoteViews v, long d0) {
-        RemoteViews row = view(R.layout.widget_cols); int k0 = WidgetFeed.weekday(now), n = Math.max(1, (h - 24 - 24 - 42) / 18);
+        RemoteViews row = view(R.layout.widget_cols); int k0 = WidgetFeed.weekday(now), n = Math.max(1, (h - 24 - 24 - 42) / (weekTime ? 18 : 20));
         for (int k = 0; k < 7; k++) {
             long d = WidgetFeed.dayStart(d0, k - k0); RemoteViews col = view(R.layout.widget_col); List<WidgetFeed.Lesson> L = f.on(d);
             if (k == k0) col.setInt(R.id.w_col, "setBackgroundResource", pastel ? R.drawable.widget_today_pastel : R.drawable.widget_today_dark);
