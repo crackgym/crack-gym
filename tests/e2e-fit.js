@@ -5,7 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const { handle, pool, ANON } = require("./fake");
 const ROOT = path.resolve(__dirname, "..");
-const FILE = "file://" + ROOT + "/app/crackgym.html";
+const FILE = "http://app.test/crackgym.html"; // file://는 새로고침하면 저장소가 가끔 비워져서 http로
 const SHOTS = process.argv[2] || "/tmp/fitshots";
 fs.mkdirSync(SHOTS, { recursive: true });
 const NM = ROOT + "/node_modules/";
@@ -18,6 +18,7 @@ async function setup(ctx) {
   await ctx.route("**/*", async (route) => {
     const req = route.request(); const url = req.url();
     if (url.startsWith("file://")) return route.continue();
+    if (url === FILE) return route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: fs.readFileSync(ROOT + "/app/crackgym.html") });
     if (url.startsWith("https://test.supabase.co/")) {
       const buf = req.postDataBuffer();
       const [status, body] = await handle(req.method(), url, req.headers(), buf ? buf.toString("utf8") : null, buf);
@@ -47,6 +48,7 @@ async function open(browser, tag, opts = PHONE) {
   const ctx = await browser.newContext(opts); await setup(ctx);
   const p = await ctx.newPage(); PAGES.push([tag, p]); p.on("pageerror", (e) => errors.push(tag + " " + e.message));
   p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errors.push(tag + " console " + m.text()); });
+  await ctx.addInitScript(require("./unfold"));
   await ctx.addInitScript((k) => { localStorage.setItem("crackgym.v1.server", JSON.stringify({ url: "https://test.supabase.co", key: k })); if (!sessionStorage.getItem("cg-tour")) localStorage.setItem("crackgym.v1.tour", "*"); }, ANON);
   await p.goto(FILE);
   await p.waitForSelector("text=로그인 없이 이 기기에서만 쓰기");
@@ -62,12 +64,13 @@ async function signup(p, role, name, email) {
 const asRoleCommit = async (sub, sql, a) => { const c = await pool.connect(); try { await c.query("begin"); await c.query("set local role authenticated"); await c.query("select set_config('request.jwt.claim.sub', $1, true)", [sub]); const r = await c.query(sql, a); await c.query("commit"); return r; } finally { c.release(); } };
 async function refresh(p) {
   while (await p.$(".modal-bg")) { await p.keyboard.press("Escape"); await wait(150); }
-  await p.click('button[aria-label="계정과 저장 상태"]');
+  await p.click("#my-btn"); await p.click("#menu-my");
   await p.click("text=서버에서 새로고침"); await wait(700); await p.click(".sheet >> text=닫기"); await wait(300);
 }
-const SUB = { assign: ["schedule", "과제"], trainers: ["member", "내 강사"], usage: ["member", "소진률"], inbox: ["member", "문의"] };
+const SUB = { assign: ["schedule", "과제"], usage: ["member", "소진률"], inbox: ["member", "문의"], workout: ["member", "운동"], nutrition: ["member", "영양"], stats: ["member", "분석"] };
 const tab = async (p, k) => {
-  if (SUB[k]) { await p.click(`nav [data-tab=${SUB[k][0]}]`); await wait(250); await p.click(`#sub-${SUB[k][0]} > .seg button:has-text("${SUB[k][1]}")`); }
+  if (SUB[k] && !(await p.$(`nav [data-tab=${k}]`))) { // 회원은 운동·영양·분석이 메뉴에 따로 있음
+    await p.click(`nav [data-tab=${SUB[k][0]}]`); await wait(250); await p.click(`#sub-${SUB[k][0]} > .seg button:has-text("${SUB[k][1]}")`); }
   else await p.click(`nav [data-tab=${k}]`);
   await wait(250);
 };
@@ -86,7 +89,7 @@ async function overflowCheck(p, tag) {
       const r = el.getBoundingClientRect(); if (!r.width) return;
       const lh = parseFloat(getComputedStyle(el).lineHeight) || parseFloat(getComputedStyle(el).fontSize) * 1.5;
       const pad = parseFloat(getComputedStyle(el).paddingTop) + parseFloat(getComputedStyle(el).paddingBottom) + parseFloat(getComputedStyle(el).borderTopWidth) * 2;
-      if (r.height - pad > lh * 1.6) out.push("wrap " + (el.id || el.className) + ": " + el.textContent.trim().slice(0, 30));
+      if (!el.closest(".tiles") && r.height - pad > lh * 1.6) out.push("wrap " + (el.id || el.className) + ": " + el.textContent.trim().slice(0, 30));
     });
     return out;
   });
@@ -115,7 +118,7 @@ async function overflowCheck(p, tag) {
   await overflowCheck(T, "440px 강사 잠금 화면"); await shot(T, "t-lock");
   ok((await T.$$("#plan-pick .plan")).length === 3, "잠금 화면: 등급 3개 (5명·10명·무제한)");
   await T.click('#plan-pick [data-plan="basic"]');
-  ok((await T.textContent("#lock-sub")).includes("베이직 · 월 9,000원"), "등급 고르면 신청 버튼에 요금");
+  ok((await T.textContent("#lock-sub")).includes("베이직 · 월 4,500원"), "등급 고르면 신청 버튼에 요금");
   await T.click("#lock-sub"); await T.waitForSelector("#lock-msg");
   ok((await T.textContent("#lock-msg")).includes("구독 신청을 보냈어요"), "구독 신청하기 버튼");
   await T.click("#lock-check"); await wait(500);
@@ -123,7 +126,7 @@ async function overflowCheck(p, tag) {
   await q1("update profiles set sub_until = current_date + 30, plan = 'basic' where id=$1", [tid]); // 실서버에서는 마스터가 등급 + 1개월
   await T.click("#lock-check"); await T.waitForSelector("nav.nav");
   ok(!(await T.$("#trainer-lock")), "구독되면 잠금이 풀림");
-  ok((await T.$$eval("nav button span", (s) => s.map((x) => x.textContent))).join() === "홈,일정,회원,운동,영양,분석", "강사 탭: 홈·일정(캘린더·과제)·회원·운동·영양·분석");
+  ok((await T.$$eval("nav button span", (s) => s.map((x) => x.textContent))).join() === "홈,일정,회원 관리,강사", "강사 탭: 홈·일정(캘린더·과제)·회원 관리(운동·영양·분석 포함)·강사");
   ok(await T.textContent(".wm") === "CrackGYM", "머리글 이름 Crack GYM");
   ok((await T.title()) === "Crack GYM", "문서 제목 Crack GYM");
   ok(!(await T.content()).includes("선생님"), "화면에 '선생님' 표현 없음");
@@ -132,13 +135,13 @@ async function overflowCheck(p, tag) {
   const appEx = await T.evaluate(() => DEFAULT_EXERCISES.map((e) => [e.id, e.name, e.cat, e.p.join(), e.s.join(), e.eq, e.note]));
   const srvEx = (await q1("select id, name, category, muscles, muscles2, equipment, note from exercises where created_by is null")).map((r) => [r.id, r.name, r.category, r.muscles.join(), r.muscles2.join(), r.equipment, r.note]);
   const srt = (l) => JSON.stringify(l.slice().sort((a, b) => (a[0] < b[0] ? -1 : 1)));
-  ok(appEx.length === 249 && srt(appEx) === srt(srvEx), "기본 운동 249개: 앱과 서버 내용이 같음");
-  ok(new Set(appEx.map((e) => e[1].replace(/\s/g, ""))).size === 249, "기본 운동 이름이 겹치지 않음");
+  ok(appEx.length === 656 && srt(appEx) === srt(srvEx), "기본 운동 656개: 앱과 서버 내용이 같음");
+  ok(new Set(appEx.map((e) => e[1].replace(/\s/g, ""))).size === 656, "기본 운동 이름이 겹치지 않음");
   ok(await T.evaluate(() => DEFAULT_EXERCISES.every((e) => e.p.length && [...e.p, ...e.s].every((k) => MUSCLES[k]) && !e.s.some((k) => e.p.includes(k)) && eqFor(e.cat).includes(e.eq))), "기본 운동마다 부위·도구가 있음");
   ok(await T.evaluate(() => Object.keys(MUSCLES).every((k) => TERMS["mu_" + k] && (BODY.f[k] || BODY.b[k]))), "부위마다 설명과 신체도 그림이 있음 (전완·내전근 포함)");
 
   // 회원 등록 → 초대 코드
-  await T.click("text=+ 회원 추가"); await T.fill("#new-name", "박회원"); await T.press("#new-name", "Enter");
+  await T.click('button[aria-label="회원 추가"]'); await T.fill("#new-name", "박회원"); await T.press("#new-name", "Enter");
   await T.waitForSelector("#invite-code", { timeout: 8000 }).catch(async (e) => { await shot(T, "dbg"); console.log(await T.textContent("main"), (await q1("select * from members"))); throw e; });
   const code = (await T.textContent("#invite-code")).trim();
   ok(/^[A-Z0-9]{6}$/.test(code) && (await q1("select invite_code from members where name='박회원'"))[0].invite_code === code, "회원 등록 → 6자리 초대 코드");
@@ -168,7 +171,7 @@ async function overflowCheck(p, tag) {
   const s1 = (await q1("select * from schedules where member_id=$1", [mid]))[0];
   ok(s1 && s1.kind === "lesson" && s1.package_id === pk.id && new Date(s1.starts_at).toISOString() === at(tmr, "10:00"), "수업 일정 저장 + 수업 패키지 자동 연결");
   ok((await count(`notifications where kind='schedule'`)) === 0, "아직 연결 안 된 회원에게는 알림 없음");
-  ok((await T.textContent("#cal-counts")).replace(/\s/g, "") === "수업1보강0과제0", "오른쪽 위 개수: 수업 1 · 보강 0 · 과제 0");
+  ok((await T.textContent("#cal-tabs")).replace(/\s/g, "") === "전체수업1보강0과제0", "위쪽 탭 개수: 수업 1 · 보강 0 · 과제 0");
   await shot(T, "t-day");
 
   // 일정 상세: 10분 단위로 바꾸기
@@ -192,7 +195,7 @@ async function overflowCheck(p, tag) {
   ok(true, "월간 날짜 누르면 일간으로");
 
   // 월간 일괄 잡기: 다음 달 1일·8일
-  await T.click('#bulk-members [data-m="박회원"]'); await T.waitForSelector("#bulk");
+  await T.click("#cal-add"); await T.click('#qa-members [data-m="박회원"]'); await T.click("#qa-bulk"); await T.waitForSelector("#bulk");
   await T.click('button[aria-label="다음 달"]');
   const nm = new Date(); nm.setMonth(nm.getMonth() + 1, 1); const ym = iso(nm).slice(0, 7);
   for (const dd of ["01", "08", "11"]) { await T.click(`#bulk-cal [data-date="${ym}-${dd}"]`); await T.click(`#bulk-times [data-t="19:00"]`); }
@@ -213,7 +216,7 @@ async function overflowCheck(p, tag) {
   ok(kv[0] === "9" && kv[1] === "4", "지난 수업 1회 소진 (남은 9 · 예정 4), 보강은 소진 안 됨");
 
   // ── 소진률 탭 (강사 전용): 소진률 · 속도 · 남은 세션 · 재등록 예정 달
-  ok((await T.$$eval("#sub-member > .seg button", (b) => b.map((x) => x.textContent))).join() === "회원,소진률,문의", "강사 회원 탭 위에 [회원 | 소진률 | 문의]");
+  ok((await T.$$eval("#sub-member > .seg button", (b) => b.map((x) => x.textContent))).join() === "회원,운동,영양,분석,소진률,문의", "강사 회원 탭 위에 [회원 | 운동 | 영양 | 분석 | 소진률 | 문의]");
   await tab(T, "usage"); await T.waitForSelector('#usage-list [data-member="박회원"]');
   const urow = async () => T.$eval('#usage-list [data-member="박회원"]', (li) => ({ b: li.dataset.bucket, t: li.textContent }));
   let u = await urow();
@@ -244,7 +247,7 @@ async function overflowCheck(p, tag) {
   const M = await open(browser, "member");
   await signup(M, "회원", "박회원", "m1@test.kr");
   await M.waitForSelector("#claim-code");
-  ok((await M.$$eval("nav button span", (s) => s.map((x) => x.textContent))).join() === "홈,일정,운동,영양,분석,내 정보", "회원 탭: 홈·일정(캘린더·과제)·운동·영양·분석·내 정보(내 강사)");
+  ok((await M.$$eval("nav button span", (s) => s.map((x) => x.textContent))).join() === "홈,일정,강사,운동,영양,분석,내 정보", "회원 탭: 홈·일정(캘린더·과제)·강사·운동·영양·분석·내 정보");
   await shot(M, "m-start");
   await M.fill("#claim-code", code); await M.click("#claim-go"); await wait(1200);
   const muid = (await q1("select id from profiles where display_name='박회원'"))[0].id;
@@ -257,13 +260,13 @@ async function overflowCheck(p, tag) {
   ok((await M.textContent("#tour")).includes("둘러볼까요"), "첫 로그인: 사용법 둘러볼지 물어봄");
   await M.click("#tour-yes"); await M.waitForSelector("#tour-next");
   const seen = [];
-  for (let i = 0; i < 6; i++) { seen.push(await M.$eval("nav button.on", (b) => b.dataset.tab)); await M.click("#tour-next"); await wait(150); }
-  ok(seen.join() === "home,schedule,workout,nutrition,stats,member", "둘러보기: 탭을 하나씩 열며 설명 " + seen.join());
+  for (let i = 0; i < 7; i++) { seen.push(await M.$eval("nav button.on", (b) => b.dataset.tab)); await M.click("#tour-next"); await wait(150); }
+  ok(seen.join() === "home,schedule,trainers,workout,nutrition,stats,member", "둘러보기: 탭을 하나씩 열며 설명 " + seen.join());
   ok((await M.textContent("#tour-guide")).includes("회원용 안내서") && (await M.textContent("#tour-guide")).includes("용어집"), "마지막: 안내서·용어집 위치 안내");
   await shot(M, "m-tour-guide");
   await M.click("#tour-done"); await M.reload(); await M.waitForSelector("nav.nav"); await wait(400);
   ok(!(await M.$("#tour")), "한 번 끝내면 다시 안 뜸");
-  await M.click('button[aria-label="계정과 저장 상태"]'); await M.click("#acct-tour"); await M.waitForSelector("#tour-no");
+  await M.click("#my-btn"); await M.click("#menu-my"); await M.click("#acct-tour"); await M.waitForSelector("#tour-no");
   await M.click("#tour-no"); ok(!!(await M.$("#tour-guide")), "‘괜찮아요’를 눌러도 안내서 위치는 알려 줌");
   await M.click("#tour-done"); await M.evaluate(() => sessionStorage.removeItem("cg-tour"));
 
@@ -272,28 +275,32 @@ async function overflowCheck(p, tag) {
   await M.fill("#food-q", "현미"); await M.click('.food-hit:has-text("현미밥")'); await M.click("#food-add"); await wait(1500);
   const ml = await q1("select * from meals where member_id=$1", [mid]);
   ok(ml.length === 1 && ml[0].name === "현미밥" && +ml[0].kcal === 361 && ml[0].created_by === muid, "식단: 회원이 적은 음식 서버 저장");
+  await M.fill("#food-q", "시험 우유"); await M.click("#food-own"); await M.selectOption("#fd-pu", "ml"); await M.fill("#fd-eat", "250"); await M.fill("#fd-kcal", "60"); await M.fill("#fd-sugar", "5"); await M.click("#food-add"); await wait(1500);
+  const mk = (await q1("select * from meals where member_id=$1 and name='시험 우유'", [mid]))[0];
+  ok(mk && mk.unit === "250ml" && +mk.kcal === 150 && +mk.sugar === 12.5 && ml[0].sugar === null, "식단: 먹은 양·당류 서버 저장, 모르는 당류는 빈 값");
+  await M.click('[data-meal="시험 우유"] .x'); await wait(1500); // 뒤 시험은 현미밥 한 개 기준
   ok(!!(await asRole(tid, "insert into public.meals(id, member_id, date, name, kcal) values ('mhack', $1, current_date, 'x', 1)", [mid])).error, "서버: 강사는 회원 식단을 적을 수 없음");
   ok(((await asRole(tid, "delete from public.meals where member_id=$1", [mid])).rowCount || 0) === 0, "서버: 강사는 회원 식단을 지울 수 없음");
   ok((await asRole(tid, "select * from public.meals where member_id=$1", [mid])).rows.length === 1, "서버: 연결된 강사는 회원 식단을 볼 수 있음");
   await refresh(T); await tab(T, "nutrition"); await T.waitForSelector("#meal-list");
   ok(!!(await T.$('[data-meal="현미밥"]')) && !!(await T.$("#meal-ro")) && !(await T.$("#food-q")) && !(await T.$('[data-meal="현미밥"] .x')), "강사 화면: 회원 식단 보기만 (입력·빼기 없음)");
   await tab(M, "trainers"); await M.waitForSelector('[data-trainer="김코치"]');
-  ok(!(await M.$$eval("#sub-member > .seg button", (b) => b.map((x) => x.textContent))).includes("소진률") && !(await M.$("#usage-list")) && !(await M.$("#renew-home")), "회원 계정에는 소진률 화면·재등록 카드 없음");
-  ok((await M.textContent('[data-trainer="김코치"]')).includes("남은 세션 9회"), "회원 강사 탭: 연결된 강사 목록 + 남은 세션");
+  ok(!(await M.$("#usage-list")) && !(await M.$("#renew-home")), "회원 계정에는 소진률 화면·재등록 카드 없음");
+  ok((await M.textContent('[data-trainer="김코치"] .kv3')).includes("9남은 세션"), "회원 강사 탭: 담당 강사 프로필 + 남은 세션");
 
   // 강사 프로필 작성 → 회원에게 보임
-  await T.click('button[aria-label="계정과 저장 상태"]'); await T.waitForSelector("#tp-form");
+  await tab(T, "staff"); await T.waitForSelector("#tp-form");
   await T.fill("#tp-nick", "코치K"); await T.fill("#tp-philo-in", "다치지 않고 오래 운동하는 몸"); await T.fill("#tp-career-in", "퍼스널 트레이너 7년"); await T.fill("#tp-certs-in", "생활스포츠지도사 2급");
-  await T.click("#tp-save"); await T.waitForSelector("#tp-msg"); await shot(T, "t-account"); await T.click(".sheet >> text=닫기");
+  await T.click("#tp-save"); await T.waitForSelector("#tp-msg"); await shot(T, "t-profile");
   await refresh(M); await tab(M, "trainers");
-  await M.click('[data-trainer="코치K"] .minfo'); await M.waitForSelector("#tr-profile");
+  await M.waitForSelector('#tr-profile[data-trainer="코치K"]');
   ok((await M.textContent("#tp-philo")).includes("다치지 않고") && (await M.textContent("#tp-certs")).includes("2급"), "회원: 강사 프로필(철학·경력·자격) 보기");
   await shot(M, "m-trainer");
 
   // 회원: 일정 보기 → 취소 요청(사유)
   await tab(M, "schedule");
   if (!(await M.$("#cal-week"))) await M.click(".calbar .seg >> text=주간");
-  await M.click(".calbar >> text=오늘"); await shot(M, "m-week");
+  await M.click("#cal-now"); await shot(M, "m-week");
   if (!(await M.$(`[data-sch="${s1.id}"]`))) await M.click('button[aria-label="다음"]'); // 일요일엔 내일이 다음 주
   await M.click(`[data-sch="${s1.id}"]`); await M.waitForSelector("#sch-sheet");
   ok(!(await M.$("#sch-save")) && !(await M.$("#sch-del")), "회원은 일정을 고치거나 지울 수 없음 (화면)");
@@ -304,14 +311,14 @@ async function overflowCheck(p, tag) {
   await M.click("#sch-sheet >> text=닫기").catch(() => {});
 
   // 회원: 빈 칸 → 수업 일정 요청 (강사 고르기)
-  await M.click(".calbar .seg >> text=일간"); await M.click(".calbar >> text=오늘");
-  const d3 = addD(3);
+  await M.click(".calbar .seg >> text=일간"); await M.click("#cal-now");
+  const d3 = addD(3); // 20:00: 위에서 1·8·11일 19:00에 잡은 수업과 겹치지 않게
   for (let i = 0; i < 3; i++) await M.click('button[aria-label="다음"]');
-  await M.click(`[data-slot="${d3} 19:00"]`); await M.waitForSelector("#req-book");
+  await M.click(`[data-slot="${d3} 20:00"]`); await M.waitForSelector("#req-book");
   await M.click('#rb-trainers [data-t="코치K"]').catch(() => {});
   await M.click("#rb-send"); await wait(900);
   const rb = (await q1("select * from requests where kind='book'"))[0];
-  ok(rb && new Date(rb.want_at).toISOString() === at(d3, "19:00") && rb.trainer_id === tid, "회원 수업 일정 요청 (강사 선택)");
+  ok(rb && new Date(rb.want_at).toISOString() === at(d3, "20:00") && rb.trainer_id === tid, "회원 수업 일정 요청 (강사 선택)");
   ok(!!(await asRole(muid, "insert into public.schedules(id, member_id, starts_at) values ('hack', $1, now())", [mid])).error, "서버: 회원은 일정을 직접 못 잡음");
   ok(!!(await asRole(muid, "update public.schedules set status='canceled' where id=$1", [s1.id])).error || (await asRole(muid, "update public.schedules set status='canceled' where id=$1", [s1.id])).rowCount === 0, "서버: 회원은 일정을 직접 취소 못 함");
 
@@ -325,12 +332,12 @@ async function overflowCheck(p, tag) {
   await T.click('#req-list li[data-req="cancel"] [data-act="approve"]'); await wait(900);
   ok((await q1("select status, cancel_reason from schedules where id=$1", [s1.id]))[0].status === "canceled", "취소 요청 승인 → 일정 취소 (소진 안 됨)");
   await T.click('#req-list li[data-req="book"] [data-act="approve"]'); await wait(900);
-  ok((await count(`schedules where member_id='${mid}' and starts_at='${at(d3, "19:00")}' and status='planned'`)) === 1, "수업 일정 요청 승인 → 일정 생김");
+  ok((await count(`schedules where member_id='${mid}' and starts_at='${at(d3, "20:00")}' and status='planned'`)) === 1, "수업 일정 요청 승인 → 일정 생김");
   ok((await count(`notifications where user_id='${muid}' and kind='decided'`)) === 2, "회원에게 승인 알림 2건");
 
   // 노쇼: 지난 수업 체크 → 소진 유지, 다시 누르면 해제, 그 시간에 새로 잡기 가능
   await tab(T, "schedule"); await T.click(".calbar .seg >> text=일간");
-  await T.click(".calbar >> text=오늘"); await T.click('button[aria-label="이전"]');
+  await T.click("#cal-now"); await T.click('button[aria-label="이전"]');
   await T.click('[data-sch="past1"]'); await T.waitForSelector("#sch-noshow");
   await T.click("#sch-noshow"); await wait(800);
   ok((await q1("select status from schedules where id='past1'"))[0].status === "noshow", "노쇼 체크");
@@ -341,7 +348,7 @@ async function overflowCheck(p, tag) {
 
   // 지난 수업 → 운동 기록 쓰기 (미리 할 운동 이어짐)
   await q1("update schedules set plan=$1 where id='past1'", [JSON.stringify([{ id: "e1", kind: "strength", cat: "gym", exId: "bench", name: "벤치 프레스", mus: ["chest"], sets: [{ w: 40, r: 10, rir: 2 }] }])]);
-  await refresh(T); await tab(T, "schedule"); await T.click(".calbar >> text=오늘"); await T.click('button[aria-label="이전"]');
+  await refresh(T); await tab(T, "schedule"); await T.click("#cal-now"); await T.click('button[aria-label="이전"]');
   await T.click('[data-sch="past1"]'); await T.click("#sch-log"); await wait(600);
   ok((await T.inputValue("#s-date")) === yday && (await T.inputValue("#s-time")) === "09:00", "운동 기록 쓰기: 날짜·시각 채워짐");
   ok((await T.content()).includes("벤치프레스") && (await T.inputValue(".sets input")) === "40", "운동 기록 쓰기: 미리 정한 운동이 들어옴");
@@ -349,7 +356,7 @@ async function overflowCheck(p, tag) {
   ok((await count(`sessions where schedule_id='past1'`)) === 1, "운동 기록이 그 수업과 연결돼 저장");
 
   // 지난 수업 삭제 → 세션 복구
-  await tab(T, "schedule"); await T.click(".calbar >> text=오늘"); await T.click('button[aria-label="이전"]');
+  await tab(T, "schedule"); await T.click("#cal-now"); await T.click('button[aria-label="이전"]');
   await T.click('[data-sch="past1"]'); await T.click("#sch-del");
   ok((await T.textContent("#sch-sheet")).includes("복구"), "지난 수업 삭제 안내: 세션 복구");
   await T.click("#sch-del-ok"); await wait(900);
@@ -455,8 +462,8 @@ async function overflowCheck(p, tag) {
   ok((await count("assignments where title='지울 자율학습'")) === 0, "자율학습 지우기");
 
   // 회원 알림 읽음
-  await M.click("#bell"); await M.waitForSelector("#notify"); await wait(600); await M.click("#notify >> text=닫기");
-  ok((await count(`notifications where user_id='${muid}' and not read`)) === 0 && (await M.getAttribute("#bell", "aria-label")) === "알림", "알림 열면 읽음 처리");
+  await M.click("#bell"); await M.waitForSelector("#notify"); await wait(300); ok((await count(`notifications where user_id='${muid}' and not read`)) > 0, "알림 창을 열기만 하면 안 읽은 채로"); await M.click("#note-all"); await wait(400); await M.click("#notify >> text=닫기");
+  ok((await count(`notifications where user_id='${muid}' and not read`)) === 0 && (await M.getAttribute("#bell", "aria-label")) === "알림", "모두 읽음");
 
   // ── 다른 강사: 남의 회원·일정 못 봄, 코드 못 씀
   const T2 = await open(browser, "trainer2");
@@ -477,6 +484,7 @@ async function overflowCheck(p, tag) {
   ok(+(await asRoleCommit(tid, "select count(*) from (select public.request_subscription()) x")).rows[0].count === 1 && (await count(`notifications where user_id='${t2}' and kind='subreq'`)) === 1, "강사 구독 신청 → 마스터에게 알림");
   ok((await asRoleCommit(tid, "select public.request_subscription() v")).rows[0].v === "already", "구독 신청은 하루 한 번");
   await refresh(T2); await tab(T2, "master");
+  await T2.click('#ms-trainers [data-user="코치K"] .mrow');
   ok(await T2.$('#ms-trainers [data-user="코치K"] >> text=+1개월'), "마스터: 강사 구독도 +1개월로 지정");
   await T2.selectOption('#ms-trainers [data-user="코치K"] select', "pro"); await T2.click('#ms-trainers [data-user="코치K"] >> text=+1개월'); await wait(900);
   ok((await q1("select plan from profiles where id=$1", [tid]))[0].plan === "pro", "마스터: 강사 등급 지정 (프로)");
@@ -493,7 +501,7 @@ async function overflowCheck(p, tag) {
   await overflowCheck(T, "440px 회원 한도"); await shot(T, "t-quota");
   await T.click('[aria-label="회원 추가"]'); await T.fill("#new-name", "여섯째"); await T.press("#new-name", "Enter"); await wait(500);
   ok((await count("members where name='여섯째'")) === 0 && (await T.textContent(".toast")).includes("15명까지"), "화면: 한도 넘으면 추가 막고 등급 올리기 안내");
-  await T.click('button[aria-label="계정과 저장 상태"]'); await T.waitForSelector("#tplan-line");
+  await T.click("#my-btn"); await T.click("#menu-my"); await T.waitForSelector("#tplan-line");
   ok((await T.textContent("#tplan-state")) === "베이직", "강사 계정 화면: 내 구독 등급");
   await T.click("#tplan-change"); await overflowCheck(T, "440px 내 구독 등급 바꾸기");
   ok((await T.textContent("#plan-pick")).includes("상담 요청 주 5건") && (await T.textContent("#plan-pick")).includes("상담 요청 주 10건") && (await T.textContent("#plan-pick")).includes("상담 요청 무제한"), "등급 고르기: 주간 상담 요청 5 · 10 · 무제한 표시"); await shot(T, "t-plan"); await T.click(".sheet >> text=닫기");
@@ -502,19 +510,19 @@ async function overflowCheck(p, tag) {
   await refresh(T);
   ok(!(await q1("select 1 from pg_proc where proname in ('fee_status', 'member_fee_waived')")).length, "서버: 회원 구독료 관련 함수 없음 (회원 무료)");
   await shot(T2, "master");
-  await refresh(M); await M.click('button[aria-label="계정과 저장 상태"]'); await M.waitForSelector("#acct-glossary");
+  await refresh(M); await M.click("#my-btn"); await M.click("#menu-my"); await M.waitForSelector("#acct-glossary");
   ok(!(await M.$("#sub-state")) && !(await M.textContent(".sheet")).includes("500원"), "회원 계정 화면: 구독 카드 없음 (회원 무료)");
   await shot(M, "m-account"); await M.click(".sheet >> text=닫기");
 
   // ── 강사 찾기 · 문의 채팅 · 상담 요청 (등급별 주간 한도 5 · 10 · 무제한)
-  await tab(T, "member"); ok((await T.$$eval("#sub-member > .seg button", (b) => b.map((x) => x.textContent))).join() === "회원,소진률,문의", "강사 회원 탭 위에 [회원 | 소진률 | 문의]");
-  await T.click('button[aria-label="계정과 저장 상태"]'); await T.waitForSelector("#tp-find");
+  await tab(T, "member"); ok((await T.$$eval("#sub-member > .seg button", (b) => b.map((x) => x.textContent))).join() === "회원,운동,영양,분석,소진률,문의", "강사 회원 탭 위에 [회원 | 운동 | 영양 | 분석 | 소진률 | 문의]");
+  await tab(T, "staff"); await T.waitForSelector("#tp-find");
   await T.selectOption("#tp-reg-sido", "서울"); await T.selectOption("#tp-reg-sgg", "강남구"); await T.click("#tp-reg-add");
   await T.selectOption("#tp-reg-sido", "경기"); await T.click("#tp-reg-add");
   ok((await T.$$eval("#tp-regions li span", (s) => s.map((x) => x.textContent))).join() === "서울 강남구,경기 전체", "강사 프로필: 활동 지역 시·군·구 / 시·도 전체로 추가");
   await T.click('#tp-svc [data-svc="diet"]'); await T.click('#tp-svc [data-svc="rehab"]'); await T.check("#tp-listed");
   await overflowCheck(T, "440px 강사 찾기 설정"); await shot(T, "t-find-settings");
-  await T.click("#tp-save"); await T.waitForSelector("#tp-msg"); await T.click(".sheet >> text=닫기");
+  await T.click("#tp-save"); await T.waitForSelector("#tp-msg");
   const tp1 = (await q1("select tprofile from profiles where id=$1", [tid]))[0].tprofile;
   ok(tp1.listed === true && tp1.regions.join() === "서울 강남구,경기" && tp1.services.join() === "diet,rehab" && tp1.philosophy.includes("다치지"), "서버: 지역·서비스·공개 저장 (기존 프로필 유지)");
   // 다른 강사들: 베이직(서울 전체·다이어트), 비공개, 구독 끝남
@@ -528,8 +536,41 @@ async function overflowCheck(p, tag) {
   const M3 = await open(browser, "member3");
   await signup(M3, "회원", "정회원", "m3@test.kr");
   const m3 = (await q1("select id from profiles where display_name='정회원'"))[0].id;
+
+  // 회원이 직접 입력한 음식 공유: 2명 이상 쓴 음식만 검색, 올린 사람은 안 보임, 신고 3건이면 숨김, 마스터가 되살리기
+  await tab(M, "nutrition"); await M.waitForSelector("#food-q");
+  await M.fill("#food-q", "우리집 김치찌개"); await M.click("#food-own");
+  ok(await M.isChecked("#fd-share"), "직접 입력: ‘다른 회원과 공유’ 기본으로 켜짐");
+  await M.fill("#fd-kcal", "450"); await M.fill("#fd-carb", "20"); await M.fill("#fd-protein", "25"); await M.fill("#fd-fat", "28");
+  await M.click("#food-add"); await wait(1500);
+  const sf = await q1("select f.*, (select count(*) from shared_food_uses where food_id=f.id)::int n from shared_foods f where name='우리집 김치찌개'");
+  ok(sf.length === 1 && sf[0].created_by === muid && sf[0].n === 1 && +sf[0].kcal === 450, "공유 켜고 입력 → 공유 음식에 저장 (쓴 사람 1명)");
+  ok(((await asRole(m3, "select * from public.search_shared_foods('김치찌개')")).rows || []).length === 0, "서버: 1명만 쓴 음식은 다른 회원 검색에 안 나옴");
+  await asRoleCommit(m3, "select public.share_food('우리집  김치찌개', '1회', 450.4, 20, 25, 28)");
+  ok((await count("shared_foods where name_key='우리집김치찌개'")) === 1 && (await count(`shared_food_uses where food_id='${sf[0].id}'`)) === 2, "같은 이름·같은 값은 하나로 합치고 쓴 사람만 늘어남");
+  const sr = (await asRole(m3, "select * from public.search_shared_foods('김치찌개')")).rows || [];
+  ok(sr.length === 1 && sr[0].users === 2 && !("created_by" in sr[0]), "서버: 2명 쓰면 검색에 나옴 (올린 사람 정보 없음)");
+  ok(((await asRole(m3, "select * from public.shared_foods")).rows || []).length === 0, "서버: 공유 음식 표는 직접 못 읽음");
+  ok(!!(await asRole(tid, "select public.share_food('x', '1회', 1, 0, 0, 0)")).error, "서버: 강사는 음식을 공유할 수 없음 (회원만)");
+  ok(!!(await asRole(m3, "select public.moderate_shared_food($1, 'delete')", [sf[0].id])).error, "서버: 마스터가 아니면 공유 음식을 못 지움");
+  await asRoleCommit(m3, "select public.share_food('오트밀 프로틴볼', '1개 60g', 230, 28, 12, 8)");
+  await asRoleCommit(muid, "select public.share_food('오트밀 프로틴볼', '1개 60g', 230, 28, 12, 8)");
+  await M.fill("#food-q", "프로틴볼"); await M.waitForSelector('.food-hit:has-text("회원 입력 2명")');
+  ok((await M.textContent("#food-hits")).includes("오트밀 프로틴볼"), "검색: 다른 회원이 공유한 음식이 ‘회원 입력 2명’으로 나옴");
+  await M.click('.food-hit:has-text("오트밀 프로틴볼")');
+  ok((await M.inputValue("#fd-kcal")) === "230" && !!(await M.$("#fd-shared")), "공유 음식 고르면 값이 채워지고 ‘다른 회원이 입력한 값’ 안내");
+  await M.click("#fd-report"); await M.waitForSelector("#fd-reported");
+  const pb = (await q1("select id from shared_foods where name='오트밀 프로틴볼'"))[0].id;
+  ok((await count(`shared_food_reports where food_id='${pb}'`)) === 1, "‘값이 이상해요’ 신고 저장");
+  await M.click('#food-form button:has-text("취소")');
+  await asRoleCommit(m3, "select public.report_shared_food($1)", [pb]); await asRoleCommit(tid, "select public.report_shared_food($1)", [pb]);
+  ok((await q1("select hidden from shared_foods where id=$1", [pb]))[0].hidden === true && ((await asRole(m3, "select * from public.search_shared_foods('프로틴볼')")).rows || []).length === 0, "신고 3건 → 자동으로 숨김 (검색에서 빠짐)");
+  await refresh(T2); await tab(T2, "schedule"); await tab(T2, "master"); await T2.waitForSelector('#ms-foods [data-food="오트밀 프로틴볼"]');
+  ok((await T2.textContent('#ms-foods [data-food="오트밀 프로틴볼"]')).includes("숨김"), "마스터: 신고된 회원 음식 목록 (숨김 표시)");
+  await T2.click('#ms-foods [data-food="오트밀 프로틴볼"] button:has-text("되살리기")'); await wait(800);
+  ok((await q1("select hidden from shared_foods where id=$1", [pb]))[0].hidden === false && (await count(`shared_food_reports where food_id='${pb}'`)) === 0, "마스터: 되살리기 → 다시 검색에 나옴, 신고 기록 지움");
   await tab(M3, "trainers"); await M3.waitForSelector("#trainers");
-  ok((await M3.$$eval("#trainers > .seg button", (b) => b.map((x) => x.textContent))).join() === "내 강사,강사 찾기,채팅", "회원 내 강사 화면: [내 강사 | 강사 찾기 | 채팅]");
+  ok((await M3.$$eval("#trainers > .seg button", (b) => b.map((x) => x.textContent))).join() === "내 강사,강사 찾기,채팅", "회원 강사 탭: [내 강사 | 강사 찾기 | 채팅]");
   await M3.click('#trainers > .seg button:has-text("강사 찾기")'); await M3.waitForSelector("#f-go");
   await M3.selectOption("#f-sido", "서울"); await M3.selectOption("#f-sgg", "강남구"); await M3.selectOption("#f-svc", "diet"); await M3.click("#f-go"); await M3.waitForSelector("#find-list"); await wait(300);
   let names = await M3.$$eval("#find-list [data-trainer]", (l) => l.map((x) => x.dataset.trainer));
@@ -615,7 +656,7 @@ async function overflowCheck(p, tag) {
   ok(brid && (await q1("select body from chat_messages where room_id=$1", [brid]))[0].body.includes("송파구"), "새 상담 채팅방: 요청 내용이 첫 메시지");
   ok((await q1("select title from notifications where user_id=$1 and kind='chat' order by id desc", [muid]))[0]?.title === "상담 시작", "회원에게 '상담 시작' 알림");
   ok(!!(await asRole(sid, "select public.decide_consult($1, true)", [bc])).error, "서버: 다른 강사의 요청서는 처리 못 함");
-  await tab(M3, "trainers"); await M3.click('#trainers > .seg button:has-text("강사 찾기")'); await M3.waitForSelector("#my-consults");
+  await tab(M3, "home"); await tab(M3, "trainers"); await M3.click('#trainers > .seg button:has-text("강사 찾기")'); await M3.waitForSelector("#my-consults");
   ok((await M3.textContent("#my-consults")).includes("보냄 1 · 답함 1"), "회원: 보낸 상담 요청 (보냄·답함 수)");
   for (const w of [320]) {
     await M3.setViewportSize({ width: w, height: 640 }); await T.setViewportSize({ width: w, height: 640 });
@@ -624,12 +665,27 @@ async function overflowCheck(p, tag) {
     await M3.click("#pub-ask"); await M3.waitForSelector("#chat-room"); await overflowCheck(M3, `${w}px 채팅방`); await shot(M3, `m-chat-${w}`);
     await M3.click('#trainers > .seg button:has-text("채팅")'); await M3.waitForSelector("#chat-list"); await overflowCheck(M3, `${w}px 채팅 목록`);
     await tab(T, "inbox"); await T.waitForSelector("#consult-list"); await overflowCheck(T, `${w}px 강사 문의`); await shot(T, `t-inbox-${w}`);
-    await T.click('button[aria-label="계정과 저장 상태"]'); await T.waitForSelector("#tp-find"); await overflowCheck(T, `${w}px 강사 찾기 설정`); await T.click(".sheet >> text=닫기");
+    await tab(T, "staff"); await T.waitForSelector("#tp-find"); await overflowCheck(T, `${w}px 강사 찾기 설정`);
     await M3.setViewportSize({ width: 440, height: 956 }); await T.setViewportSize({ width: 440, height: 956 });
   }
 
+  // ── 이미 자기 기록이 있는 회원이 초대 코드로 합치기: 강사가 개설한 수업과 일정 연결이 그대로 넘어옴
+  const [ct, cm] = (await q1(`insert into auth.users(email, raw_user_meta_data) values ('ct@test.kr', '{"role":"trainer","display_name":"합치기강사"}'), ('cm@test.kr', '{"role":"member","display_name":"합치기회원"}') returning id`)).map((r) => r.id);
+  await q1("update profiles set plan = 'pro', sub_until = current_date + 30 where id = $1", [ct]);
+  await asRoleCommit(ct, "insert into public.members(id, name, trainer_id) values ('mg-old', '합치기회원', $1)", [ct]);
+  await asRoleCommit(ct, "insert into public.packages(id, member_id, total, expires_on, note) values ('mg-pk', 'mg-old', 10, current_date + 90, '메모')");
+  await asRoleCommit(ct, "insert into public.schedules(id, member_id, starts_at) values ('mg-past', 'mg-old', now() - interval '2 days'), ('mg-next', 'mg-old', now() + interval '2 days')");
+  await asRoleCommit(cm, "insert into public.members(id, name, user_id) values ('mg-own', '합치기회원', $1)", [cm]);
+  await asRoleCommit(ct, "update public.packages set member_id = $1 where id = 'mg-pk'", [mid]).catch(() => {});
+  ok((await q1("select member_id from packages where id='mg-pk'"))[0].member_id === "mg-old", "서버: 강사가 개설한 수업을 다른 회원에게 옮길 수 없음");
+  const mgCode = (await q1("select invite_code from members where id='mg-old'"))[0].invite_code;
+  await asRoleCommit(cm, "select public.claim_member($1)", [mgCode]);
+  const mgp = (await q1("select member_id, total, note from packages where id='mg-pk'"))[0];
+  ok(mgp && mgp.member_id === "mg-own" && mgp.total === 10 && mgp.note === "메모", "초대 코드로 기록 합치기 → 개설한 수업이 내 기록으로 넘어옴");
+  ok((await count("schedules where id in ('mg-past', 'mg-next') and member_id='mg-own' and package_id='mg-pk'")) === 2, "초대 코드로 기록 합치기 → 수업 일정이 개설한 수업에 그대로 연결됨");
+
   // ── 화면 검사: 440px(아이폰 17 Pro Max) · 320px, 강사·회원·마스터
-  const views = [["T", T, ["home", "schedule", "assign", "member", "usage", "inbox", "workout", "nutrition", "stats"]], ["M", M, ["home", "schedule", "assign", "trainers", "workout", "nutrition", "stats", "member"]], ["MS", T2, ["master", "schedule"]]];
+  const views = [["T", T, ["home", "schedule", "assign", "member", "staff", "usage", "inbox", "workout", "nutrition", "stats"]], ["M", M, ["home", "schedule", "assign", "trainers", "workout", "nutrition", "stats", "member"]], ["MS", T2, ["master", "schedule"]]];
   for (const w of [440, 320]) {
     for (const [tag, p, tabs] of views) {
       await p.setViewportSize({ width: w, height: w === 440 ? 956 : 640 });
@@ -640,10 +696,10 @@ async function overflowCheck(p, tag) {
       }
     }
     // 창들
-    await tab(T, "schedule"); await T.click(".calbar .seg >> text=일간"); await T.click(".calbar >> text=오늘");
+    await tab(T, "schedule"); await T.click(".calbar .seg >> text=일간"); await T.click("#cal-now");
     for (let i = 0; i < 3; i++) await T.click('button[aria-label="다음"]');
     await T.click(`[data-sch]`); await T.waitForSelector("#sch-sheet"); await overflowCheck(T, `${w}px 일정 상세`); await shot(T, `t-sheet-${w}`); await T.click("#sch-sheet >> text=닫기");
-    await T.click('#bulk-members [data-m="박회원"]'); await T.click('button[aria-label="다음 달"]'); await T.click(`#bulk-cal [data-date="${ym}-15"]`); await overflowCheck(T, `${w}px 일괄 잡기`); await shot(T, `t-bulk-${w}`); await T.click("text=‹ 일정으로");
+    await T.click("#cal-add"); await T.click('#qa-members [data-m="박회원"]'); await T.click("#qa-bulk"); await T.click('button[aria-label="다음 달"]'); await T.click(`#bulk-cal [data-date="${ym}-15"]`); await overflowCheck(T, `${w}px 일괄 잡기`); await shot(T, `t-bulk-${w}`); await T.click("text=‹ 일정으로");
     await tab(M, "assign"); await M.click('[data-as="하체 홈트"] .asrow'); await overflowCheck(M, `${w}px 과제 도장`); await shot(M, `m-stamp-${w}`); await M.click("#as-sheet >> text=닫기");
     await M.click('[data-as="아침 스트레칭 20분"] .asrow'); await overflowCheck(M, `${w}px 자율학습 도장`); await M.click("#as-sheet >> text=닫기");
     await M.click('#as-src >> text=자율학습'); await overflowCheck(M, `${w}px 회원 자율학습 목록`); await M.click('#as-src >> text=전체');

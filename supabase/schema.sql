@@ -22,7 +22,7 @@ create table if not exists public.profiles (
   sub_until date,                                 -- 강사 구독 만료일 (결제 연동 전에는 마스터가 지정). 회원은 무료라 쓰지 않음
   created_at timestamptz not null default now()
 );
--- 강사 구독 등급 (2026-11-26): basic 9,000원 회원 15명 / standard 15,000원 30명 / pro 23,800원 무제한. 회원은 무료
+-- 강사 구독 등급 (2026-11-26, 요금 2027-01-01): basic 4,500원 회원 15명 / standard 7,500원 30명 / pro 11,900원 무제한. 회원은 무료
 alter table public.profiles add column if not exists plan text;
 do $$ declare c text; begin
   for c in select conname from pg_constraint where conrelid = 'public.profiles'::regclass and contype = 'c' and pg_get_constraintdef(oid) like '%plan%' loop
@@ -271,6 +271,8 @@ create table if not exists public.meals (
   updated_at timestamptz not null default now(),
   created_at timestamptz not null default now()
 );
+-- 당류 g (선택, 모르면 비어 있음. 탄수화물에 포함된 양)
+alter table public.meals add column if not exists sugar numeric check (sugar >= 0 and sugar <= 2000);
 create index if not exists meals_member_idx on public.meals(member_id, date);
 drop trigger if exists meals_stamp on public.meals;
 create trigger meals_stamp before insert or update on public.meals for each row execute function public.record_stamp();
@@ -557,6 +559,415 @@ insert into public.exercises (id, name, category, muscles, muscles2, equipment) 
   ('pi_swanbarrel', '스완 (바렐)', 'pilates', '{back}', '{glutes}', '바렐'),
   ('pi_sidestretch', '사이드 스트레치', 'pilates', '{abs}', '{}', '바렐')
 on conflict (id) do nothing;
+insert into public.exercises (id, name, category, muscles, muscles2, equipment) values
+  ('p001', '풋워크 V 포지션', 'pilates', '{quads,glutes}', '{calves,adductors}', '리포머'),
+  ('p002', '풋워크 발끝 (토즈)', 'pilates', '{quads,glutes}', '{calves}', '리포머'),
+  ('p003', '풋워크 발 아치 (프리헨사일)', 'pilates', '{quads,glutes}', '{hamstrings,calves}', '리포머'),
+  ('p004', '풋워크 발뒤꿈치 (힐즈)', 'pilates', '{glutes,hamstrings}', '{quads}', '리포머'),
+  ('p005', '풋워크 와이드 (세컨드 포지션)', 'pilates', '{quads,glutes}', '{adductors}', '리포머'),
+  ('p006', '풋워크 텐던 스트레치', 'pilates', '{calves}', '{quads}', '리포머'),
+  ('p007', '싱글 레그 풋워크 토즈', 'pilates', '{quads,glutes}', '{calves,abs}', '리포머'),
+  ('p008', '싱글 레그 풋워크 힐', 'pilates', '{glutes,hamstrings}', '{quads,abs}', '리포머'),
+  ('p009', '러닝 (리포머)', 'pilates', '{calves}', '{quads,hamstrings}', '리포머'),
+  ('p010', '리포머 브릿지', 'pilates', '{glutes,hamstrings}', '{abs}', '리포머'),
+  ('p011', '싱글 레그 리포머 브릿지', 'pilates', '{glutes,hamstrings}', '{abs}', '리포머'),
+  ('p012', '스트랩 브릿지', 'pilates', '{hamstrings,glutes}', '{abs}', '리포머'),
+  ('p013', '스트랩 프로그', 'pilates', '{adductors,glutes}', '{quads,abs}', '리포머'),
+  ('p014', '스트랩 레그 서클', 'pilates', '{adductors,glutes}', '{hamstrings,abs}', '리포머'),
+  ('p015', '스트랩 오프닝', 'pilates', '{adductors}', '{glutes,abs}', '리포머'),
+  ('p016', '스트랩 레그 로워', 'pilates', '{abs}', '{hamstrings,adductors}', '리포머'),
+  ('p017', '스트랩 클램', 'pilates', '{glutes}', '{}', '리포머'),
+  ('p018', '사이드 라잉 풋워크', 'pilates', '{glutes,quads}', '{hamstrings}', '리포머'),
+  ('p019', '사이드 라잉 레그 리프트 (리포머)', 'pilates', '{glutes}', '{abs}', '리포머'),
+  ('p020', '사이드 라잉 레그 서클 (리포머)', 'pilates', '{glutes}', '{adductors,abs}', '리포머'),
+  ('p021', '엎드려 풋워크', 'pilates', '{glutes,quads}', '{hamstrings}', '리포머'),
+  ('p022', '엎드려 힙 익스텐션', 'pilates', '{glutes,hamstrings}', '{back}', '리포머'),
+  ('p023', '햄스트링 컬 (리포머)', 'pilates', '{hamstrings}', '{glutes}', '리포머'),
+  ('p024', '스트랩 헌드레드', 'pilates', '{abs}', '{shoulders}', '리포머'),
+  ('p025', '코디네이션', 'pilates', '{abs}', '{triceps,adductors}', '리포머'),
+  ('p026', '스트랩 앱 컬', 'pilates', '{abs}', '{}', '리포머'),
+  ('p027', '스트랩 오블리크', 'pilates', '{abs}', '{shoulders}', '리포머'),
+  ('p028', '숏 스파인', 'pilates', '{abs,hamstrings}', '{glutes}', '리포머'),
+  ('p029', '롱 스파인', 'pilates', '{abs,hamstrings}', '{glutes,back}', '리포머'),
+  ('p030', '오버헤드 (리포머)', 'pilates', '{abs}', '{shoulders,back}', '리포머'),
+  ('p031', '숏박스 라운드 백', 'pilates', '{abs}', '{}', '리포머'),
+  ('p032', '숏박스 플랫 백', 'pilates', '{abs,back}', '{}', '리포머'),
+  ('p033', '숏박스 사이드', 'pilates', '{abs}', '{back}', '리포머'),
+  ('p034', '숏박스 트위스트', 'pilates', '{abs}', '{back}', '리포머'),
+  ('p035', '숏박스 어라운드 더 월드', 'pilates', '{abs}', '{back}', '리포머'),
+  ('p036', '숏박스 트리', 'pilates', '{abs}', '{hamstrings,quads}', '리포머'),
+  ('p037', '클라임 어 트리', 'pilates', '{abs}', '{hamstrings}', '리포머'),
+  ('p038', '숏박스 오블리크 컬', 'pilates', '{abs}', '{}', '리포머'),
+  ('p039', '숏박스 매직 서클', 'pilates', '{abs}', '{chest,shoulders}', '리포머'),
+  ('p040', '스토막 마사지 라운드', 'pilates', '{abs,quads}', '{glutes,calves}', '리포머'),
+  ('p041', '스토막 마사지 핸즈 백', 'pilates', '{quads,back}', '{abs,glutes}', '리포머'),
+  ('p042', '니 스트레치 라운드 백', 'pilates', '{abs,quads}', '{glutes,shoulders}', '리포머'),
+  ('p043', '니 스트레치 플랫 백', 'pilates', '{glutes,quads}', '{abs,back}', '리포머'),
+  ('p044', '니 스트레치 니즈 오프', 'pilates', '{abs,quads}', '{shoulders,glutes}', '리포머'),
+  ('p045', '백스트로크', 'pilates', '{abs}', '{triceps,shoulders}', '리포머'),
+  ('p046', '티저 (롱박스)', 'pilates', '{abs}', '{quads,shoulders}', '리포머'),
+  ('p047', '스완 (롱박스)', 'pilates', '{back}', '{glutes,hamstrings}', '리포머'),
+  ('p048', '롱박스 백 익스텐션', 'pilates', '{back}', '{glutes}', '리포머'),
+  ('p049', '풀링 스트랩', 'pilates', '{back}', '{shoulders,triceps}', '리포머'),
+  ('p050', 'T 풀', 'pilates', '{back,shoulders}', '{triceps}', '리포머'),
+  ('p051', '그래스호퍼', 'pilates', '{back,glutes}', '{hamstrings}', '리포머'),
+  ('p052', '호스백 (리포머)', 'pilates', '{adductors,abs}', '{glutes,shoulders}', '리포머'),
+  ('p053', '엎드려 바이셉스', 'pilates', '{biceps}', '{back}', '리포머'),
+  ('p054', '엎드려 트라이셉스', 'pilates', '{triceps}', '{back}', '리포머'),
+  ('p055', '누워서 암 프레스', 'pilates', '{back}', '{triceps,abs}', '리포머'),
+  ('p056', '누워서 암 서클', 'pilates', '{back,shoulders}', '{chest}', '리포머'),
+  ('p057', '누워서 트라이셉스', 'pilates', '{triceps}', '{}', '리포머'),
+  ('p058', '앉아서 암 풀', 'pilates', '{back}', '{shoulders}', '리포머'),
+  ('p059', '앉아서 바이셉스', 'pilates', '{biceps}', '{forearms}', '리포머'),
+  ('p060', '앉아서 트라이셉스', 'pilates', '{triceps}', '{}', '리포머'),
+  ('p061', '앉아서 체스트 익스팬션', 'pilates', '{back}', '{shoulders,triceps}', '리포머'),
+  ('p062', '앉아서 암 오프닝', 'pilates', '{back,shoulders}', '{}', '리포머'),
+  ('p063', '앉아서 스파인 트위스트 (리포머)', 'pilates', '{abs}', '{back}', '리포머'),
+  ('p064', '로잉 백 (인투 스터넘)', 'pilates', '{abs,back}', '{biceps,shoulders}', '리포머'),
+  ('p065', '로잉 프론트 (프롬 체스트)', 'pilates', '{shoulders}', '{triceps,abs}', '리포머'),
+  ('p066', '허그 어 트리', 'pilates', '{chest}', '{shoulders,biceps}', '리포머'),
+  ('p067', '앉아서 설루트', 'pilates', '{shoulders}', '{triceps}', '리포머'),
+  ('p068', '무릎 꿇고 체스트 익스팬션', 'pilates', '{back}', '{triceps,abs}', '리포머'),
+  ('p069', '무릎 꿇고 허그', 'pilates', '{chest}', '{shoulders,abs}', '리포머'),
+  ('p070', '무릎 꿇고 바이셉스', 'pilates', '{biceps}', '{abs}', '리포머'),
+  ('p071', '무릎 꿇고 트라이셉스', 'pilates', '{triceps}', '{abs}', '리포머'),
+  ('p072', '무릎 꿇고 암 서클', 'pilates', '{shoulders}', '{chest,abs}', '리포머'),
+  ('p073', '무릎 꿇고 트위스트', 'pilates', '{abs}', '{back}', '리포머'),
+  ('p074', '무릎 꿇고 사이드 벤드', 'pilates', '{abs}', '{back}', '리포머'),
+  ('p075', '싸이 스트레치 (리포머)', 'pilates', '{quads}', '{glutes,abs}', '리포머'),
+  ('p076', '다운 스트레치', 'pilates', '{back,shoulders}', '{abs,glutes}', '리포머'),
+  ('p077', '업 스트레치', 'pilates', '{abs,shoulders}', '{hamstrings}', '리포머'),
+  ('p078', '싱글 레그 엘리펀트', 'pilates', '{hamstrings,abs}', '{glutes,shoulders}', '리포머'),
+  ('p079', '캐리지 프론트 플랭크', 'pilates', '{abs}', '{shoulders}', '리포머'),
+  ('p080', '캐리지 사이드 플랭크', 'pilates', '{abs,shoulders}', '{glutes}', '리포머'),
+  ('p081', '리포머 마운틴 클라이머', 'pilates', '{abs}', '{quads,shoulders}', '리포머'),
+  ('p082', '컨트롤 푸시업', 'pilates', '{chest,triceps}', '{abs,shoulders}', '리포머'),
+  ('p083', '밸런스 컨트롤 오프', 'pilates', '{abs,shoulders}', '{glutes}', '리포머'),
+  ('p084', '스네이크 / 트위스트', 'pilates', '{abs,shoulders}', '{hamstrings}', '리포머'),
+  ('p085', '스타 (리포머)', 'pilates', '{abs,glutes}', '{shoulders}', '리포머'),
+  ('p086', '네발 자세 레그 익스텐션', 'pilates', '{glutes}', '{hamstrings,abs}', '리포머'),
+  ('p087', '캐리지 버드독', 'pilates', '{abs,glutes}', '{back,shoulders}', '리포머'),
+  ('p088', '캣 카멜 (리포머)', 'pilates', '{abs}', '{back}', '리포머'),
+  ('p089', '스탠딩 런지', 'pilates', '{glutes,quads}', '{hamstrings}', '리포머'),
+  ('p090', '박스 런지', 'pilates', '{glutes,quads}', '{hamstrings,abs}', '리포머'),
+  ('p091', '박스 스텝 업', 'pilates', '{quads,glutes}', '{calves}', '리포머'),
+  ('p092', '캐리지 스쿼트', 'pilates', '{quads,glutes}', '{hamstrings}', '리포머'),
+  ('p093', '사이드 스플릿', 'pilates', '{adductors,glutes}', '{quads}', '리포머'),
+  ('p094', '사이드 스플릿 스쿼트', 'pilates', '{quads,glutes}', '{adductors}', '리포머'),
+  ('p095', '프론트 스플릿', 'pilates', '{glutes,quads}', '{hamstrings,adductors}', '리포머'),
+  ('p096', '러시안 스플릿', 'pilates', '{quads,glutes}', '{hamstrings,adductors}', '리포머'),
+  ('p097', '스탠딩 레그 풀', 'pilates', '{glutes,hamstrings}', '{abs}', '리포머'),
+  ('p098', '스탠딩 내전근', 'pilates', '{adductors}', '{abs}', '리포머'),
+  ('p099', '스탠딩 외전근', 'pilates', '{glutes}', '{abs}', '리포머'),
+  ('p100', '스탠딩 암 풀', 'pilates', '{back}', '{shoulders,abs}', '리포머'),
+  ('p101', '스탠딩 로테이션', 'pilates', '{abs}', '{shoulders}', '리포머'),
+  ('p102', '머메이드 (리포머)', 'pilates', '{abs}', '{back,shoulders}', '리포머'),
+  ('p103', '트위스트 머메이드', 'pilates', '{abs}', '{back,shoulders}', '리포머'),
+  ('p104', '바 햄스트링 스트레치', 'pilates', '{hamstrings}', '{}', '리포머'),
+  ('p105', '바 종아리 스트레치', 'pilates', '{calves}', '{}', '리포머'),
+  ('p106', '고관절 굴곡근 스트레치', 'pilates', '{quads}', '{glutes}', '리포머'),
+  ('p107', '스트랩 가슴 스트레치', 'pilates', '{chest}', '{shoulders}', '리포머'),
+  ('p108', '소프트 랜딩 (점프보드)', 'pilates', '{quads,glutes}', '{calves}', '리포머'),
+  ('p109', '패럴렐 점프 (점프보드)', 'pilates', '{quads,glutes}', '{calves,abs}', '리포머'),
+  ('p110', 'V 포지션 점프 (점프보드)', 'pilates', '{adductors,glutes}', '{calves,abs}', '리포머'),
+  ('p111', '세컨드 포지션 점프 (점프보드)', 'pilates', '{adductors,glutes}', '{quads}', '리포머'),
+  ('p112', '러닝 점프 (점프보드)', 'pilates', '{quads,glutes}', '{calves}', '리포머'),
+  ('p113', '싱글 레그 점프 (점프보드)', 'pilates', '{glutes,quads}', '{calves}', '리포머'),
+  ('p114', '턱 점프 (점프보드)', 'pilates', '{quads,glutes}', '{abs}', '리포머'),
+  ('p115', '시저 점프 (점프보드)', 'pilates', '{quads,hamstrings}', '{abs}', '리포머'),
+  ('p116', '사이드 라잉 점프 (점프보드)', 'pilates', '{glutes,quads}', '{abs}', '리포머'),
+  ('p117', '힐 점프 (점프보드)', 'pilates', '{hamstrings,glutes}', '{abs}', '리포머'),
+  ('p118', '스키 점프 (점프보드)', 'pilates', '{abs,adductors}', '{glutes}', '리포머'),
+  ('p119', '포인트 점프 (점프보드)', 'pilates', '{calves,quads}', '{glutes}', '리포머'),
+  ('p120', '브리딩', 'pilates', '{abs}', '{}', '캐딜락'),
+  ('p121', '롤링 인/아웃', 'pilates', '{abs}', '{back}', '캐딜락'),
+  ('p122', '롤링 스토막 마사지', 'pilates', '{abs,quads}', '{glutes}', '캐딜락'),
+  ('p123', '숄더 롤다운', 'pilates', '{abs}', '{back}', '캐딜락'),
+  ('p124', '타워', 'pilates', '{abs,hamstrings}', '{glutes,back}', '캐딜락'),
+  ('p125', '몽키', 'pilates', '{hamstrings}', '{abs,back}', '캐딜락'),
+  ('p126', '티저 (캐딜락)', 'pilates', '{abs}', '{back,adductors}', '캐딜락'),
+  ('p127', '스완 (캐딜락)', 'pilates', '{back}', '{glutes,hamstrings}', '캐딜락'),
+  ('p128', '머메이드 (캐딜락)', 'pilates', '{abs}', '{back}', '캐딜락'),
+  ('p129', '시티드 푸시스루', 'pilates', '{back}', '{triceps,abs}', '캐딜락'),
+  ('p130', '리버스 푸시스루', 'pilates', '{back}', '{triceps,abs}', '캐딜락'),
+  ('p131', '체스트 익스팬션 (캐딜락)', 'pilates', '{back}', '{shoulders,triceps}', '캐딜락'),
+  ('p132', '싸이 스트레치 (캐딜락)', 'pilates', '{quads}', '{glutes,abs}', '캐딜락'),
+  ('p133', '서서 스쿼트 (바)', 'pilates', '{quads,glutes}', '{hamstrings}', '캐딜락'),
+  ('p134', '집업', 'pilates', '{shoulders}', '{back,biceps}', '캐딜락'),
+  ('p135', '레그 스트레치 프론트 (캐딜락)', 'pilates', '{hamstrings}', '{glutes,abs}', '캐딜락'),
+  ('p136', '레그 스프링 서클', 'pilates', '{adductors,glutes}', '{hamstrings,abs}', '캐딜락'),
+  ('p137', '레그 스프링 워킹', 'pilates', '{hamstrings,glutes}', '{abs}', '캐딜락'),
+  ('p138', '레그 스프링 프로그', 'pilates', '{adductors,glutes}', '{quads,abs}', '캐딜락'),
+  ('p139', '레그 스프링 비트', 'pilates', '{adductors,glutes}', '{abs}', '캐딜락'),
+  ('p140', '레그 스프링 바이시클', 'pilates', '{hamstrings,glutes}', '{quads,abs}', '캐딜락'),
+  ('p141', '레그 스프링 매지션', 'pilates', '{glutes,hamstrings}', '{adductors,abs}', '캐딜락'),
+  ('p142', '레그 스프링 에어플레인', 'pilates', '{glutes,hamstrings}', '{abs,back}', '캐딜락'),
+  ('p143', '사이드 레그 스프링 전방/후방', 'pilates', '{glutes}', '{hamstrings,abs}', '캐딜락'),
+  ('p144', '사이드 레그 스프링 서클', 'pilates', '{glutes}', '{adductors,abs}', '캐딜락'),
+  ('p145', '암 스프링 프레스 다운', 'pilates', '{back}', '{triceps,abs}', '캐딜락'),
+  ('p146', '암 스프링 서클', 'pilates', '{shoulders,back}', '{abs}', '캐딜락'),
+  ('p147', '암 스프링 플라잉 이글', 'pilates', '{back,shoulders}', '{}', '캐딜락'),
+  ('p148', '암 스프링 삼두근', 'pilates', '{triceps}', '{shoulders}', '캐딜락'),
+  ('p149', '하프 행잉', 'pilates', '{back}', '{glutes,hamstrings}', '캐딜락'),
+  ('p150', '행잉 스프레드 이글', 'pilates', '{back}', '{glutes,shoulders}', '캐딜락'),
+  ('p151', '행잉 풀업 (트위스트)', 'pilates', '{back,biceps}', '{abs}', '캐딜락'),
+  ('p152', '플라잉 스쿼럴', 'pilates', '{back,shoulders}', '{glutes}', '캐딜락'),
+  ('p153', '몽키 온 어 스틱', 'pilates', '{back}', '{abs,shoulders}', '캐딜락'),
+  ('p154', '푸시 다운 (체어)', 'pilates', '{abs}', '{triceps,shoulders}', '체어'),
+  ('p155', '펌핑 (워셔우먼)', 'pilates', '{abs}', '{hamstrings,shoulders}', '체어'),
+  ('p156', '프로그 (체어)', 'pilates', '{quads,glutes}', '{adductors}', '체어'),
+  ('p157', '스파인 스트레치 포워드 (체어)', 'pilates', '{abs}', '{back}', '체어'),
+  ('p158', '머메이드 (체어)', 'pilates', '{abs}', '{back,shoulders}', '체어'),
+  ('p159', '마운틴 클라임 (체어)', 'pilates', '{quads,glutes}', '{hamstrings,calves}', '체어'),
+  ('p160', '풀업 (체어)', 'pilates', '{abs,shoulders}', '{triceps}', '체어'),
+  ('p161', '고잉 업 프론트', 'pilates', '{quads,glutes}', '{calves,abs}', '체어'),
+  ('p162', '플라잉 이글 (체어)', 'pilates', '{back}', '{shoulders,glutes}', '체어'),
+  ('p163', '스타 (체어)', 'pilates', '{abs,shoulders}', '{glutes}', '체어'),
+  ('p164', '레그 스트레치 프론트 (바렐)', 'pilates', '{hamstrings}', '{glutes}', '바렐'),
+  ('p165', '레그 스트레치 사이드 (바렐)', 'pilates', '{adductors}', '{abs}', '바렐'),
+  ('p166', '레그 스트레치 백 (바렐)', 'pilates', '{quads}', '{glutes}', '바렐'),
+  ('p167', '숏박스 라운드 (바렐)', 'pilates', '{abs}', '{}', '바렐'),
+  ('p168', '숏박스 트위스트 (바렐)', 'pilates', '{abs}', '{back}', '바렐'),
+  ('p169', '숏박스 어라운드 더 월드 (바렐)', 'pilates', '{abs}', '{back}', '바렐'),
+  ('p170', '스파인 스트레치 (바렐)', 'pilates', '{back}', '{chest}', '바렐'),
+  ('p171', '사이드 싯업 (바렐)', 'pilates', '{abs}', '{back}', '바렐'),
+  ('p172', '호스백 (바렐)', 'pilates', '{adductors,abs}', '{back}', '바렐'),
+  ('p173', '백벤드 (바렐)', 'pilates', '{back}', '{glutes,shoulders}', '바렐'),
+  ('p174', '백 워크오버', 'pilates', '{back,shoulders}', '{glutes,abs}', '바렐'),
+  ('p175', '핸드스탠드 (바렐)', 'pilates', '{shoulders}', '{triceps,abs}', '바렐'),
+  ('p176', '점핑 오프 더 스토막', 'pilates', '{back,glutes}', '{hamstrings}', '바렐'),
+  ('p177', '흉곽 호흡', 'pilates', '{abs}', '{}', '매트'),
+  ('p178', '펠빅 틸트', 'pilates', '{abs}', '{glutes}', '매트'),
+  ('p179', '힐 슬라이드', 'pilates', '{abs}', '{hamstrings}', '매트'),
+  ('p180', '테이블탑', 'pilates', '{abs}', '{quads}', '매트'),
+  ('p181', '니 오프닝', 'pilates', '{abs}', '{adductors}', '매트'),
+  ('p182', '발끝 터치', 'pilates', '{abs}', '{}', '매트'),
+  ('p183', '데드버그 (매트)', 'pilates', '{abs}', '{}', '매트'),
+  ('p184', '조절된 마칭', 'pilates', '{abs}', '{quads}', '매트'),
+  ('p185', '체스트 리프트', 'pilates', '{abs}', '{}', '매트'),
+  ('p186', '체스트 리프트 회전', 'pilates', '{abs}', '{}', '매트'),
+  ('p187', '펠빅 컬', 'pilates', '{glutes,hamstrings}', '{abs}', '매트'),
+  ('p188', '브릿지 마칭', 'pilates', '{glutes}', '{hamstrings,abs}', '매트'),
+  ('p189', '브릿지 외전', 'pilates', '{glutes}', '{hamstrings,adductors}', '매트'),
+  ('p190', '브릿지 발뒤꿈치 들기', 'pilates', '{glutes,calves}', '{hamstrings}', '매트'),
+  ('p191', '싱글 레그 브릿지', 'pilates', '{glutes,hamstrings}', '{abs}', '매트'),
+  ('p192', '숄더 브릿지', 'pilates', '{glutes,hamstrings}', '{abs,back}', '매트'),
+  ('p193', '하이 브릿지', 'pilates', '{glutes,back}', '{shoulders,triceps}', '매트'),
+  ('p194', '싱글 레그 서클', 'pilates', '{abs}', '{adductors,glutes}', '매트'),
+  ('p195', '롤링 라이크 어 볼', 'pilates', '{abs}', '{}', '매트'),
+  ('p196', '싱글 레그 스트레치', 'pilates', '{abs}', '{quads}', '매트'),
+  ('p197', '더블 레그 스트레치', 'pilates', '{abs}', '{quads}', '매트'),
+  ('p198', '싱글 스트레이트 레그 스트레치', 'pilates', '{abs}', '{hamstrings}', '매트'),
+  ('p199', '더블 스트레이트 레그 스트레치', 'pilates', '{abs}', '{quads,adductors}', '매트'),
+  ('p200', '크리스 크로스', 'pilates', '{abs}', '{}', '매트'),
+  ('p201', '스파인 스트레치 포워드', 'pilates', '{abs}', '{hamstrings,back}', '매트'),
+  ('p202', '오픈 레그 로커', 'pilates', '{abs}', '{hamstrings}', '매트'),
+  ('p203', '코크스크루', 'pilates', '{abs}', '{adductors,glutes}', '매트'),
+  ('p204', '쏘우', 'pilates', '{abs}', '{hamstrings,back}', '매트'),
+  ('p205', '스핑크스 (베이비 스완)', 'pilates', '{back}', '{glutes}', '매트'),
+  ('p206', '스완 (매트)', 'pilates', '{back}', '{glutes,hamstrings}', '매트'),
+  ('p207', '스완 다이브', 'pilates', '{back,glutes}', '{hamstrings}', '매트'),
+  ('p208', '싱글 레그 킥', 'pilates', '{hamstrings}', '{glutes,back}', '매트'),
+  ('p209', '더블 레그 킥', 'pilates', '{hamstrings,back}', '{glutes}', '매트'),
+  ('p210', '넥 롤', 'pilates', '{back}', '{}', '매트'),
+  ('p211', '넥 풀', 'pilates', '{abs}', '{back,hamstrings}', '매트'),
+  ('p212', '시저스', 'pilates', '{abs}', '{hamstrings,quads}', '매트'),
+  ('p213', '바이시클 (매트)', 'pilates', '{abs}', '{hamstrings,quads}', '매트'),
+  ('p214', '스파인 트위스트', 'pilates', '{abs}', '{back}', '매트'),
+  ('p215', '롤오버', 'pilates', '{abs}', '{back,hamstrings}', '매트'),
+  ('p216', '잭나이프', 'pilates', '{abs}', '{back,glutes}', '매트'),
+  ('p217', '컨트롤 밸런스', 'pilates', '{abs}', '{glutes,hamstrings}', '매트'),
+  ('p218', '사이드 킥 전방/후방', 'pilates', '{glutes}', '{hamstrings,abs}', '매트'),
+  ('p219', '사이드 킥 업/다운', 'pilates', '{glutes}', '{adductors}', '매트'),
+  ('p220', '사이드 킥 서클', 'pilates', '{glutes}', '{adductors,abs}', '매트'),
+  ('p221', '사이드 킥 바이시클', 'pilates', '{glutes}', '{hamstrings,quads}', '매트'),
+  ('p222', '사이드 킥 허벅지 안쪽', 'pilates', '{adductors}', '{abs}', '매트'),
+  ('p223', '사이드 킥 핫 포테이토', 'pilates', '{glutes}', '{abs}', '매트'),
+  ('p224', '사이드 킥 닐링', 'pilates', '{glutes,abs}', '{shoulders}', '매트'),
+  ('p225', '티저', 'pilates', '{abs}', '{quads}', '매트'),
+  ('p226', '티저 트위스트', 'pilates', '{abs}', '{quads}', '매트'),
+  ('p227', '힙 서클 (힙 트위스트)', 'pilates', '{abs}', '{quads,shoulders}', '매트'),
+  ('p228', '스위밍', 'pilates', '{back,glutes}', '{hamstrings,shoulders}', '매트'),
+  ('p229', '레그 풀 프론트', 'pilates', '{abs,shoulders}', '{glutes}', '매트'),
+  ('p230', '레그 풀 백', 'pilates', '{glutes,triceps}', '{hamstrings,shoulders}', '매트'),
+  ('p231', '사이드 벤드', 'pilates', '{abs,shoulders}', '{back}', '매트'),
+  ('p232', '부메랑', 'pilates', '{abs}', '{back,triceps}', '매트'),
+  ('p233', '씰', 'pilates', '{abs}', '{}', '매트'),
+  ('p234', '크랩', 'pilates', '{abs}', '{}', '매트'),
+  ('p235', '로킹', 'pilates', '{back,glutes}', '{quads,chest}', '매트'),
+  ('p236', '필라테스 푸시업', 'pilates', '{chest,triceps}', '{abs,shoulders}', '매트'),
+  ('p237', '밸런스 포인트', 'pilates', '{abs}', '{quads}', '매트'),
+  ('p238', '앉아서 롤다운', 'pilates', '{abs}', '{back}', '매트'),
+  ('p239', '서서 롤다운', 'pilates', '{abs}', '{back,hamstrings}', '매트'),
+  ('p240', '캣 카우 (캣 스트레치)', 'pilates', '{back}', '{abs}', '매트'),
+  ('p241', '버드독 (매트)', 'pilates', '{abs,glutes}', '{back,shoulders}', '매트'),
+  ('p242', '클램 (클램쉘)', 'pilates', '{glutes}', '{}', '매트'),
+  ('p243', '사이드 레그 리프트', 'pilates', '{glutes}', '{abs}', '매트'),
+  ('p244', '네발 자세 둔근 킥', 'pilates', '{glutes}', '{hamstrings,abs}', '매트'),
+  ('p245', '백 익스텐션', 'pilates', '{back}', '{glutes}', '매트'),
+  ('p246', '흉추 신전 (T자 팔)', 'pilates', '{back}', '{shoulders}', '매트'),
+  ('p247', '엎드려 다리 들어올리기', 'pilates', '{glutes,hamstrings}', '{back}', '매트'),
+  ('p248', '프론트 플랭크', 'pilates', '{abs}', '{shoulders,glutes}', '매트'),
+  ('p249', '플랭크 다리 들어올리기', 'pilates', '{abs,glutes}', '{shoulders}', '매트'),
+  ('p250', '플랭크 어깨 탭', 'pilates', '{abs,shoulders}', '{}', '매트'),
+  ('p251', '플랭크 잭', 'pilates', '{abs}', '{shoulders,glutes}', '매트'),
+  ('p252', '사이드 플랭크 (매트)', 'pilates', '{abs}', '{glutes,shoulders}', '매트'),
+  ('p253', '사이드 플랭크 골반 딥', 'pilates', '{abs}', '{glutes,shoulders}', '매트'),
+  ('p254', '사이드 플랭크 스레드', 'pilates', '{abs}', '{shoulders,back}', '매트'),
+  ('p255', '스타 (매트)', 'pilates', '{abs,glutes}', '{shoulders}', '매트'),
+  ('p256', '스쿼트 (맨몸)', 'pilates', '{quads,glutes}', '{hamstrings}', '매트'),
+  ('p257', '카프 레이즈 (맨몸)', 'pilates', '{calves}', '{}', '매트'),
+  ('p258', '한 다리 균형', 'pilates', '{glutes}', '{calves,abs}', '매트'),
+  ('p259', '머메이드 (매트)', 'pilates', '{abs}', '{back}', '매트'),
+  ('p260', '스레드 더 니들', 'pilates', '{back}', '{shoulders}', '매트'),
+  ('p261', '오픈북 (가슴 열기)', 'pilates', '{back}', '{chest}', '매트'),
+  ('p262', '앉아서 흉추 회전', 'pilates', '{back,abs}', '{}', '매트'),
+  ('p263', '무릎 좌우로 넘기기', 'pilates', '{abs}', '{back}', '매트'),
+  ('p264', '휴식 자세 (차일드 포즈)', 'pilates', '{back}', '{}', '매트'),
+  ('p265', '누워서 햄스트링 스트레치', 'pilates', '{hamstrings}', '{}', '매트'),
+  ('p266', '누워서 팔 뻗기', 'pilates', '{shoulders}', '{abs}', '매트'),
+  ('p267', '서서 팔 돌리기', 'pilates', '{shoulders}', '{}', '매트'),
+  ('p268', '넥 스트레치', 'pilates', '{back}', '{}', '매트'),
+  ('p269', '발목 돌리기 / 펴고 당기기', 'pilates', '{calves}', '{}', '매트'),
+  ('p270', '벽 기대 앉기 (월 싯)', 'pilates', '{quads,glutes}', '{abs}', '매트'),
+  ('p271', '월 스쿼트', 'pilates', '{quads,glutes}', '{hamstrings}', '매트'),
+  ('p272', '월 스쿼트 점프', 'pilates', '{quads,glutes}', '{calves}', '매트'),
+  ('p273', '월 브릿지', 'pilates', '{glutes,hamstrings}', '{abs}', '매트'),
+  ('p274', '월 브릿지 마칭', 'pilates', '{glutes,hamstrings}', '{abs}', '매트'),
+  ('p275', '월 카프 레이즈', 'pilates', '{calves}', '{}', '매트'),
+  ('p276', '월 마칭', 'pilates', '{abs}', '{quads,glutes}', '매트'),
+  ('p277', '월 레그 서클', 'pilates', '{abs}', '{adductors,glutes}', '매트'),
+  ('p278', '월 다리 슬라이드', 'pilates', '{abs}', '{hamstrings}', '매트'),
+  ('p279', '월 헌드레드', 'pilates', '{abs}', '{}', '매트'),
+  ('p280', '월 롤다운', 'pilates', '{abs}', '{back,hamstrings}', '매트'),
+  ('p281', '월 엔젤', 'pilates', '{back,shoulders}', '{}', '매트'),
+  ('p282', '월 가슴 열기', 'pilates', '{chest}', '{shoulders}', '매트'),
+  ('p283', '월 푸시업', 'pilates', '{chest,triceps}', '{shoulders,abs}', '매트'),
+  ('p284', '월 마운틴 클라이머', 'pilates', '{abs}', '{shoulders,quads}', '매트'),
+  ('p285', '월 티저', 'pilates', '{abs}', '{quads}', '매트'),
+  ('p286', '월 시저스', 'pilates', '{abs}', '{hamstrings}', '매트'),
+  ('p287', '월 머메이드', 'pilates', '{abs}', '{back}', '매트'),
+  ('p288', '월 컨트롤 밸런스', 'pilates', '{abs}', '{glutes,hamstrings}', '매트'),
+  ('p289', '월 핸드스탠드', 'pilates', '{shoulders}', '{triceps,abs}', '매트'),
+  ('p290', '월 종아리 스트레치', 'pilates', '{calves}', '{}', '매트'),
+  ('p291', '매직 서클 암 프레스', 'pilates', '{chest}', '{shoulders,abs}', '소도구'),
+  ('p292', '매직 서클 체스트 프레스', 'pilates', '{chest}', '{shoulders,triceps}', '소도구'),
+  ('p293', '매직 서클 오버헤드 프레스', 'pilates', '{shoulders}', '{chest,abs}', '소도구'),
+  ('p294', '매직 서클 내전근', 'pilates', '{adductors}', '{abs}', '소도구'),
+  ('p295', '매직 서클 사이드 라잉 내전근', 'pilates', '{adductors}', '{glutes,abs}', '소도구'),
+  ('p296', '매직 서클 외전근', 'pilates', '{glutes}', '{abs}', '소도구'),
+  ('p297', '매직 서클 누워서 레그 프레스', 'pilates', '{adductors}', '{abs}', '소도구'),
+  ('p298', '매직 서클 스탠딩 스퀴즈', 'pilates', '{adductors}', '{glutes}', '소도구'),
+  ('p299', '매직 서클 스쿼트', 'pilates', '{quads,adductors}', '{glutes}', '소도구'),
+  ('p300', '매직 서클 브릿지', 'pilates', '{glutes,adductors}', '{hamstrings}', '소도구'),
+  ('p301', '매직 서클 싱글 레그 브릿지', 'pilates', '{glutes,hamstrings}', '{adductors}', '소도구'),
+  ('p302', '매직 서클 하이 브릿지', 'pilates', '{glutes,adductors}', '{back,shoulders}', '소도구'),
+  ('p303', '매직 서클 앱 컬', 'pilates', '{abs}', '{adductors}', '소도구'),
+  ('p304', '매직 서클 헌드레드', 'pilates', '{abs}', '{adductors}', '소도구'),
+  ('p305', '매직 서클 롤업', 'pilates', '{abs}', '{adductors}', '소도구'),
+  ('p306', '매직 서클 롤오버', 'pilates', '{abs}', '{adductors}', '소도구'),
+  ('p307', '매직 서클 티저', 'pilates', '{abs}', '{chest,shoulders}', '소도구'),
+  ('p308', '매직 서클 앉아서 트위스트', 'pilates', '{abs}', '{chest,back}', '소도구'),
+  ('p309', '매직 서클 머메이드 트위스트', 'pilates', '{abs}', '{chest,back}', '소도구'),
+  ('p310', '매직 서클 컨트롤 밸런스', 'pilates', '{abs}', '{adductors,glutes}', '소도구'),
+  ('p311', '미니볼 브릿지', 'pilates', '{glutes,adductors}', '{hamstrings}', '소도구'),
+  ('p312', '미니볼 앱 컬', 'pilates', '{abs}', '{}', '소도구'),
+  ('p313', '미니볼 앉아서 스퀴즈', 'pilates', '{adductors}', '{abs,back}', '소도구'),
+  ('p314', '미니볼 앉아서 트위스트', 'pilates', '{abs}', '{back}', '소도구'),
+  ('p315', '미니볼 테이블탑', 'pilates', '{abs}', '{quads}', '소도구'),
+  ('p316', '미니볼 헌드레드', 'pilates', '{abs}', '{adductors}', '소도구'),
+  ('p317', '미니볼 하프 롤백', 'pilates', '{abs}', '{}', '소도구'),
+  ('p318', '미니볼 스완 프렙', 'pilates', '{back}', '{glutes}', '소도구'),
+  ('p319', '미니볼 사이드 레그 리프트', 'pilates', '{glutes}', '{abs}', '소도구'),
+  ('p320', '짐볼 브릿지', 'pilates', '{hamstrings,glutes}', '{abs}', '소도구'),
+  ('p321', '짐볼 싱글 레그 브릿지', 'pilates', '{hamstrings,glutes}', '{abs}', '소도구'),
+  ('p322', '짐볼 헌드레드', 'pilates', '{abs}', '{glutes,hamstrings}', '소도구'),
+  ('p323', '짐볼 복부 컬', 'pilates', '{abs}', '{}', '소도구'),
+  ('p324', '짐볼 복사근 컬', 'pilates', '{abs}', '{}', '소도구'),
+  ('p325', '짐볼 롤다운', 'pilates', '{abs}', '{}', '소도구'),
+  ('p326', '짐볼 롤아웃', 'pilates', '{abs}', '{back,shoulders}', '소도구'),
+  ('p327', '짐볼 벽 스쿼트', 'pilates', '{quads,glutes}', '{hamstrings}', '소도구'),
+  ('p328', '짐볼 플랭크', 'pilates', '{abs}', '{shoulders,glutes}', '소도구'),
+  ('p329', '짐볼 플랭크 다리 들기', 'pilates', '{abs,glutes}', '{shoulders}', '소도구'),
+  ('p330', '짐볼 사이드 플랭크', 'pilates', '{abs}', '{glutes,shoulders}', '소도구'),
+  ('p331', '짐볼 니 턱', 'pilates', '{abs}', '{quads,shoulders}', '소도구'),
+  ('p332', '짐볼 파이크', 'pilates', '{abs}', '{shoulders}', '소도구'),
+  ('p333', '짐볼 트위스트 잭나이프', 'pilates', '{abs}', '{shoulders}', '소도구'),
+  ('p334', '짐볼 푸시업', 'pilates', '{chest,triceps}', '{abs,shoulders}', '소도구'),
+  ('p335', '짐볼 등 신전', 'pilates', '{back}', '{glutes,hamstrings}', '소도구'),
+  ('p336', '짐볼 흉추 스트레치', 'pilates', '{back}', '{chest}', '소도구'),
+  ('p337', '짐볼 머메이드', 'pilates', '{abs}', '{back}', '소도구'),
+  ('p338', '밴드 시티드 로우 (매트)', 'pilates', '{back}', '{biceps}', '소도구'),
+  ('p339', '밴드 로우 + 회전', 'pilates', '{back}', '{abs,biceps}', '소도구'),
+  ('p340', '밴드 랫 풀', 'pilates', '{back}', '{shoulders}', '소도구'),
+  ('p341', '밴드 랫 풀 + 회전', 'pilates', '{back}', '{abs}', '소도구'),
+  ('p342', '밴드 오버헤드 풀', 'pilates', '{back,shoulders}', '{}', '소도구'),
+  ('p343', '밴드 체스트 오프닝', 'pilates', '{back,shoulders}', '{}', '소도구'),
+  ('p344', '밴드 체스트 프레스 (앉아서)', 'pilates', '{chest}', '{triceps,shoulders}', '소도구'),
+  ('p345', '밴드 체스트 플라이', 'pilates', '{chest}', '{shoulders}', '소도구'),
+  ('p346', '밴드 어깨 외회전', 'pilates', '{shoulders}', '{back}', '소도구'),
+  ('p347', '밴드 바이셉스 컬', 'pilates', '{biceps}', '{forearms}', '소도구'),
+  ('p348', '밴드 트라이셉스 익스텐션', 'pilates', '{triceps}', '{shoulders}', '소도구'),
+  ('p349', '밴드 레그 프레스', 'pilates', '{quads,glutes}', '{hamstrings}', '소도구'),
+  ('p350', '밴드 레그 프레스 업', 'pilates', '{hamstrings,glutes}', '{quads}', '소도구'),
+  ('p351', '밴드 레그 서클', 'pilates', '{adductors,glutes}', '{abs}', '소도구'),
+  ('p352', '밴드 브릿지', 'pilates', '{glutes}', '{hamstrings}', '소도구'),
+  ('p353', '밴드 싱글 레그 브릿지', 'pilates', '{glutes,hamstrings}', '{abs}', '소도구'),
+  ('p354', '밴드 클램', 'pilates', '{glutes}', '{}', '소도구'),
+  ('p355', '밴드 사이드 킥', 'pilates', '{glutes}', '{hamstrings,abs}', '소도구'),
+  ('p356', '밴드 사이드 킥 닐링', 'pilates', '{glutes,abs}', '{shoulders}', '소도구'),
+  ('p357', '밴드 사이드 스텝', 'pilates', '{glutes}', '{quads}', '소도구'),
+  ('p358', '밴드 롤업', 'pilates', '{abs}', '{back}', '소도구'),
+  ('p359', '밴드 롤오버', 'pilates', '{abs}', '{back,hamstrings}', '소도구'),
+  ('p360', '밴드 티저', 'pilates', '{abs}', '{back,quads}', '소도구'),
+  ('p361', '밴드 티저 로우', 'pilates', '{abs,back}', '{biceps}', '소도구'),
+  ('p362', '밴드 스위밍', 'pilates', '{back,glutes}', '{hamstrings,shoulders}', '소도구'),
+  ('p363', '밴드 머메이드', 'pilates', '{abs}', '{back,shoulders}', '소도구'),
+  ('p364', '밴드 컨트롤 밸런스', 'pilates', '{abs}', '{glutes,hamstrings}', '소도구'),
+  ('p365', '폼롤러 호흡', 'pilates', '{abs}', '{chest}', '소도구'),
+  ('p366', '폼롤러 스노우 엔젤', 'pilates', '{chest,shoulders}', '{back}', '소도구'),
+  ('p367', '폼롤러 마칭', 'pilates', '{abs}', '{quads}', '소도구'),
+  ('p368', '폼롤러 헌드레드', 'pilates', '{abs}', '{shoulders}', '소도구'),
+  ('p369', '폼롤러 롤업', 'pilates', '{abs}', '{back}', '소도구'),
+  ('p370', '폼롤러 티저', 'pilates', '{abs}', '{quads}', '소도구'),
+  ('p371', '폼롤러 브릿지', 'pilates', '{glutes,hamstrings}', '{abs}', '소도구'),
+  ('p372', '폼롤러 싱글 레그 브릿지', 'pilates', '{hamstrings,glutes}', '{abs}', '소도구'),
+  ('p373', '폼롤러 햄스트링 컬', 'pilates', '{hamstrings}', '{glutes,abs}', '소도구'),
+  ('p374', '폼롤러 플랭크', 'pilates', '{abs}', '{shoulders,glutes}', '소도구'),
+  ('p375', '폼롤러 파이크', 'pilates', '{abs}', '{shoulders}', '소도구'),
+  ('p376', '폼롤러 푸시업', 'pilates', '{chest,triceps}', '{abs,shoulders}', '소도구'),
+  ('p377', '폼롤러 스타', 'pilates', '{abs}', '{glutes,shoulders}', '소도구'),
+  ('p378', '폼롤러 스완', 'pilates', '{back}', '{shoulders}', '소도구'),
+  ('p379', '폼롤러 흉추 신전', 'pilates', '{back}', '{}', '소도구'),
+  ('p380', '폼롤러 벽 스쿼트', 'pilates', '{quads,glutes}', '{back}', '소도구'),
+  ('p381', '폼롤러 서서 균형 잡기', 'pilates', '{calves,glutes}', '{abs}', '소도구'),
+  ('p382', '폼롤러 대퇴사두 이완', 'pilates', '{quads}', '{}', '소도구'),
+  ('p383', '폼롤러 햄스트링 이완', 'pilates', '{hamstrings}', '{glutes}', '소도구'),
+  ('p384', '폼롤러 종아리 이완', 'pilates', '{calves}', '{}', '소도구'),
+  ('p385', '폼롤러 허벅지 바깥 이완', 'pilates', '{glutes}', '{quads}', '소도구'),
+  ('p386', '폼롤러 둔근 이완', 'pilates', '{glutes}', '{}', '소도구'),
+  ('p387', '블록 브릿지', 'pilates', '{glutes,adductors}', '{hamstrings}', '소도구'),
+  ('p388', '블록 지지 브릿지 (휴식)', 'pilates', '{glutes}', '{abs}', '소도구'),
+  ('p389', '블록 싱글 레그 브릿지', 'pilates', '{glutes,hamstrings}', '{abs}', '소도구'),
+  ('p390', '블록 하이 브릿지 (한 다리)', 'pilates', '{glutes,hamstrings}', '{back,shoulders}', '소도구'),
+  ('p391', '블록 헌드레드', 'pilates', '{abs}', '{adductors}', '소도구'),
+  ('p392', '블록 티저', 'pilates', '{abs}', '{adductors,shoulders}', '소도구'),
+  ('p393', '블록 플랭크', 'pilates', '{abs,adductors}', '{shoulders}', '소도구'),
+  ('p394', '블록 데피싯 푸시업', 'pilates', '{chest,triceps}', '{shoulders,abs}', '소도구'),
+  ('p395', '블록 경추 정렬', 'pilates', '{back}', '{}', '소도구'),
+  ('p396', '의자 앉아서 마칭', 'pilates', '{quads}', '{abs}', '소도구'),
+  ('p397', '의자 앉아서 무릎 펴기', 'pilates', '{quads}', '{}', '소도구'),
+  ('p398', '의자 앉아서 뒤꿈치·발끝 들기', 'pilates', '{calves}', '{}', '소도구'),
+  ('p399', '의자 트위스트', 'pilates', '{abs}', '{back}', '소도구'),
+  ('p400', '의자 팔 올리기', 'pilates', '{shoulders}', '{back}', '소도구'),
+  ('p401', '의자 가슴 열기', 'pilates', '{back}', '{chest}', '소도구'),
+  ('p402', '의자 사이드 벤드', 'pilates', '{abs}', '{back}', '소도구'),
+  ('p403', '의자 앉았다 일어서기', 'pilates', '{quads,glutes}', '{hamstrings}', '소도구'),
+  ('p404', '의자 잡고 뒤꿈치 들기', 'pilates', '{calves}', '{}', '소도구'),
+  ('p405', '의자 잡고 옆으로 다리 들기', 'pilates', '{glutes}', '{}', '소도구'),
+  ('p406', '의자 잡고 뒤로 다리 들기', 'pilates', '{glutes,hamstrings}', '{}', '소도구'),
+  ('p407', '의자 잡고 한 발 균형', 'pilates', '{glutes}', '{calves,abs}', '소도구')
+on conflict (id) do nothing;
 create or replace function public.exercise_stamp() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
@@ -586,7 +997,11 @@ begin
   if tg_op = 'INSERT' then
     if auth.uid() is not null and not public.is_master() then new.trainer_id := auth.uid(); end if;
     new.created_at := now();
-  else new.trainer_id := old.trainer_id; new.member_id := old.member_id; new.created_at := old.created_at; end if;
+  else
+    new.trainer_id := old.trainer_id; new.created_at := old.created_at;
+    -- 초대 코드로 기록을 합칠 때(claim_member)만 회원을 바꿀 수 있음. 여기서 막으면 옛 회원 기록과 함께 패키지가 지워짐
+    if coalesce(current_setting('app.admin', true), '') <> '1' then new.member_id := old.member_id; end if;
+  end if;
   return new;
 end $$;
 drop trigger if exists packages_stamp on public.packages;
@@ -875,6 +1290,12 @@ language sql security definer set search_path = public as $$
   update public.notifications set read = true where user_id = auth.uid() and not read and (upto is null or id <= upto);
 $$;
 
+-- 알림을 하나씩(또는 고른 종류만) 읽음으로. 내 알림만 바뀜
+create or replace function public.read_notes(ids bigint[]) returns void
+language sql security definer set search_path = public as $$
+  update public.notifications set read = true where user_id = auth.uid() and not read and id = any(ids);
+$$;
+
 -- 마스터: 구독 만료일·강사 등급 지정 (결제 연동 전 임시). p_plan이 null이면 등급은 그대로
 drop function if exists public.set_subscription(uuid, date);
 create or replace function public.set_subscription(uid uuid, until date, p_plan text default null) returns void
@@ -1045,7 +1466,7 @@ create policy notifications_delete on public.notifications for delete to authent
 -- 함수 실행 권한: 로그인한 사람만
 do $$ declare f text; begin
   foreach f in array array['claim_member(text)', 'unlink_trainer(text, uuid)', 'set_fav_exercises(text[])', 'decide_request(uuid, boolean, timestamptz, integer)',
-    'submit_assignment(text, jsonb, text)', 'bulk_schedule(jsonb)', 'read_notifications(bigint)', 'set_subscription(uuid, date, text)', 'request_subscription(text)'] loop
+    'submit_assignment(text, jsonb, text)', 'bulk_schedule(jsonb)', 'read_notifications(bigint)', 'read_notes(bigint[])', 'set_subscription(uuid, date, text)', 'request_subscription(text)'] loop
     execute format('revoke all on function public.%s from public, anon', f);
     execute format('grant execute on function public.%s to authenticated', f);
   end loop;
@@ -1121,7 +1542,7 @@ revoke insert, update, delete on public.subscriptions, public.payments from anon
 
 create or replace function public.kst_today() returns date language sql stable as $$ select (now() at time zone 'Asia/Seoul')::date $$;
 create or replace function public.plan_price(p text) returns int language sql immutable as $$
-  select case p when 'basic' then 9000 when 'standard' then 15000 when 'pro' then 23800 end;
+  select case p when 'basic' then 4500 when 'standard' then 7500 when 'pro' then 11900 end;
 $$;
 create or replace function public.plan_name(p text) returns text language sql immutable as $$
   select case p when 'basic' then '베이직' when 'standard' then '스탠다드' when 'pro' then '프로' else '' end;
@@ -1351,10 +1772,53 @@ $$;
 create or replace function public.kst_week_start() returns timestamptz
 language sql stable as $$ select (date_trunc('week', now() at time zone 'Asia/Seoul')) at time zone 'Asia/Seoul'; $$;
 
+-- ── 신고 · 차단 · 부적절한 말 막기 (2026-12-31, 애플 심사 1.2 이용자 간 대화 필수) ──
+-- 차단: 서로 채팅·상담 요청·강사 찾기에서 만나지 않음(수업·일정 연결은 그대로). 신고: 마스터에게 알림, 마스터가 이용 제한 또는 넘어가기.
+create table if not exists public.user_blocks (
+  blocker uuid not null references public.profiles(id) on delete cascade,
+  blocked uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (blocker, blocked)
+);
+create table if not exists public.user_reports (
+  id bigserial primary key,
+  reporter uuid references public.profiles(id) on delete set null,
+  target uuid not null references public.profiles(id) on delete cascade,
+  kind text not null check (kind in ('chat', 'profile', 'consult')),
+  reason text not null check (reason in ('abuse', 'sexual', 'spam', 'fraud', 'etc')),
+  detail text not null default '' check (char_length(detail) <= 500),
+  evidence text not null default '',   -- 신고할 때의 내용 복사(최근 메시지 20개, 강사 소개, 상담 요청서)
+  status text not null default 'open' check (status in ('open', 'dismissed', 'banned')),
+  created_at timestamptz not null default now(),
+  decided_at timestamptz
+);
+create index if not exists user_reports_status_idx on public.user_reports(status, created_at desc);
+create table if not exists public.user_bans (   -- 이용 제한: 채팅·상담 요청·강사 찾기를 못 씀(내 기록은 그대로)
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+alter table public.user_blocks enable row level security;
+alter table public.user_reports enable row level security;
+alter table public.user_bans enable row level security;
+revoke all on public.user_blocks, public.user_reports, public.user_bans from anon, authenticated;   -- 아래 함수로만
+
+create or replace function public.is_banned(uid uuid) returns boolean
+language sql stable security definer set search_path = public as $$ select exists (select 1 from public.user_bans where user_id = uid); $$;
+create or replace function public.blocked_between(a uuid, b uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.user_blocks where (blocker = a and blocked = b) or (blocker = b and blocked = a));
+$$;
+-- 심한 욕설·성적 권유만 막음. '다시 발목', '시발점', '해 보지'처럼 평범한 말은 걸리지 않게 좁게 잡음
+create or replace function public.has_bad_words(t text) returns boolean
+language sql immutable as $$
+  select lower(coalesce(t, '')) ~ '((^|[^가-힣])시발(?![점역택])|씨발(?![목가바뒤등])|씨팔|ㅅㅂ|ㅆㅂ|좆|개새끼|(^|[^가-힣])병신|ㅂㅅ|씹새|쌍년|걸레년|니애미|느금마|조건만남|성매매|야동|섹파|(^|[^a-z])(fuck|bitch|cunt|nigger|whore)([^a-z]|$|ing|er))';
+$$;
+
 -- 찾기에 보이는 강사: 구독 중(마스터 포함) + 찾기에 보이기 켬
 create or replace function public.listed_trainer(p public.profiles) returns boolean
 language sql stable as $$
-  select (p.role = 'trainer' or p.is_master) and (p.is_master or p.sub_until >= public.kst_today()) and coalesce((p.tprofile->>'listed')::boolean, false);
+  select (p.role = 'trainer' or p.is_master) and (p.is_master or p.sub_until >= public.kst_today()) and coalesce((p.tprofile->>'listed')::boolean, false)
+    and not public.is_banned(p.id);
 $$;
 -- 강사 활동 지역이 검색 지역에 맞는지. sido만 주면 그 시·도의 모든 구역, 강사가 시·도 전체("경기")를 고르면 그 안 모든 구역에 맞음
 create or replace function public.region_match(regions jsonb, sido text, sigungu text) returns boolean
@@ -1375,7 +1839,7 @@ language sql stable security definer set search_path = public as $$
   select p.id, public.tname(p.id), coalesce(p.tprofile->>'nickname', ''), coalesce(p.tprofile->>'philosophy', ''), coalesce(p.tprofile->>'career', ''), coalesce(p.tprofile->>'certs', ''),
     coalesce(p.tprofile->'regions', '[]'::jsonb), coalesce(p.tprofile->'services', '[]'::jsonb)
   from public.profiles p
-  where auth.uid() is not null and p.id <> auth.uid() and public.listed_trainer(p)
+  where auth.uid() is not null and p.id <> auth.uid() and public.listed_trainer(p) and not public.blocked_between(auth.uid(), p.id)
     and public.region_match(p.tprofile->'regions', sido, sigungu)
     and public.service_match(p.tprofile->'services', case when coalesce(service, '') = '' then null else array[service] end)
   order by public.tname(p.id), p.id
@@ -1440,6 +1904,8 @@ begin
   select * into me from public.profiles where id = auth.uid();
   if me.id is null then raise exception 'not_signed_in'; end if;
   if me.role <> 'member' or me.is_master then raise exception 'member_only'; end if;
+  if public.is_banned(me.id) then raise exception 'chat_banned'; end if;
+  if public.blocked_between(me.id, tid) then raise exception 'chat_blocked'; end if;
   select id into rid from public.chat_rooms where trainer_id = tid and member_uid = me.id;
   if rid is not null then return rid; end if;
   select * into t from public.profiles where id = tid;
@@ -1460,6 +1926,9 @@ begin
   msg := btrim(coalesce(msg, ''));
   if msg = '' then raise exception 'empty_message'; end if;
   if char_length(msg) > 1000 then msg := left(msg, 1000); end if;
+  if public.is_banned(auth.uid()) then raise exception 'chat_banned'; end if;
+  if public.blocked_between(r.trainer_id, r.member_uid) then raise exception 'chat_blocked'; end if;
+  if public.has_bad_words(msg) then raise exception 'bad_words'; end if;
   first := not exists (select 1 from public.chat_messages where room_id = rid);
   insert into public.chat_messages (room_id, sender, body) values (rid, auth.uid(), msg) returning id into mid;
   if auth.uid() = r.trainer_id then
@@ -1496,6 +1965,7 @@ language sql stable security definer set search_path = public as $$
     r.consult_id is not null
   from public.chat_rooms r where auth.uid() in (r.trainer_id, r.member_uid)
     and (r.member_uid = auth.uid() or exists (select 1 from public.chat_messages m where m.room_id = r.id))   -- 강사에겐 첫 메시지가 온 방만
+    and not exists (select 1 from public.user_blocks b where b.blocker = auth.uid() and b.blocked in (r.trainer_id, r.member_uid))   -- 내가 차단한 사람의 방은 숨김
   order by r.last_at desc;
 $$;
 
@@ -1509,12 +1979,14 @@ begin
   if me.id is null then raise exception 'not_signed_in'; end if;
   if me.role <> 'member' or me.is_master then raise exception 'member_only'; end if;
   if coalesce(sido, '') = '' then raise exception 'region_required'; end if;
+  if public.is_banned(me.id) then raise exception 'chat_banned'; end if;
+  if public.has_bad_words(memo) then raise exception 'bad_words'; end if;
   if exists (select 1 from public.consults c where c.member_uid = me.id and (c.created_at at time zone 'Asia/Seoul')::date = public.kst_today()) then
     raise exception 'consult_daily';
   end if;
   insert into public.consults (member_uid, sido, sigungu, services, memo)
     values (me.id, sido, coalesce(sigungu, ''), coalesce(services, '{}'), left(btrim(coalesce(memo, '')), 500)) returning id into cid;
-  for t in select p.* from public.profiles p where p.id <> me.id and public.listed_trainer(p)
+  for t in select p.* from public.profiles p where p.id <> me.id and public.listed_trainer(p) and not public.blocked_between(me.id, p.id)
       and public.region_match(p.tprofile->'regions', sido, sigungu) and public.service_match(p.tprofile->'services', services)
       order by random() loop
     matched := matched + 1;
@@ -1531,12 +2003,12 @@ end $$;
 -- 강사가 받은 상담 요청서 (이번 주 받은 수·한도 포함)
 drop function if exists public.consult_inbox();
 create or replace function public.consult_inbox()
-returns table (consult_id uuid, member_name text, sido text, sigungu text, services text[], memo text, status text, created_at timestamptz, room_id uuid)
+returns table (consult_id uuid, member_uid uuid, member_name text, sido text, sigungu text, services text[], memo text, status text, created_at timestamptz, room_id uuid)
 language sql stable security definer set search_path = public as $$
-  select c.id, public.pname(c.member_uid), c.sido, c.sigungu, c.services, c.memo, ct.status, ct.created_at,
+  select c.id, c.member_uid, public.pname(c.member_uid), c.sido, c.sigungu, c.services, c.memo, ct.status, ct.created_at,
     (select r.id from public.chat_rooms r where r.trainer_id = ct.trainer_id and r.member_uid = c.member_uid)
   from public.consult_targets ct join public.consults c on c.id = ct.consult_id
-  where ct.trainer_id = auth.uid()
+  where ct.trainer_id = auth.uid() and not public.blocked_between(auth.uid(), c.member_uid)
   order by ct.created_at desc limit 100;
 $$;
 create or replace function public.consult_quota() returns jsonb
@@ -1569,6 +2041,8 @@ begin
     update public.consult_targets set status = 'declined', decided_at = now() where consult_id = cid and trainer_id = auth.uid() and status = 'pending';
     return null;
   end if;
+  if public.is_banned(auth.uid()) then raise exception 'chat_banned'; end if;
+  if public.blocked_between(auth.uid(), c.member_uid) then raise exception 'chat_blocked'; end if;
   update public.consult_targets set status = 'accepted', decided_at = coalesce(decided_at, now()) where consult_id = cid and trainer_id = auth.uid();
   select id into rid from public.chat_rooms where trainer_id = auth.uid() and member_uid = c.member_uid;
   if rid is null then
@@ -1580,6 +2054,90 @@ begin
   end if;
   return rid;
 end $$;
+
+-- 차단 · 신고 함수
+create or replace function public.block_user(uid uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  if uid = auth.uid() or not exists (select 1 from public.profiles where id = uid) then raise exception 'not_found'; end if;
+  insert into public.user_blocks (blocker, blocked) values (auth.uid(), uid) on conflict do nothing;
+  update public.notifications n set read = true where n.user_id = auth.uid() and n.kind = 'chat'
+    and n.ref in (select r.id::text from public.chat_rooms r where auth.uid() in (r.trainer_id, r.member_uid) and uid in (r.trainer_id, r.member_uid));
+end $$;
+create or replace function public.unblock_user(uid uuid) returns void
+language sql security definer set search_path = public as $$ delete from public.user_blocks where blocker = auth.uid() and blocked = uid; $$;
+drop function if exists public.my_blocks();
+create or replace function public.my_blocks() returns table (id uuid, name text, created_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select p.id, case when p.role = 'trainer' or p.is_master then public.tname(p.id) else public.pname(p.id) end, b.created_at
+  from public.user_blocks b join public.profiles p on p.id = b.blocked where b.blocker = auth.uid() order by b.created_at desc;
+$$;
+-- 만난 적 있는 사람만 신고: 같은 채팅방, 찾기에 보이거나 나와 연결된 강사, 나에게 온 상담 요청서
+create or replace function public.report_user(uid uuid, p_kind text, p_reason text, p_detail text default '') returns void
+language plpgsql security definer set search_path = public as $$
+declare ev text; t public.profiles; rid uuid; m uuid;
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  select * into t from public.profiles where id = uid;
+  if t.id is null or uid = auth.uid() then raise exception 'not_found'; end if;
+  if (select count(*) from public.user_reports where reporter = auth.uid() and created_at > now() - interval '1 day') >= 20 then raise exception 'too many'; end if;
+  if p_kind = 'chat' then
+    select r.id into rid from public.chat_rooms r where auth.uid() in (r.trainer_id, r.member_uid) and uid in (r.trainer_id, r.member_uid);
+    if rid is null then raise exception 'not_found'; end if;
+    select string_agg(case when x.sender = uid then '상대' else '신고자' end || ': ' || x.body, E'\n' order by x.id) into ev
+      from (select * from public.chat_messages where room_id = rid order by id desc limit 20) x;
+  elsif p_kind = 'profile' then
+    if not (public.listed_trainer(t) or exists (select 1 from public.member_trainers mt join public.members mm on mm.id = mt.member_id where mt.trainer_id = uid and mm.user_id = auth.uid())) then raise exception 'not_found'; end if;
+    ev := concat_ws(E'\n', t.tprofile->>'nickname', t.tprofile->>'philosophy', t.tprofile->>'career', t.tprofile->>'certs');
+  elsif p_kind = 'consult' then
+    select c.memo into ev from public.consult_targets ct join public.consults c on c.id = ct.consult_id where ct.trainer_id = auth.uid() and c.member_uid = uid order by c.created_at desc limit 1;
+    if not found then raise exception 'not_found'; end if;
+  else raise exception 'bad_action'; end if;
+  if exists (select 1 from public.user_reports where reporter = auth.uid() and target = uid and kind = p_kind and status = 'open') then raise exception 'already_reported'; end if;
+  insert into public.user_reports (reporter, target, kind, reason, detail, evidence) values (auth.uid(), uid, p_kind, p_reason, left(btrim(coalesce(p_detail, '')), 500), coalesce(ev, ''));
+  for m in select id from public.profiles where is_master loop perform public.notify_user(m, 'report', '새 신고', '이용자 신고가 들어왔어요. 마스터 탭에서 확인해 주세요.', null); end loop;
+end $$;
+drop function if exists public.reported_users();
+create or replace function public.reported_users()
+returns table (id bigint, target uuid, target_name text, target_role text, reporter_name text, kind text, reason text, detail text, evidence text, status text, banned boolean, created_at timestamptz)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_master() then raise exception 'master_only'; end if;
+  return query select r.id, r.target, public.pname(r.target), (select p.role from public.profiles p where p.id = r.target), coalesce(public.pname(r.reporter), '탈퇴한 이용자'), r.kind, r.reason, r.detail, r.evidence, r.status,
+    public.is_banned(r.target), r.created_at from public.user_reports r where r.status = 'open' or public.is_banned(r.target) order by (r.status = 'open') desc, r.created_at desc limit 100;
+end $$;
+-- 마스터: ban = 채팅·강사 찾기 이용 제한, dismiss = 문제 없음, unban = 제한 풀기
+create or replace function public.moderate_user(p_id bigint, act text) returns void
+language plpgsql security definer set search_path = public as $$
+declare t uuid;
+begin
+  if not public.is_master() then raise exception 'master_only'; end if;
+  select target into t from public.user_reports where id = p_id;
+  if t is null then raise exception 'not_found'; end if;
+  if act = 'ban' then
+    if (select is_master from public.profiles where id = t) then raise exception 'not_allowed'; end if;
+    insert into public.user_bans (user_id) values (t) on conflict do nothing;
+    update public.user_reports set status = 'banned', decided_at = now() where target = t and status = 'open';
+    perform public.notify_user(t, 'etc', '이용 제한', '신고를 확인한 결과 채팅과 강사 찾기를 쓸 수 없게 됐어요. 문의: 홈 아래쪽 이메일', null);
+  elsif act = 'dismiss' then update public.user_reports set status = 'dismissed', decided_at = now() where id = p_id and status = 'open';
+  elsif act = 'unban' then
+    delete from public.user_bans where user_id = t;
+    update public.user_reports set status = 'dismissed', decided_at = now() where target = t and status = 'banned';
+  else raise exception 'bad_action'; end if;
+end $$;
+-- 다른 사람에게 보이는 이름·강사 소개에도 부적절한 말을 막음 (바꿀 때만)
+create or replace function public.profile_words() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if (new.display_name is distinct from old.display_name and public.has_bad_words(new.display_name))
+    or (new.tprofile is distinct from old.tprofile and public.has_bad_words(concat_ws(E'\n', new.tprofile->>'nickname', new.tprofile->>'philosophy', new.tprofile->>'career', new.tprofile->>'certs'))) then
+    raise exception 'bad_words';
+  end if;
+  return new;
+end $$;
+drop trigger if exists profiles_words on public.profiles;
+create trigger profiles_words before update on public.profiles for each row execute function public.profile_words();
 
 -- 접근 규칙: 채팅 메시지는 방 참여자만 읽음. 쓰기·방 만들기·요청서는 위 함수로만
 grant select, insert, update, delete on public.consults, public.consult_targets, public.chat_rooms, public.chat_messages to authenticated;
@@ -1598,9 +2156,16 @@ drop policy if exists chat_messages_select on public.chat_messages;
 create policy chat_messages_select on public.chat_messages for select to authenticated using (public.in_room(room_id));
 do $$ declare f text; begin
   foreach f in array array['find_trainers(text, text, text)', 'open_chat(uuid)', 'send_chat(uuid, text)', 'read_chat(uuid)', 'my_chats()',
-    'send_consult(text, text, text[], text)', 'consult_inbox()', 'consult_quota()', 'my_consults()', 'decide_consult(uuid, boolean)'] loop
+    'send_consult(text, text, text[], text)', 'consult_inbox()', 'consult_quota()', 'my_consults()', 'decide_consult(uuid, boolean)',
+    'block_user(uuid)', 'unblock_user(uuid)', 'my_blocks()', 'report_user(uuid, text, text, text)', 'reported_users()', 'moderate_user(bigint, text)'] loop
     execute format('revoke all on function public.%s from public, anon', f);
     execute format('grant execute on function public.%s to authenticated', f);
+  end loop;
+end $$;
+
+do $$ declare f text; begin   -- 안에서만 쓰는 함수: 앱에서 직접 못 부름
+  foreach f in array array['is_banned(uuid)', 'blocked_between(uuid, uuid)', 'profile_words()'] loop
+    execute format('revoke all on function public.%s from public, anon, authenticated', f);
   end loop;
 end $$;
 
@@ -1719,6 +2284,121 @@ do $$ declare f text; begin
     execute format('revoke all on function public.%s from public, anon, authenticated', f);
   end loop;
   execute 'grant execute on function public.push_key_ok(text) to service_role';
+end $$;
+
+-- ═══ 회원이 직접 입력한 음식 공유 (2026-12-28) ═══
+-- 회원이 '공유'를 켜고 직접 입력하면 여기 쌓이고, 2명 이상이 쓴 음식만 다른 회원 검색에 나와요.
+-- 올린 사람은 아무에게도 보이지 않아요. 표는 직접 못 읽고, 아래 함수로만 씀.
+create table if not exists public.shared_foods (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(name) between 1 and 40),
+  name_key text not null,                   -- 띄어쓰기 없앤 소문자 이름 (검색·중복 확인)
+  unit text not null default '1회' check (char_length(unit) <= 30),
+  kcal numeric not null check (kcal >= 0 and kcal <= 5000),
+  carb numeric not null default 0 check (carb >= 0 and carb <= 1000),
+  protein numeric not null default 0 check (protein >= 0 and protein <= 1000),
+  fat numeric not null default 0 check (fat >= 0 and fat <= 1000),
+  hidden boolean not null default false,    -- 신고 3건 이상이면 자동으로 숨김, 마스터가 지우거나 되살림
+  created_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index if not exists shared_foods_key_idx on public.shared_foods(name_key);
+create table if not exists public.shared_food_uses (
+  food_id uuid not null references public.shared_foods(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (food_id, user_id)
+);
+create table if not exists public.shared_food_reports (
+  food_id uuid not null references public.shared_foods(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (food_id, user_id)
+);
+alter table public.shared_foods enable row level security;
+alter table public.shared_food_uses enable row level security;
+alter table public.shared_food_reports enable row level security;
+-- 정책 없음 = 직접 읽기·쓰기 불가. 아래 함수만 사용
+
+create or replace function public.food_key(n text) returns text
+language sql immutable as $$ select lower(regexp_replace(coalesce(n, ''), '\s', '', 'g')) $$;
+
+-- 공유하기: 같은 이름·같은 값(열량 ±1kcal, 탄단지 ±0.5g)이 있으면 그 음식에 '쓴 사람'만 더함
+create or replace function public.share_food(p_name text, p_unit text, p_kcal numeric, p_carb numeric, p_protein numeric, p_fat numeric) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare fid uuid; k text := public.food_key(p_name);
+begin
+  if auth.uid() is null or (select role from public.profiles where id = auth.uid()) <> 'member' then raise exception 'member_only'; end if;
+  if k = '' then raise exception 'name_required'; end if;
+  if (select count(*) from public.shared_foods where created_by = auth.uid() and created_at > now() - interval '1 day') >= 30 then raise exception 'too_many'; end if;
+  select id into fid from public.shared_foods
+   where name_key = k and not hidden and abs(kcal - p_kcal) <= 1 and abs(carb - coalesce(p_carb, 0)) <= 0.5
+     and abs(protein - coalesce(p_protein, 0)) <= 0.5 and abs(fat - coalesce(p_fat, 0)) <= 0.5
+   order by created_at limit 1;
+  if fid is null then
+    insert into public.shared_foods(name, name_key, unit, kcal, carb, protein, fat, created_by)
+    values (left(btrim(p_name), 40), k, coalesce(nullif(left(btrim(coalesce(p_unit, '')), 30), ''), '1회'), round(p_kcal, 1), round(coalesce(p_carb, 0), 1), round(coalesce(p_protein, 0), 1), round(coalesce(p_fat, 0), 1), auth.uid())
+    returning id into fid;
+  end if;
+  insert into public.shared_food_uses(food_id, user_id) values (fid, auth.uid()) on conflict do nothing;
+  return fid;
+end $$;
+
+-- 다른 회원이 올린 음식을 골라 쓰면 '쓴 사람'에 더함
+create or replace function public.use_shared_food(fid uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null or (select role from public.profiles where id = auth.uid()) <> 'member' then raise exception 'member_only'; end if;
+  insert into public.shared_food_uses(food_id, user_id) select id, auth.uid() from public.shared_foods where id = fid and not hidden on conflict do nothing;
+end $$;
+
+-- 검색: 2명 이상 쓴 음식만 (올린 사람 정보는 돌려주지 않음)
+create or replace function public.search_shared_foods(q text)
+returns table(id uuid, name text, unit text, kcal numeric, carb numeric, protein numeric, fat numeric, users int)
+language sql stable security definer set search_path = public as $$
+  select f.id, f.name, f.unit, f.kcal, f.carb, f.protein, f.fat, u.n::int
+  from public.shared_foods f
+  join lateral (select count(*) n from public.shared_food_uses where food_id = f.id) u on true
+  where auth.uid() is not null and not f.hidden and public.food_key(q) <> ''
+    and f.name_key like '%' || replace(replace(public.food_key(q), '%', ''), '_', '\_') || '%' and u.n >= 2
+  order by u.n desc, f.name limit 8;
+$$;
+
+-- 신고: 한 사람 한 번, 3명이 신고하면 자동으로 숨김
+create or replace function public.report_shared_food(fid uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'login_required'; end if;
+  insert into public.shared_food_reports(food_id, user_id) select id, auth.uid() from public.shared_foods where id = fid on conflict do nothing;
+  update public.shared_foods set hidden = true where id = fid and (select count(*) from public.shared_food_reports where food_id = fid) >= 3;
+end $$;
+
+-- 마스터: 신고된 음식 목록, 지우기·되살리기
+create or replace function public.reported_shared_foods()
+returns table(id uuid, name text, unit text, kcal numeric, carb numeric, protein numeric, fat numeric, users int, reports int, hidden boolean)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_master() then raise exception 'master_only'; end if;
+  return query select f.id, f.name, f.unit, f.kcal, f.carb, f.protein, f.fat,
+    (select count(*) from public.shared_food_uses where food_id = f.id)::int,
+    (select count(*) from public.shared_food_reports where food_id = f.id)::int, f.hidden
+  from public.shared_foods f where exists (select 1 from public.shared_food_reports where food_id = f.id)
+  order by 9 desc, f.name;
+end $$;
+create or replace function public.moderate_shared_food(fid uuid, act text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_master() then raise exception 'master_only'; end if;
+  if act = 'delete' then delete from public.shared_foods where id = fid;
+  elsif act = 'restore' then update public.shared_foods set hidden = false where id = fid; delete from public.shared_food_reports where food_id = fid;
+  else raise exception 'bad_action'; end if;
+end $$;
+do $$ declare f text; begin
+  foreach f in array array['share_food(text, text, numeric, numeric, numeric, numeric)', 'use_shared_food(uuid)', 'search_shared_foods(text)',
+                           'report_shared_food(uuid)', 'reported_shared_foods()', 'moderate_shared_food(uuid, text)'] loop
+    execute format('revoke all on function public.%s from public, anon', f);
+    execute format('grant execute on function public.%s to authenticated', f);
+  end loop;
 end $$;
 
 -- ───────── 16. 간편 로그인 (2026-12-23) ─────────

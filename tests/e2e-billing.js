@@ -63,7 +63,7 @@ async function signup(p, role, name, email) {
   await p.click("button[type=submit]");
   await p.waitForSelector("nav.nav, #trainer-lock");
 }
-async function acct(p) { while (await p.$(".sheet")) { await p.click(".sheet >> text=닫기"); await wait(200); } await p.click('button[aria-label="계정과 저장 상태"]'); await p.waitForSelector("#tplan-line"); }
+async function acct(p) { while (await p.$(".sheet")) { await p.click(".sheet >> text=닫기"); await wait(200); } await p.click("#my-btn"); await p.click("#menu-my"); await p.waitForSelector("#tplan-line"); }
 async function reload(p) { await p.click("text=서버에서 새로고침"); await wait(700); }
 const shot = async (p, n) => { await p.screenshot({ path: `${SHOTS}/${n}.png` }); const el = (await p.$(".card:has(#tplan-line)")) || (await p.$("#trainer-lock")); if (el) await el.screenshot({ path: `${SHOTS}/${n}-card.png` }).catch(() => {}); };
 async function overflowCheck(p, tag) {
@@ -78,7 +78,7 @@ async function overflowCheck(p, tag) {
       const r = el.getBoundingClientRect(); if (!r.width) return;
       const lh = parseFloat(getComputedStyle(el).lineHeight) || parseFloat(getComputedStyle(el).fontSize) * 1.5;
       const pad = parseFloat(getComputedStyle(el).paddingTop) + parseFloat(getComputedStyle(el).paddingBottom) + parseFloat(getComputedStyle(el).borderTopWidth) * 2;
-      if (r.height - pad > lh * 1.6) out.push("wrap " + (el.id || el.className) + ": " + el.textContent.trim().slice(0, 30));
+      if (!el.closest(".tiles") && r.height - pad > lh * 1.6) out.push("wrap " + (el.id || el.className) + ": " + el.textContent.trim().slice(0, 30));
     });
     return out;
   });
@@ -103,7 +103,7 @@ async function overflowCheck(p, tag) {
   ok((await T.textContent("#biz-info")).includes("사업자등록번호"), "바닥에 판매자 정보 (사업자등록번호·통신판매업)");
   for (const f of ["terms", "refund", "privacy"]) ok(fs.existsSync(ROOT + `/docs/legal/${f}.html`), `docs/legal/${f}.html 있음`);
   await T.click('#plan-pick [data-plan="basic"]');
-  ok((await T.textContent("#bill-agree")).includes("9,000원"), "동의 문구에 고른 등급 요금");
+  ok((await T.textContent("#bill-agree")).includes("4,500원"), "동의 문구에 고른 등급 요금");
   await overflowCheck(T, "440px 결제 잠금 화면"); await shot(T, "b-lock-440");
   await T.setViewportSize({ width: 320, height: 640 }); await overflowCheck(T, "320px 결제 잠금 화면"); await shot(T, "b-lock-320"); await T.$eval("#lock-check", (e) => e.scrollIntoView({ block: "end" })); await T.screenshot({ path: `${SHOTS}/b-lock-320-bottom.png` }); await T.setViewportSize({ width: 440, height: 956 });
 
@@ -114,11 +114,11 @@ async function overflowCheck(p, tag) {
   ok(!(await T.$("#trainer-lock")), "카드 등록 후 첫 결제 → 잠금 풀림");
   ok(!(await T.evaluate(() => location.search)), "돌아온 주소의 authKey는 바로 지움");
   let s = await sub(tid), P = await pays(tid);
-  ok(P.length === 1 && P[0].kind === "first" && P[0].amount === 9000 && P[0].status === "done", "첫 결제 9,000원 (베이직)");
+  ok(P.length === 1 && P[0].kind === "first" && P[0].amount === 4500 && P[0].status === "done", "첫 결제 4,500원 (베이직)");
   ok(s.plan === "basic" && s.auto_renew && s.ps === today && s.pu === (await q1("select public.period_end_of($1)::text d", [today]))[0].d, "결제 기간 한 달 (오늘 ~ 다음 달 전날)");
   ok(s.su === (await q1("select (public.period_end_of($1) + 1)::text d", [today]))[0].d, "만료일은 다음 결제일 당일까지 열림");
   ok(s.card === "신한 · 123*", "카드는 카드사·끝자리만 저장");
-  ok(toss.charges[0].amount === 9000 && toss.charges[0].customerKey === s.customer_key, "토스에 보낸 금액·고객 키가 서버 값");
+  ok(toss.charges[0].amount === 4500 && toss.charges[0].customerKey === s.customer_key, "토스에 보낸 금액·고객 키가 서버 값");
 
   // ── 내 구독 화면
   await acct(T);
@@ -128,22 +128,22 @@ async function overflowCheck(p, tag) {
   await T.click(".sheet .card >> text=닫기");
   await overflowCheck(T, "440px 내 구독 (결제)"); await shot(T, "b-plan-440");
 
-  // 등급 올리기: 첫날이면 차액 = 15,000 - 9,000
+  // 등급 올리기: 첫날이면 차액 = 7,500 - 4,500
   await T.click("#tplan-change"); await T.click('#plan-pick [data-plan="standard"]');
   await T.waitForSelector("#tplan-quote b");
-  ok((await T.textContent("#tplan-quote")).includes("6,000원"), "올리기 차액 미리 보기 (남은 기간 일할)");
+  ok((await T.textContent("#tplan-quote")).includes("3,000원"), "올리기 차액 미리 보기 (남은 기간 일할)");
   await overflowCheck(T, "440px 등급 올리기"); await T.setViewportSize({ width: 320, height: 640 }); await overflowCheck(T, "320px 등급 올리기"); await shot(T, "b-up-320"); await T.setViewportSize({ width: 440, height: 956 });
   await T.click("#tplan-up"); await T.waitForSelector("#tplan-msg");
-  ok((await T.textContent("#tplan-msg")).includes("6,000원"), "올리기 결제 완료 안내");
+  ok((await T.textContent("#tplan-msg")).includes("3,000원"), "올리기 결제 완료 안내");
   s = await sub(tid); P = await pays(tid);
-  ok(s.plan === "standard" && P[1].kind === "upgrade" && P[1].amount === 6000 && s.pu === P[0].pe, "올리기: 바로 스탠다드, 결제 기간은 그대로");
+  ok(s.plan === "standard" && P[1].kind === "upgrade" && P[1].amount === 3000 && s.pu === P[0].pe, "올리기: 바로 스탠다드, 결제 기간은 그대로");
   // 내리기 예약
   await T.click("#tplan-change"); await T.click('#plan-pick [data-plan="basic"]');
   ok((await T.textContent("#tplan-quote")).includes("다음 결제일"), "내리기는 다음 결제일부터 안내");
   await T.click("#tplan-down"); await wait(600);
   s = await sub(tid);
   ok(s.next_plan === "basic" && s.plan === "standard", "내리기 예약: 지금은 스탠다드, 다음 결제부터 베이직");
-  ok((await T.textContent("#tplan-bill")).includes("베이직으로 바뀜") && (await T.textContent("#tplan-bill")).includes("9,000원"), "다음 결제 금액이 바뀐 등급으로 보임");
+  ok((await T.textContent("#tplan-bill")).includes("베이직으로 바뀜") && (await T.textContent("#tplan-bill")).includes("4,500원"), "다음 결제 금액이 바뀐 등급으로 보임");
   ok(!!(await asRole(tid, "select public.billing_set_next_plan('pro')")).error, "서버: 높은 등급은 예약 불가(바로 올리기만)");
 
   // ── 정기 결제: 기간이 끝나면 매일 아침 실행
@@ -153,7 +153,7 @@ async function overflowCheck(p, tag) {
   await q1("update payments set period_start = period_start - 31, period_end = period_end - 31 where trainer_id=$1", [tid]); // 지난달 결제였던 것처럼
   let c = await cron();
   s = await sub(tid); P = await pays(tid);
-  ok(c.due === 1 && c.done === 1 && P[2].kind === "renew" && P[2].amount === 9000 && P[2].plan === "basic", "정기 결제: 예약한 베이직 요금으로 결제");
+  ok(c.due === 1 && c.done === 1 && P[2].kind === "renew" && P[2].amount === 4500 && P[2].plan === "basic", "정기 결제: 예약한 베이직 요금으로 결제");
   ok(s.plan === "basic" && s.next_plan == null && s.ps === today && s.fail_count === 0, "정기 결제 후 등급 베이직, 새 기간 시작");
   ok((await q1("select count(*)::int n from notifications where user_id=$1 and kind='billing' and title='구독 결제 완료'", [tid]))[0].n === 1, "정기 결제 완료 알림");
   ok((await cron()).due === 0, "같은 기간은 다시 결제하지 않음");

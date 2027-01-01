@@ -23,7 +23,7 @@ const NATIVE = (plat) => {
   };
   window.Capacitor = { isNativePlatform: () => true, getPlatform: () => plat, registerPlugin: (n) => P[n] || {} };
 };
-async function open(browser, { list = ALL, native, width = 440 } = {}) {
+async function open(browser, { list = ALL, native, width = 440, hash = "", first = "text=로그인 없이 이 기기에서만 쓰기" } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height: 956 }, isMobile: true, hasTouch: true, timezoneId: "Asia/Seoul", locale: "ko-KR" });
   await ctx.route("**/*", async (route) => {
     const req = route.request(), url = req.url();
@@ -39,10 +39,10 @@ async function open(browser, { list = ALL, native, width = 440 } = {}) {
   });
   if (native) await ctx.addInitScript(NATIVE, native);
   await ctx.addInitScript(([k, l]) => { localStorage.setItem("crackgym.v1.server", JSON.stringify({ url: "https://test.supabase.co", key: k, ...(l ? { social: l } : {}) })); localStorage.setItem("crackgym.v1.tour", "*"); }, [ANON, list]);
-  const p = await ctx.newPage();
+  const p = await ctx.newPage(); p.setDefaultTimeout(8000);
   p.on("pageerror", (e) => errors.push(e.message));
   p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
-  await p.goto(PAGE); await p.waitForSelector("text=로그인 없이 이 기기에서만 쓰기");
+  await p.goto(PAGE + hash); await p.waitForSelector(first);
   return p;
 }
 const fits = async (p, tag) => {
@@ -63,7 +63,8 @@ const emailSignup = async (p, role, name, email) => {
   await p.waitForSelector("nav.nav, #trainer-lock");
 };
 const finish = async (p, role, name) => { await p.click(`#finish .seg button:has-text("${role}")`); if (name != null) await p.fill("#fin-name", name); await p.click("#fin-go"); await p.waitForSelector("nav.nav, #trainer-lock"); };
-const acct = async (p) => { await p.click('button[aria-label="계정과 저장 상태"]'); await p.waitForSelector(".sheet"); };
+const myMenu = async (p) => { if (await p.$(".sheet")) await p.click('.sheet-h >> text=닫기'); await p.click("#my-btn"); await p.waitForSelector("#my-menu"); };
+const acct = async (p) => { await myMenu(p); await p.click("#menu-my"); await p.waitForSelector(".sheet"); };
 const row = (k) => `#acct-logins [data-login="${k}"]`;
 const prof = async (name) => (await q1("select * from profiles where display_name=$1", [name]))[0];
 
@@ -127,7 +128,7 @@ async function servers() {
   ok(/permission denied/.test(await rpcAs(me.id, "select * from public.apple_tokens")), "서버: 애플 값은 앱에서 못 읽음");
   // 다시 로그인하면 바로 들어감
   await acct(K); await K.waitForSelector(row("kakao")); ok((await K.textContent(row("kakao"))).includes("사용 중") && !(await K.$(row("kakao") + " button")), "하나뿐인 로그인은 해제 버튼 없음");
-  await fits(K, "320px 로그인 방법"); await K.click("#acct-logout"); await K.waitForSelector("#a-social");
+  await fits(K, "320px 로그인 방법"); await myMenu(K); await K.click("#acct-logout"); await K.waitForSelector("#a-social");
   await K.click('[data-social="kakao"]'); await K.waitForSelector("nav.nav"); ok(!(await K.$("#finish")), "두 번째부터는 바로 로그인");
 
   // 비밀번호 만들기 → 아이폰 앱에서 이메일로 로그인
@@ -208,6 +209,21 @@ async function servers() {
   await finish(I, "회원"); await acct(I); await I.click("#acct-del"); ok((await I.textContent("#acct-del-ask")).includes("Apple 로그인 연결도"), "계정 삭제 안내에 Apple 연결");
   await I.fill("#acct-del-word", "삭제"); await I.click("#acct-del-ok"); await I.waitForSelector("#a-social");
   ok(social.calls.at(-1).action === "revoke" && !(await prof("신애플")), "계정 삭제 → 애플 연결 해제 후 계정 삭제");
+
+  // ── 8. 간편 로그인을 켠 상태의 메일 링크: 메일을 보낸 기기가 아니어도 열려야 함
+  const M = await open(browser, { native: "ios" }); const sent = [];
+  M.on("request", (r) => { if (/\/auth\/v1\/(recover|signup)/.test(r.url()) && r.method() === "POST") sent.push(r.postData() || ""); });
+  await M.click("#a-forgot"); ok(!(await M.$("#a-social")), "비밀번호 재설정 화면에는 간편 로그인 버튼 없음");
+  await M.fill("#a-email", "k@test.kr"); await M.click("button[type=submit]"); await M.waitForSelector("text=재설정 메일이 가요");
+  await emailSignup(M, "회원", "메일회원", "mail@test.kr");
+  ok(sent.length === 2 && sent.every((b) => !JSON.parse(b).code_challenge), "재설정·가입 메일은 다른 기기에서도 열리는 링크로 요청"); await M.reload(); await M.waitForSelector("nav.nav"); ok(true, "이메일 가입 뒤 로그인이 유지됨"); await M.context().close();
+  const [, s] = await handle("POST", "https://test.supabase.co/auth/v1/token?grant_type=password", {}, JSON.stringify({ email: "k@test.kr", password: "secret77" }));
+  const tok = `#access_token=${s.access_token}&expires_in=3600&expires_at=${s.expires_at}&refresh_token=${s.refresh_token}&token_type=bearer&type=`;
+  const R = await open(browser, { hash: tok + "recovery", first: "#np-a" }); ok(R.url() === PAGE, "재설정 링크를 다른 브라우저에서 열어도 새 비밀번호 화면, 주소에 토큰 없음");
+  await R.fill("#np-a", "fresh123"); await R.fill("#np-b", "fresh123"); await R.click("#np-save"); await R.waitForSelector("nav.nav"); await R.context().close();
+  P = await iosIn("k@test.kr", "fresh123"); ok(!!(await P.$("nav.nav")), "새 비밀번호로 앱에 로그인"); await P.context().close();
+  const C = await open(browser, { hash: tok + "signup", first: "nav.nav" }); ok(C.url() === PAGE, "가입 인증 링크를 열면 바로 로그인"); await C.context().close();
+  const X = await open(browser, { hash: "#error=access_denied&error_code=otp_expired&error_description=x" }); ok(/기한이 지난 메일 링크/.test(await X.textContent("#a-msg")), "만료된 메일 링크 안내"); await X.context().close();
   await browser.close();
   ok(!errors.length, "화면 오류 없음" + (errors.length ? " → " + errors.slice(0, 4).join(" | ") : ""));
   console.log(`\n${passed}개 통과`); await pool.end();

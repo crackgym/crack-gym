@@ -11,6 +11,11 @@
 name: mobile
 on:
   workflow_dispatch:
+    inputs:
+      upload:
+        description: "아이폰 앱을 TestFlight에 올리기 (끄면 서명과 푸시 권한까지만 확인)"
+        type: boolean
+        default: true
   push:
     branches: [main]
     paths: ["app/**", "docs/index.html", "mobile/**", ".github/workflows/mobile.yml"]
@@ -111,21 +116,39 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          UPLOAD: ${{ github.event_name != 'workflow_dispatch' || inputs.upload }}
         working-directory: mobile/ios/App
         run: |
           set -o pipefail
           KEY="$RUNNER_TEMP/AuthKey.p8"; printf '%s' "$ASC_PRIVATE_KEY" > "$KEY"
           AUTH="-allowProvisioningUpdates -authenticationKeyPath $KEY -authenticationKeyID $ASC_KEY_ID -authenticationKeyIssuerID $ASC_ISSUER_ID"
+          # 빌드 때는 애플 인증서 없이 임시(ad hoc) 서명만 함. 자동 서명으로 빌드하면 빌드마다 개발 인증서가 새로 생겨 계정 한도(10개쯤)를 채움.
+          # 실제 서명은 아래 export에서 애플의 관리형 배포 인증서로 함. 임시 서명을 하는 이유: 푸시 권한(App.entitlements)이 앱에 남아 있어야 export가 그대로 넣음
           xcodebuild -project App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
-            -archivePath "$RUNNER_TEMP/App.xcarchive" DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION=${{ github.run_number }} $AUTH archive | tail -30
+            -archivePath "$RUNNER_TEMP/App.xcarchive" DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES PROVISIONING_PROFILE_SPECIFIER= archive | tail -30
           cat > "$RUNNER_TEMP/export.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0"><dict>
             <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>upload</string>
+            <key>destination</key><string>export</string>
             <key>teamID</key><string>$TEAM</string>
             <key>signingStyle</key><string>automatic</string>
           </dict></plist>
           PLIST
-          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/out" $AUTH
+          EXPORT="xcodebuild -exportArchive -archivePath $RUNNER_TEMP/App.xcarchive -exportOptionsPlist $RUNNER_TEMP/export.plist"
+          $EXPORT -exportPath "$RUNNER_TEMP/out" $AUTH
+          # 올리기 전에 확인: 배포 인증서로 서명됐고 푸시 권한이 남아 있어야 함
+          unzip -q "$RUNNER_TEMP"/out/*.ipa -d "$RUNNER_TEMP/ipa"
+          APP=$(ls -d "$RUNNER_TEMP"/ipa/Payload/*.app)
+          codesign -dvv "$APP" 2> "$RUNNER_TEMP/sign.txt"; grep '^Authority=' "$RUNNER_TEMP/sign.txt"
+          grep -q '^Authority=\(Apple\|iPhone\) Distribution' "$RUNNER_TEMP/sign.txt" || { echo "::error::배포 인증서로 서명되지 않음"; exit 1; }
+          codesign -d --entitlements - --xml "$APP" > "$RUNNER_TEMP/ent.plist" 2>/dev/null
+          APS=$(/usr/libexec/PlistBuddy -c 'Print :aps-environment' "$RUNNER_TEMP/ent.plist" || true)
+          [ "$APS" = production ] || { echo "::error::푸시 권한이 빠짐 (aps-environment=$APS)"; exit 1; }
+          echo "서명과 푸시 권한 확인됨"
+          if [ "$UPLOAD" = true ]; then
+            plutil -replace destination -string upload "$RUNNER_TEMP/export.plist"
+            $EXPORT -exportPath "$RUNNER_TEMP/up" $AUTH
+          fi

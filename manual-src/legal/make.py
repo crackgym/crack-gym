@@ -1,26 +1,31 @@
 # Crack GYM 약관 페이지 만들기: python3 manual-src/legal/make.py → docs/legal/{terms,refund,privacy}.html
-# 사업자등록·통신판매업 신고가 끝나면 아래 BIZ를 채우고 다시 실행하세요 (app.jsx의 BIZ도 같이).
+# TEMPT PT(tempt-fit.github.io)의 BIZ와 같은 회사예요. 통신판매업 신고번호·전화가 정해지면 아래 BIZ를 채우고 다시 실행하세요 (app.jsx의 BIZ도 같이).
 import os, html
 BIZ = {
-    "name": "",        # 상호
-    "owner": "",       # 대표자
-    "regNo": "",       # 사업자등록번호
+    "name": "크랙짐(CrackGym)",        # 상호
+    "owner": "신석환",       # 대표자
+    "regNo": "550-08-02926",       # 사업자등록번호
     "mailOrder": "",   # 통신판매업 신고번호
-    "addr": "",        # 사업장 주소
-    "tel": "",         # 전화
-    "email": "",       # 이메일
-    "privacyOfficer": "",  # 개인정보 보호책임자 (보통 대표자)
+    "addr": "서울특별시 용산구 효창원로 184, 5층 501호(청파동3가)",        # 사업장 주소
+    "tel": "",         # 전화 (비우면 전화 칸을 안 보여 줌)
+    "email": "crackgym00@gmail.com",       # 이메일
+    "privacyOfficer": "신석환",  # 개인정보 보호책임자 (보통 대표자)
 }
 EFFECTIVE = "2026년 12월 1일"
+SAFETY_NOTICE, SAFETY_FROM = "2026년 12월 31일", "2027년 1월 8일"   # 신고·차단 조항의 안내일과 시행일 (공개가 늦어지면 둘 다 고침, 안내 뒤 7일 이상)
 OUT = os.path.join(os.path.dirname(__file__), "..", "..", "docs", "legal")
 v = lambda k: html.escape(BIZ[k]) if BIZ[k] else '<span class="tbd">등록 중</span>'
 
 def biz_table():
     rows = [("상호", "name"), ("대표자", "owner"), ("사업자등록번호", "regNo"), ("통신판매업 신고번호", "mailOrder"), ("주소", "addr"), ("전화", "tel"), ("이메일", "email")]
-    return "<table class='biz'>" + "".join(f"<tr><th>{a}</th><td>{v(b)}</td></tr>" for a, b in rows) + "</table>"
+    return "<table class='biz'>" + "".join(f"<tr><th>{a}</th><td>{v(b)}</td></tr>" for a, b in rows if b != "tel" or BIZ["tel"]) + "</table>"
+
+tel_row = f"<tr><th>전화</th><td>{v('tel')}</td></tr>" if BIZ["tel"] else ""
+ask = "이메일·전화로" if BIZ["tel"] else "이메일로"
 
 TERMS = f"""
 <h1>이용약관</h1><p class="eff">시행일 {EFFECTIVE}</p>
+<p class="change"><b>{SAFETY_FROM}부터 바뀝니다 (안내일 {SAFETY_NOTICE})</b><br>제10조에 다음 내용을 더합니다. 이용자는 채팅, 상담 요청, 강사 프로필에 욕설, 괴롭힘, 차별, 성적인 내용, 광고, 거짓 정보를 올릴 수 없으며 회사는 이런 내용과 이용자를 허용하지 않습니다. 이용자는 앱에서 상대를 신고하거나 차단할 수 있습니다. 회사는 신고를 24시간 안에 확인하고, 위반이 확인되면 그 이용자의 채팅과 강사 찾기 이용을 제한합니다. 제한된 이용자는 이메일로 이의를 제기할 수 있습니다.</p>
 <h2>제1조 목적</h2><p>이 약관은 {v('name')}(이하 "회사")가 제공하는 Crack GYM 웹앱 서비스(이하 "서비스")를 이용하는 조건과 절차, 회사와 이용자의 권리·의무를 정합니다.</p>
 <h2>제2조 용어</h2><ol>
 <li>"이용자"는 이 약관에 따라 서비스를 쓰는 강사와 회원을 말합니다.</li>
@@ -36,7 +41,7 @@ TERMS = f"""
 <li>다른 사람의 정보를 쓰거나 거짓 정보로 가입한 경우 회사는 이용을 제한할 수 있습니다.</li></ol>
 <h2>제5조 서비스 내용</h2><p>회사는 회원 기록(인바디·운동·영양), 강사와 회원의 일정(수업·보강·과제), 수업 세션 관리, 알림 등의 기능을 제공합니다. 서비스가 보여 주는 수치는 공인 공식에 따른 추정치이며 의료적 진단을 대신하지 않습니다.</p>
 <h2>제6조 강사 구독과 요금</h2><ol>
-<li>등급과 요금(부가가치세 포함): 베이직 월 9,000원(회원 15명), 스탠다드 월 15,000원(회원 30명), 프로 월 23,800원(회원 무제한).</li>
+<li>등급과 요금(부가가치세 포함): 베이직 월 4,500원(회원 15명), 스탠다드 월 7,500원(회원 30명), 프로 월 11,900원(회원 무제한).</li>
 <li>회원 수는 강사가 등록한 회원 전체(초대 코드를 아직 넣지 않은 회원 포함)로 셉니다. 한도에 닿으면 새 회원을 추가할 수 없습니다.</li>
 <li>구독 기간은 결제한 날부터 한 달입니다(예: 11월 29일 결제 → 12월 28일까지). 다음 결제는 기간이 끝난 다음 날 아침에 자동으로 이루어집니다.</li>
 <li>요금을 바꿀 때는 적용 30일 전에 서비스 안에서 알리며, 바뀐 요금은 그 뒤 첫 결제부터 적용됩니다.</li></ol>
@@ -44,7 +49,7 @@ TERMS = f"""
 <li>강사가 카드를 등록하고 결제에 동의하면 첫 달 요금이 바로 결제되고, 이후 매달 같은 날 자동으로 결제됩니다.</li>
 <li>결제는 토스페이먼츠(주)가 처리하며, 회사는 카드 번호를 저장하지 않습니다.</li>
 <li>결제가 실패하면 3일 동안 하루 한 번 다시 시도합니다. 그동안에도 결제가 되지 않으면 강사 기능(회원 등록·일정·과제 등)이 잠깁니다. 회원과 기록은 지워지지 않으며, 다시 결제하면 바로 열립니다.</li>
-<li>강사는 언제든 서비스의 "사람 아이콘 › 내 구독"에서 카드를 바꾸거나 자동 결제를 해지할 수 있습니다.</li></ol>
+<li>강사는 언제든 서비스의 "사람 아이콘 › 마이페이지 › 내 구독"에서 카드를 바꾸거나 자동 결제를 해지할 수 있습니다.</li></ol>
 <h2>제8조 등급 변경</h2><ol>
 <li>높은 등급으로 올리면 바로 바뀌고, 남은 기간만큼의 차액(일할 계산, 10원 미만 버림)을 결제합니다. 차액이 100원 미만이면 추가 결제 없이 바뀝니다.</li>
 <li>낮은 등급으로 내리면 다음 결제일부터 바뀝니다. 이미 등록한 회원은 그대로 남고, 한도를 넘으면 새 회원 추가만 막힙니다.</li></ol>
@@ -65,12 +70,12 @@ REFUND = f"""
 <h1>환불 정책</h1><p class="eff">시행일 {EFFECTIVE}</p>
 <p>Crack GYM은 회원에게 무료이며, 요금은 강사 구독에만 있습니다. 이 정책은 강사 구독 요금의 해지와 환불에 적용됩니다.</p>
 <h2>1. 언제든 해지할 수 있어요</h2><ul>
-<li>"사람 아이콘 › 내 구독 › 해지하기"를 누르면 다음 결제일부터 결제되지 않습니다.</li>
+<li>"사람 아이콘 › 마이페이지 › 내 구독 › 해지하기"를 누르면 다음 결제일부터 결제되지 않습니다.</li>
 <li>해지해도 이미 결제한 기간이 끝날 때까지는 모든 기능을 그대로 쓸 수 있습니다.</li>
 <li>기간이 끝나면 강사 기능이 잠기지만 회원과 기록은 지워지지 않습니다. 다시 구독하면 바로 이어서 쓸 수 있습니다.</li></ul>
 <h2>2. 7일 안 전액 환불 (청약철회)</h2><ul>
 <li>첫 결제일부터 7일 안이고, 아직 회원을 한 명도 등록·연결하지 않았다면 전액 환불받을 수 있습니다.</li>
-<li>"사람 아이콘 › 내 구독 › 환불 신청"에서 바로 처리되며, 그 기간에 낸 등급 올리기 차액도 함께 환불됩니다.</li>
+<li>"사람 아이콘 › 마이페이지 › 내 구독 › 환불 신청"에서 바로 처리되며, 그 기간에 낸 등급 올리기 차액도 함께 환불됩니다.</li>
 <li>환불하면 구독이 바로 끝나고 강사 기능이 잠깁니다.</li>
 <li>회원을 등록했다면 서비스를 쓰기 시작한 것이므로(전자상거래법 제17조 제2항) 이 환불은 되지 않고, 위의 해지만 할 수 있습니다.</li></ul>
 <h2>3. 그 밖의 경우</h2><ul>
@@ -79,12 +84,14 @@ REFUND = f"""
 <li>결제 오류로 두 번 결제되었거나, 회사의 잘못으로 연속 24시간 넘게 서비스를 쓰지 못했다면 해당 금액을 일할 계산해 환불합니다. 아래 연락처로 알려 주세요.</li></ul>
 <h2>4. 환불 방법과 기간</h2><ul>
 <li>결제한 카드로 승인을 취소합니다. 카드사에 따라 취소가 반영되기까지 영업일 기준 3~7일 걸릴 수 있습니다.</li>
-<li>이메일·전화로 요청한 환불은 확인 후 3영업일 안에 처리합니다.</li></ul>
+<li>{ask} 요청한 환불은 확인 후 3영업일 안에 처리합니다.</li></ul>
 <h2>문의</h2>{biz_table()}
 """
 
 PRIVACY = f"""
 <h1>개인정보처리방침</h1><p class="eff">시행일 {EFFECTIVE}</p>
+<p class="change"><b>{SAFETY_FROM}부터 바뀝니다 (안내일 {SAFETY_NOTICE})</b><br>1. 처리하는 개인정보에 채팅·상담 요청 내용과 신고·차단 기록을 더합니다. 이용자가 상대를 신고하면 신고 이유와 함께 최근 메시지 20개, 강사 소개, 상담 요청서 가운데 신고한 내용을 회사가 확인합니다. 목적은 신고 처리와 이용자 보호입니다. 신고당한 이용자가 탈퇴하면 그 신고 기록도 지웁니다.</p>
+<p class="change"><b>2027년 1월 7일부터 바뀝니다 (안내일 2026년 12월 30일)</b><br>3. 제3자 제공: 이용자(회원·강사)가 올린 음식 성분표를 TEMPT PT 앱과 함께 쓰게 됩니다. 처음에 1월 5일부터 회원만 쓴다고 안내한 것에서 날짜와 쓰는 사람이 바뀌었습니다. 성분표를 올리면 음식 이름·출처·기준 양·영양값이 바로 Crack GYM과 TEMPT PT 이용자(회원·강사·관리자)의 음식 검색에 나옵니다. 누가 올렸는지는 보이거나 전달되지 않습니다. 그 전까지는 아래 방침이 그대로 적용됩니다.</p>
 <p>{v('name')}(이하 "회사")는 「개인정보 보호법」에 따라 Crack GYM 이용자의 개인정보를 보호하고, 관련 고충을 빨리 처리할 수 있도록 다음과 같이 처리방침을 정합니다.</p>
 <h2>1. 처리하는 개인정보와 목적</h2>
 <table><tr><th>구분</th><th>항목</th><th>목적</th></tr>
@@ -115,7 +122,7 @@ PRIVACY = f"""
 <li>데이터베이스 접근 규칙(행 단위 보안)으로 본인과 연결된 강사만 기록을 볼 수 있게 합니다.</li>
 <li>결제 키처럼 민감한 값은 앱에서 읽을 수 없는 서버 전용 공간에 둡니다.</li></ul>
 <h2>8. 쿠키와 기기 저장</h2><p>로그인 유지와 화면 설정(마지막으로 본 탭 등)을 위해 브라우저 저장소를 씁니다. 브라우저 설정에서 지울 수 있으며, 지우면 다시 로그인해야 합니다.</p>
-<h2>9. 개인정보 보호책임자</h2><table class="biz"><tr><th>책임자</th><td>{v('privacyOfficer')}</td></tr><tr><th>이메일</th><td>{v('email')}</td></tr><tr><th>전화</th><td>{v('tel')}</td></tr></table>
+<h2>9. 개인정보 보호책임자</h2><table class="biz"><tr><th>책임자</th><td>{v('privacyOfficer')}</td></tr><tr><th>이메일</th><td>{v('email')}</td></tr>{tel_row}</table>
 <p>개인정보 침해 신고·상담: 개인정보침해신고센터(privacy.kisa.or.kr, 국번 없이 118), 개인정보분쟁조정위원회(kopico.go.kr, 1833-6972), 대검찰청(spo.go.kr, 1301), 경찰청(ecrm.police.go.kr, 182).</p>
 <h2>10. 바뀌는 경우</h2><p>이 방침을 바꾸면 시행 7일 전부터 서비스 안에 알립니다.</p>
 <h2>판매자 정보</h2>{biz_table()}
@@ -129,23 +136,37 @@ PAGE = """<!doctype html><html lang="ko" translate="no"><head><meta charset="utf
 main{{max-width:760px;margin:0 auto;padding:20px 16px 48px}}
 nav{{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:14px;padding-bottom:12px;border-bottom:1px solid var(--line)}}
 nav a{{color:var(--muted);text-decoration:none}}nav a.on{{color:var(--gold);font-weight:700}}
-h1{{font-size:24px;color:var(--gold);margin:22px 0 2px}}h2{{font-size:16.5px;margin:26px 0 6px}}
+h1{{font-size:24px;color:var(--gold);margin:22px 0 2px}}h3{{font-size:15px;margin:14px 0 2px}}h2{{font-size:16.5px;margin:26px 0 6px}}
 .eff{{color:var(--muted);font-size:13px;margin:0 0 14px}}
 a{{color:var(--gold)}}ol,ul{{padding-left:20px}}li{{margin:3px 0}}
 table{{width:100%;border-collapse:collapse;font-size:13.5px;margin:8px 0}}th,td{{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}}th{{color:var(--muted);font-weight:600;white-space:nowrap}}
 table.biz th{{width:38%}}.tbd{{color:#E8B48A}}
 .back{{display:inline-block;margin-top:28px;font-size:14px}}
 @media (max-width:420px){{table{{font-size:12.5px}}th,td{{padding:6px}}}}
+.change{{border:1px solid var(--gold);border-radius:10px;padding:12px 14px}}
 </style></head><body><main>
 <nav>{nav}</nav>
 {body}
 <a class="back" href="../">‹ Crack GYM으로 돌아가기</a>
 </main></body></html>"""
 
-PAGES = [("terms", "이용약관", TERMS), ("refund", "환불 정책", REFUND), ("privacy", "개인정보처리방침", PRIVACY)]
+# 스토어 등록용 고객 지원 페이지 (App Store Connect 지원 URL)
+SUPPORT = f"""
+<h1>고객 지원</h1>
+<p>Crack GYM을 쓰다가 궁금한 점이나 문제가 있으면 이메일로 알려 주세요. 휴대폰 기종과 문제가 생긴 화면을 함께 적어 주시면 더 빨리 확인할 수 있어요.</p>
+<p>이메일: <a href="mailto:{BIZ['email']}">{BIZ['email']}</a></p>
+<h2>자주 묻는 질문</h2>
+<h3>강사와 어떻게 연결하나요?</h3><p>강사에게 받은 6자리 초대 코드를 강사 탭의 "초대 코드 입력"에 넣으면 연결돼요. 코드가 없어도 혼자 기록할 수 있어요.</p>
+<h3>상대를 신고하거나 차단하고 싶어요.</h3><p>채팅방이나 강사 프로필의 "신고·차단"을 누르세요. 신고는 24시간 안에 확인해요.</p>
+<h3>계정을 지우고 싶어요.</h3><p>오른쪽 위 내 메뉴 › 마이페이지 아래쪽의 "계정 삭제하기"에서 바로 지울 수 있어요. 자세한 내용은 <a href="delete-account.html">계정 삭제 안내</a>를 보세요.</p>
+<h3>사용법을 알고 싶어요.</h3><p><a href="../guide/member.html">회원용 안내서</a>와 <a href="../guide/trainer.html">강사용 안내서</a>를 준비해 두었어요.</p>
+<h2>운영자 정보</h2>{biz_table()}
+"""
+
+PAGES = [("support", "고객 지원", SUPPORT), ("terms", "이용약관", TERMS), ("refund", "환불 정책", REFUND), ("privacy", "개인정보처리방침", PRIVACY)]
 os.makedirs(OUT, exist_ok=True)
 for key, title, body in PAGES:
-    nav = "".join(f'<a href="{k}.html"' + (' class="on"' if k == key else "") + f">{t}</a>" for k, t, _ in PAGES) + '<a href="delete-account.html">계정 삭제</a>'
+    nav = "".join(f'<a href="{k}.html"' + (' class="on"' if k == key else "") + f">{t}</a>" for k, t, _ in PAGES if k != "support" or key == "support") + '<a href="delete-account.html">계정 삭제</a>'
     with open(os.path.join(OUT, key + ".html"), "w", encoding="utf-8") as f:
         f.write(PAGE.format(title=title, nav=nav, body=body))
 print("ok", OUT)

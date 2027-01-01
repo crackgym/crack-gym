@@ -54,7 +54,7 @@ const BASE_RECOVERY_H = { L: 72, M: 60, S: 48 };
 const EQUIPMENT = ["바벨", "덤벨", "플레이트", "케틀벨", "클럽벨", "머신", "케이블", "맨몸", "밴드", "기타"];
 // 운동 종류: 헬스 / 필라테스 (도구 목록이 다름)
 const CATS = [["gym", "헬스"], ["pilates", "필라테스"]];
-const PILATES_EQ = ["체어", "바렐", "리포머", "캐딜락", "매트"];
+const PILATES_EQ = ["체어", "바렐", "리포머", "캐딜락", "매트", "소도구"];
 // 유산소 종목 (헬스·필라테스처럼 고르기). 목록에 없으면 직접 입력
 const CARDIO_TYPES = ["달리기", "걷기", "경보 (빠르게 걷기)", "인클라인 걷기", "계단 오르기", "스텝밀", "자전거", "실내 사이클", "줄넘기", "로잉머신", "일립티컬", "수영", "등산"];
 const FAV_MAX = 5;
@@ -282,6 +282,416 @@ const CATALOG = [
   ["g239", "메디신볼 슬램", ["back"], ["abs"], "기타"],
   ["g240", "마운틴 클라이머 스프린트", ["abs"], [], "맨몸"],
 ].map(([id, name, p, s, eq, note = ""]) => ({ id, name, p, s, eq, cat: "gym", note, media: [] }));
+// 필라테스 운동. 형식은 CATALOG와 같고, 템포·버티기만 다른 동작은 뺌. schema.sql에도 같은 줄이 있음
+const PILATES_CATALOG = [
+  ["p001", "풋워크 V 포지션", ["quads", "glutes"], ["calves", "adductors"], "리포머"],
+  ["p002", "풋워크 발끝 (토즈)", ["quads", "glutes"], ["calves"], "리포머"],
+  ["p003", "풋워크 발 아치 (프리헨사일)", ["quads", "glutes"], ["hamstrings", "calves"], "리포머"],
+  ["p004", "풋워크 발뒤꿈치 (힐즈)", ["glutes", "hamstrings"], ["quads"], "리포머"],
+  ["p005", "풋워크 와이드 (세컨드 포지션)", ["quads", "glutes"], ["adductors"], "리포머"],
+  ["p006", "풋워크 텐던 스트레치", ["calves"], ["quads"], "리포머"],
+  ["p007", "싱글 레그 풋워크 토즈", ["quads", "glutes"], ["calves", "abs"], "리포머"],
+  ["p008", "싱글 레그 풋워크 힐", ["glutes", "hamstrings"], ["quads", "abs"], "리포머"],
+  ["p009", "러닝 (리포머)", ["calves"], ["quads", "hamstrings"], "리포머"],
+  ["p010", "리포머 브릿지", ["glutes", "hamstrings"], ["abs"], "리포머"],
+  ["p011", "싱글 레그 리포머 브릿지", ["glutes", "hamstrings"], ["abs"], "리포머"],
+  ["p012", "스트랩 브릿지", ["hamstrings", "glutes"], ["abs"], "리포머"],
+  ["p013", "스트랩 프로그", ["adductors", "glutes"], ["quads", "abs"], "리포머"],
+  ["p014", "스트랩 레그 서클", ["adductors", "glutes"], ["hamstrings", "abs"], "리포머"],
+  ["p015", "스트랩 오프닝", ["adductors"], ["glutes", "abs"], "리포머"],
+  ["p016", "스트랩 레그 로워", ["abs"], ["hamstrings", "adductors"], "리포머"],
+  ["p017", "스트랩 클램", ["glutes"], [], "리포머"],
+  ["p018", "사이드 라잉 풋워크", ["glutes", "quads"], ["hamstrings"], "리포머"],
+  ["p019", "사이드 라잉 레그 리프트 (리포머)", ["glutes"], ["abs"], "리포머"],
+  ["p020", "사이드 라잉 레그 서클 (리포머)", ["glutes"], ["adductors", "abs"], "리포머"],
+  ["p021", "엎드려 풋워크", ["glutes", "quads"], ["hamstrings"], "리포머"],
+  ["p022", "엎드려 힙 익스텐션", ["glutes", "hamstrings"], ["back"], "리포머"],
+  ["p023", "햄스트링 컬 (리포머)", ["hamstrings"], ["glutes"], "리포머"],
+  ["p024", "스트랩 헌드레드", ["abs"], ["shoulders"], "리포머"],
+  ["p025", "코디네이션", ["abs"], ["triceps", "adductors"], "리포머"],
+  ["p026", "스트랩 앱 컬", ["abs"], [], "리포머"],
+  ["p027", "스트랩 오블리크", ["abs"], ["shoulders"], "리포머"],
+  ["p028", "숏 스파인", ["abs", "hamstrings"], ["glutes"], "리포머"],
+  ["p029", "롱 스파인", ["abs", "hamstrings"], ["glutes", "back"], "리포머"],
+  ["p030", "오버헤드 (리포머)", ["abs"], ["shoulders", "back"], "리포머"],
+  ["p031", "숏박스 라운드 백", ["abs"], [], "리포머"],
+  ["p032", "숏박스 플랫 백", ["abs", "back"], [], "리포머"],
+  ["p033", "숏박스 사이드", ["abs"], ["back"], "리포머"],
+  ["p034", "숏박스 트위스트", ["abs"], ["back"], "리포머"],
+  ["p035", "숏박스 어라운드 더 월드", ["abs"], ["back"], "리포머"],
+  ["p036", "숏박스 트리", ["abs"], ["hamstrings", "quads"], "리포머"],
+  ["p037", "클라임 어 트리", ["abs"], ["hamstrings"], "리포머"],
+  ["p038", "숏박스 오블리크 컬", ["abs"], [], "리포머"],
+  ["p039", "숏박스 매직 서클", ["abs"], ["chest", "shoulders"], "리포머"],
+  ["p040", "스토막 마사지 라운드", ["abs", "quads"], ["glutes", "calves"], "리포머"],
+  ["p041", "스토막 마사지 핸즈 백", ["quads", "back"], ["abs", "glutes"], "리포머"],
+  ["p042", "니 스트레치 라운드 백", ["abs", "quads"], ["glutes", "shoulders"], "리포머"],
+  ["p043", "니 스트레치 플랫 백", ["glutes", "quads"], ["abs", "back"], "리포머"],
+  ["p044", "니 스트레치 니즈 오프", ["abs", "quads"], ["shoulders", "glutes"], "리포머"],
+  ["p045", "백스트로크", ["abs"], ["triceps", "shoulders"], "리포머"],
+  ["p046", "티저 (롱박스)", ["abs"], ["quads", "shoulders"], "리포머"],
+  ["p047", "스완 (롱박스)", ["back"], ["glutes", "hamstrings"], "리포머"],
+  ["p048", "롱박스 백 익스텐션", ["back"], ["glutes"], "리포머"],
+  ["p049", "풀링 스트랩", ["back"], ["shoulders", "triceps"], "리포머"],
+  ["p050", "T 풀", ["back", "shoulders"], ["triceps"], "리포머"],
+  ["p051", "그래스호퍼", ["back", "glutes"], ["hamstrings"], "리포머"],
+  ["p052", "호스백 (리포머)", ["adductors", "abs"], ["glutes", "shoulders"], "리포머"],
+  ["p053", "엎드려 바이셉스", ["biceps"], ["back"], "리포머"],
+  ["p054", "엎드려 트라이셉스", ["triceps"], ["back"], "리포머"],
+  ["p055", "누워서 암 프레스", ["back"], ["triceps", "abs"], "리포머"],
+  ["p056", "누워서 암 서클", ["back", "shoulders"], ["chest"], "리포머"],
+  ["p057", "누워서 트라이셉스", ["triceps"], [], "리포머"],
+  ["p058", "앉아서 암 풀", ["back"], ["shoulders"], "리포머"],
+  ["p059", "앉아서 바이셉스", ["biceps"], ["forearms"], "리포머"],
+  ["p060", "앉아서 트라이셉스", ["triceps"], [], "리포머"],
+  ["p061", "앉아서 체스트 익스팬션", ["back"], ["shoulders", "triceps"], "리포머"],
+  ["p062", "앉아서 암 오프닝", ["back", "shoulders"], [], "리포머"],
+  ["p063", "앉아서 스파인 트위스트 (리포머)", ["abs"], ["back"], "리포머"],
+  ["p064", "로잉 백 (인투 스터넘)", ["abs", "back"], ["biceps", "shoulders"], "리포머"],
+  ["p065", "로잉 프론트 (프롬 체스트)", ["shoulders"], ["triceps", "abs"], "리포머"],
+  ["p066", "허그 어 트리", ["chest"], ["shoulders", "biceps"], "리포머"],
+  ["p067", "앉아서 설루트", ["shoulders"], ["triceps"], "리포머"],
+  ["p068", "무릎 꿇고 체스트 익스팬션", ["back"], ["triceps", "abs"], "리포머"],
+  ["p069", "무릎 꿇고 허그", ["chest"], ["shoulders", "abs"], "리포머"],
+  ["p070", "무릎 꿇고 바이셉스", ["biceps"], ["abs"], "리포머"],
+  ["p071", "무릎 꿇고 트라이셉스", ["triceps"], ["abs"], "리포머"],
+  ["p072", "무릎 꿇고 암 서클", ["shoulders"], ["chest", "abs"], "리포머"],
+  ["p073", "무릎 꿇고 트위스트", ["abs"], ["back"], "리포머"],
+  ["p074", "무릎 꿇고 사이드 벤드", ["abs"], ["back"], "리포머"],
+  ["p075", "싸이 스트레치 (리포머)", ["quads"], ["glutes", "abs"], "리포머"],
+  ["p076", "다운 스트레치", ["back", "shoulders"], ["abs", "glutes"], "리포머"],
+  ["p077", "업 스트레치", ["abs", "shoulders"], ["hamstrings"], "리포머"],
+  ["p078", "싱글 레그 엘리펀트", ["hamstrings", "abs"], ["glutes", "shoulders"], "리포머"],
+  ["p079", "캐리지 프론트 플랭크", ["abs"], ["shoulders"], "리포머"],
+  ["p080", "캐리지 사이드 플랭크", ["abs", "shoulders"], ["glutes"], "리포머"],
+  ["p081", "리포머 마운틴 클라이머", ["abs"], ["quads", "shoulders"], "리포머"],
+  ["p082", "컨트롤 푸시업", ["chest", "triceps"], ["abs", "shoulders"], "리포머"],
+  ["p083", "밸런스 컨트롤 오프", ["abs", "shoulders"], ["glutes"], "리포머"],
+  ["p084", "스네이크 / 트위스트", ["abs", "shoulders"], ["hamstrings"], "리포머"],
+  ["p085", "스타 (리포머)", ["abs", "glutes"], ["shoulders"], "리포머"],
+  ["p086", "네발 자세 레그 익스텐션", ["glutes"], ["hamstrings", "abs"], "리포머"],
+  ["p087", "캐리지 버드독", ["abs", "glutes"], ["back", "shoulders"], "리포머"],
+  ["p088", "캣 카멜 (리포머)", ["abs"], ["back"], "리포머"],
+  ["p089", "스탠딩 런지", ["glutes", "quads"], ["hamstrings"], "리포머"],
+  ["p090", "박스 런지", ["glutes", "quads"], ["hamstrings", "abs"], "리포머"],
+  ["p091", "박스 스텝 업", ["quads", "glutes"], ["calves"], "리포머"],
+  ["p092", "캐리지 스쿼트", ["quads", "glutes"], ["hamstrings"], "리포머"],
+  ["p093", "사이드 스플릿", ["adductors", "glutes"], ["quads"], "리포머"],
+  ["p094", "사이드 스플릿 스쿼트", ["quads", "glutes"], ["adductors"], "리포머"],
+  ["p095", "프론트 스플릿", ["glutes", "quads"], ["hamstrings", "adductors"], "리포머"],
+  ["p096", "러시안 스플릿", ["quads", "glutes"], ["hamstrings", "adductors"], "리포머"],
+  ["p097", "스탠딩 레그 풀", ["glutes", "hamstrings"], ["abs"], "리포머"],
+  ["p098", "스탠딩 내전근", ["adductors"], ["abs"], "리포머"],
+  ["p099", "스탠딩 외전근", ["glutes"], ["abs"], "리포머"],
+  ["p100", "스탠딩 암 풀", ["back"], ["shoulders", "abs"], "리포머"],
+  ["p101", "스탠딩 로테이션", ["abs"], ["shoulders"], "리포머"],
+  ["p102", "머메이드 (리포머)", ["abs"], ["back", "shoulders"], "리포머"],
+  ["p103", "트위스트 머메이드", ["abs"], ["back", "shoulders"], "리포머"],
+  ["p104", "바 햄스트링 스트레치", ["hamstrings"], [], "리포머"],
+  ["p105", "바 종아리 스트레치", ["calves"], [], "리포머"],
+  ["p106", "고관절 굴곡근 스트레치", ["quads"], ["glutes"], "리포머"],
+  ["p107", "스트랩 가슴 스트레치", ["chest"], ["shoulders"], "리포머"],
+  ["p108", "소프트 랜딩 (점프보드)", ["quads", "glutes"], ["calves"], "리포머"],
+  ["p109", "패럴렐 점프 (점프보드)", ["quads", "glutes"], ["calves", "abs"], "리포머"],
+  ["p110", "V 포지션 점프 (점프보드)", ["adductors", "glutes"], ["calves", "abs"], "리포머"],
+  ["p111", "세컨드 포지션 점프 (점프보드)", ["adductors", "glutes"], ["quads"], "리포머"],
+  ["p112", "러닝 점프 (점프보드)", ["quads", "glutes"], ["calves"], "리포머"],
+  ["p113", "싱글 레그 점프 (점프보드)", ["glutes", "quads"], ["calves"], "리포머"],
+  ["p114", "턱 점프 (점프보드)", ["quads", "glutes"], ["abs"], "리포머"],
+  ["p115", "시저 점프 (점프보드)", ["quads", "hamstrings"], ["abs"], "리포머"],
+  ["p116", "사이드 라잉 점프 (점프보드)", ["glutes", "quads"], ["abs"], "리포머"],
+  ["p117", "힐 점프 (점프보드)", ["hamstrings", "glutes"], ["abs"], "리포머"],
+  ["p118", "스키 점프 (점프보드)", ["abs", "adductors"], ["glutes"], "리포머"],
+  ["p119", "포인트 점프 (점프보드)", ["calves", "quads"], ["glutes"], "리포머"],
+  ["p120", "브리딩", ["abs"], [], "캐딜락"],
+  ["p121", "롤링 인/아웃", ["abs"], ["back"], "캐딜락"],
+  ["p122", "롤링 스토막 마사지", ["abs", "quads"], ["glutes"], "캐딜락"],
+  ["p123", "숄더 롤다운", ["abs"], ["back"], "캐딜락"],
+  ["p124", "타워", ["abs", "hamstrings"], ["glutes", "back"], "캐딜락"],
+  ["p125", "몽키", ["hamstrings"], ["abs", "back"], "캐딜락"],
+  ["p126", "티저 (캐딜락)", ["abs"], ["back", "adductors"], "캐딜락"],
+  ["p127", "스완 (캐딜락)", ["back"], ["glutes", "hamstrings"], "캐딜락"],
+  ["p128", "머메이드 (캐딜락)", ["abs"], ["back"], "캐딜락"],
+  ["p129", "시티드 푸시스루", ["back"], ["triceps", "abs"], "캐딜락"],
+  ["p130", "리버스 푸시스루", ["back"], ["triceps", "abs"], "캐딜락"],
+  ["p131", "체스트 익스팬션 (캐딜락)", ["back"], ["shoulders", "triceps"], "캐딜락"],
+  ["p132", "싸이 스트레치 (캐딜락)", ["quads"], ["glutes", "abs"], "캐딜락"],
+  ["p133", "서서 스쿼트 (바)", ["quads", "glutes"], ["hamstrings"], "캐딜락"],
+  ["p134", "집업", ["shoulders"], ["back", "biceps"], "캐딜락"],
+  ["p135", "레그 스트레치 프론트 (캐딜락)", ["hamstrings"], ["glutes", "abs"], "캐딜락"],
+  ["p136", "레그 스프링 서클", ["adductors", "glutes"], ["hamstrings", "abs"], "캐딜락"],
+  ["p137", "레그 스프링 워킹", ["hamstrings", "glutes"], ["abs"], "캐딜락"],
+  ["p138", "레그 스프링 프로그", ["adductors", "glutes"], ["quads", "abs"], "캐딜락"],
+  ["p139", "레그 스프링 비트", ["adductors", "glutes"], ["abs"], "캐딜락"],
+  ["p140", "레그 스프링 바이시클", ["hamstrings", "glutes"], ["quads", "abs"], "캐딜락"],
+  ["p141", "레그 스프링 매지션", ["glutes", "hamstrings"], ["adductors", "abs"], "캐딜락"],
+  ["p142", "레그 스프링 에어플레인", ["glutes", "hamstrings"], ["abs", "back"], "캐딜락"],
+  ["p143", "사이드 레그 스프링 전방/후방", ["glutes"], ["hamstrings", "abs"], "캐딜락"],
+  ["p144", "사이드 레그 스프링 서클", ["glutes"], ["adductors", "abs"], "캐딜락"],
+  ["p145", "암 스프링 프레스 다운", ["back"], ["triceps", "abs"], "캐딜락"],
+  ["p146", "암 스프링 서클", ["shoulders", "back"], ["abs"], "캐딜락"],
+  ["p147", "암 스프링 플라잉 이글", ["back", "shoulders"], [], "캐딜락"],
+  ["p148", "암 스프링 삼두근", ["triceps"], ["shoulders"], "캐딜락"],
+  ["p149", "하프 행잉", ["back"], ["glutes", "hamstrings"], "캐딜락"],
+  ["p150", "행잉 스프레드 이글", ["back"], ["glutes", "shoulders"], "캐딜락"],
+  ["p151", "행잉 풀업 (트위스트)", ["back", "biceps"], ["abs"], "캐딜락"],
+  ["p152", "플라잉 스쿼럴", ["back", "shoulders"], ["glutes"], "캐딜락"],
+  ["p153", "몽키 온 어 스틱", ["back"], ["abs", "shoulders"], "캐딜락"],
+  ["p154", "푸시 다운 (체어)", ["abs"], ["triceps", "shoulders"], "체어"],
+  ["p155", "펌핑 (워셔우먼)", ["abs"], ["hamstrings", "shoulders"], "체어"],
+  ["p156", "프로그 (체어)", ["quads", "glutes"], ["adductors"], "체어"],
+  ["p157", "스파인 스트레치 포워드 (체어)", ["abs"], ["back"], "체어"],
+  ["p158", "머메이드 (체어)", ["abs"], ["back", "shoulders"], "체어"],
+  ["p159", "마운틴 클라임 (체어)", ["quads", "glutes"], ["hamstrings", "calves"], "체어"],
+  ["p160", "풀업 (체어)", ["abs", "shoulders"], ["triceps"], "체어"],
+  ["p161", "고잉 업 프론트", ["quads", "glutes"], ["calves", "abs"], "체어"],
+  ["p162", "플라잉 이글 (체어)", ["back"], ["shoulders", "glutes"], "체어"],
+  ["p163", "스타 (체어)", ["abs", "shoulders"], ["glutes"], "체어"],
+  ["p164", "레그 스트레치 프론트 (바렐)", ["hamstrings"], ["glutes"], "바렐"],
+  ["p165", "레그 스트레치 사이드 (바렐)", ["adductors"], ["abs"], "바렐"],
+  ["p166", "레그 스트레치 백 (바렐)", ["quads"], ["glutes"], "바렐"],
+  ["p167", "숏박스 라운드 (바렐)", ["abs"], [], "바렐"],
+  ["p168", "숏박스 트위스트 (바렐)", ["abs"], ["back"], "바렐"],
+  ["p169", "숏박스 어라운드 더 월드 (바렐)", ["abs"], ["back"], "바렐"],
+  ["p170", "스파인 스트레치 (바렐)", ["back"], ["chest"], "바렐"],
+  ["p171", "사이드 싯업 (바렐)", ["abs"], ["back"], "바렐"],
+  ["p172", "호스백 (바렐)", ["adductors", "abs"], ["back"], "바렐"],
+  ["p173", "백벤드 (바렐)", ["back"], ["glutes", "shoulders"], "바렐"],
+  ["p174", "백 워크오버", ["back", "shoulders"], ["glutes", "abs"], "바렐"],
+  ["p175", "핸드스탠드 (바렐)", ["shoulders"], ["triceps", "abs"], "바렐"],
+  ["p176", "점핑 오프 더 스토막", ["back", "glutes"], ["hamstrings"], "바렐"],
+  ["p177", "흉곽 호흡", ["abs"], [], "매트"],
+  ["p178", "펠빅 틸트", ["abs"], ["glutes"], "매트"],
+  ["p179", "힐 슬라이드", ["abs"], ["hamstrings"], "매트"],
+  ["p180", "테이블탑", ["abs"], ["quads"], "매트"],
+  ["p181", "니 오프닝", ["abs"], ["adductors"], "매트"],
+  ["p182", "발끝 터치", ["abs"], [], "매트"],
+  ["p183", "데드버그 (매트)", ["abs"], [], "매트"],
+  ["p184", "조절된 마칭", ["abs"], ["quads"], "매트"],
+  ["p185", "체스트 리프트", ["abs"], [], "매트"],
+  ["p186", "체스트 리프트 회전", ["abs"], [], "매트"],
+  ["p187", "펠빅 컬", ["glutes", "hamstrings"], ["abs"], "매트"],
+  ["p188", "브릿지 마칭", ["glutes"], ["hamstrings", "abs"], "매트"],
+  ["p189", "브릿지 외전", ["glutes"], ["hamstrings", "adductors"], "매트"],
+  ["p190", "브릿지 발뒤꿈치 들기", ["glutes", "calves"], ["hamstrings"], "매트"],
+  ["p191", "싱글 레그 브릿지", ["glutes", "hamstrings"], ["abs"], "매트"],
+  ["p192", "숄더 브릿지", ["glutes", "hamstrings"], ["abs", "back"], "매트"],
+  ["p193", "하이 브릿지", ["glutes", "back"], ["shoulders", "triceps"], "매트"],
+  ["p194", "싱글 레그 서클", ["abs"], ["adductors", "glutes"], "매트"],
+  ["p195", "롤링 라이크 어 볼", ["abs"], [], "매트"],
+  ["p196", "싱글 레그 스트레치", ["abs"], ["quads"], "매트"],
+  ["p197", "더블 레그 스트레치", ["abs"], ["quads"], "매트"],
+  ["p198", "싱글 스트레이트 레그 스트레치", ["abs"], ["hamstrings"], "매트"],
+  ["p199", "더블 스트레이트 레그 스트레치", ["abs"], ["quads", "adductors"], "매트"],
+  ["p200", "크리스 크로스", ["abs"], [], "매트"],
+  ["p201", "스파인 스트레치 포워드", ["abs"], ["hamstrings", "back"], "매트"],
+  ["p202", "오픈 레그 로커", ["abs"], ["hamstrings"], "매트"],
+  ["p203", "코크스크루", ["abs"], ["adductors", "glutes"], "매트"],
+  ["p204", "쏘우", ["abs"], ["hamstrings", "back"], "매트"],
+  ["p205", "스핑크스 (베이비 스완)", ["back"], ["glutes"], "매트"],
+  ["p206", "스완 (매트)", ["back"], ["glutes", "hamstrings"], "매트"],
+  ["p207", "스완 다이브", ["back", "glutes"], ["hamstrings"], "매트"],
+  ["p208", "싱글 레그 킥", ["hamstrings"], ["glutes", "back"], "매트"],
+  ["p209", "더블 레그 킥", ["hamstrings", "back"], ["glutes"], "매트"],
+  ["p210", "넥 롤", ["back"], [], "매트"],
+  ["p211", "넥 풀", ["abs"], ["back", "hamstrings"], "매트"],
+  ["p212", "시저스", ["abs"], ["hamstrings", "quads"], "매트"],
+  ["p213", "바이시클 (매트)", ["abs"], ["hamstrings", "quads"], "매트"],
+  ["p214", "스파인 트위스트", ["abs"], ["back"], "매트"],
+  ["p215", "롤오버", ["abs"], ["back", "hamstrings"], "매트"],
+  ["p216", "잭나이프", ["abs"], ["back", "glutes"], "매트"],
+  ["p217", "컨트롤 밸런스", ["abs"], ["glutes", "hamstrings"], "매트"],
+  ["p218", "사이드 킥 전방/후방", ["glutes"], ["hamstrings", "abs"], "매트"],
+  ["p219", "사이드 킥 업/다운", ["glutes"], ["adductors"], "매트"],
+  ["p220", "사이드 킥 서클", ["glutes"], ["adductors", "abs"], "매트"],
+  ["p221", "사이드 킥 바이시클", ["glutes"], ["hamstrings", "quads"], "매트"],
+  ["p222", "사이드 킥 허벅지 안쪽", ["adductors"], ["abs"], "매트"],
+  ["p223", "사이드 킥 핫 포테이토", ["glutes"], ["abs"], "매트"],
+  ["p224", "사이드 킥 닐링", ["glutes", "abs"], ["shoulders"], "매트"],
+  ["p225", "티저", ["abs"], ["quads"], "매트"],
+  ["p226", "티저 트위스트", ["abs"], ["quads"], "매트"],
+  ["p227", "힙 서클 (힙 트위스트)", ["abs"], ["quads", "shoulders"], "매트"],
+  ["p228", "스위밍", ["back", "glutes"], ["hamstrings", "shoulders"], "매트"],
+  ["p229", "레그 풀 프론트", ["abs", "shoulders"], ["glutes"], "매트"],
+  ["p230", "레그 풀 백", ["glutes", "triceps"], ["hamstrings", "shoulders"], "매트"],
+  ["p231", "사이드 벤드", ["abs", "shoulders"], ["back"], "매트"],
+  ["p232", "부메랑", ["abs"], ["back", "triceps"], "매트"],
+  ["p233", "씰", ["abs"], [], "매트"],
+  ["p234", "크랩", ["abs"], [], "매트"],
+  ["p235", "로킹", ["back", "glutes"], ["quads", "chest"], "매트"],
+  ["p236", "필라테스 푸시업", ["chest", "triceps"], ["abs", "shoulders"], "매트"],
+  ["p237", "밸런스 포인트", ["abs"], ["quads"], "매트"],
+  ["p238", "앉아서 롤다운", ["abs"], ["back"], "매트"],
+  ["p239", "서서 롤다운", ["abs"], ["back", "hamstrings"], "매트"],
+  ["p240", "캣 카우 (캣 스트레치)", ["back"], ["abs"], "매트"],
+  ["p241", "버드독 (매트)", ["abs", "glutes"], ["back", "shoulders"], "매트"],
+  ["p242", "클램 (클램쉘)", ["glutes"], [], "매트"],
+  ["p243", "사이드 레그 리프트", ["glutes"], ["abs"], "매트"],
+  ["p244", "네발 자세 둔근 킥", ["glutes"], ["hamstrings", "abs"], "매트"],
+  ["p245", "백 익스텐션", ["back"], ["glutes"], "매트"],
+  ["p246", "흉추 신전 (T자 팔)", ["back"], ["shoulders"], "매트"],
+  ["p247", "엎드려 다리 들어올리기", ["glutes", "hamstrings"], ["back"], "매트"],
+  ["p248", "프론트 플랭크", ["abs"], ["shoulders", "glutes"], "매트"],
+  ["p249", "플랭크 다리 들어올리기", ["abs", "glutes"], ["shoulders"], "매트"],
+  ["p250", "플랭크 어깨 탭", ["abs", "shoulders"], [], "매트"],
+  ["p251", "플랭크 잭", ["abs"], ["shoulders", "glutes"], "매트"],
+  ["p252", "사이드 플랭크 (매트)", ["abs"], ["glutes", "shoulders"], "매트"],
+  ["p253", "사이드 플랭크 골반 딥", ["abs"], ["glutes", "shoulders"], "매트"],
+  ["p254", "사이드 플랭크 스레드", ["abs"], ["shoulders", "back"], "매트"],
+  ["p255", "스타 (매트)", ["abs", "glutes"], ["shoulders"], "매트"],
+  ["p256", "스쿼트 (맨몸)", ["quads", "glutes"], ["hamstrings"], "매트"],
+  ["p257", "카프 레이즈 (맨몸)", ["calves"], [], "매트"],
+  ["p258", "한 다리 균형", ["glutes"], ["calves", "abs"], "매트"],
+  ["p259", "머메이드 (매트)", ["abs"], ["back"], "매트"],
+  ["p260", "스레드 더 니들", ["back"], ["shoulders"], "매트"],
+  ["p261", "오픈북 (가슴 열기)", ["back"], ["chest"], "매트"],
+  ["p262", "앉아서 흉추 회전", ["back", "abs"], [], "매트"],
+  ["p263", "무릎 좌우로 넘기기", ["abs"], ["back"], "매트"],
+  ["p264", "휴식 자세 (차일드 포즈)", ["back"], [], "매트"],
+  ["p265", "누워서 햄스트링 스트레치", ["hamstrings"], [], "매트"],
+  ["p266", "누워서 팔 뻗기", ["shoulders"], ["abs"], "매트"],
+  ["p267", "서서 팔 돌리기", ["shoulders"], [], "매트"],
+  ["p268", "넥 스트레치", ["back"], [], "매트"],
+  ["p269", "발목 돌리기 / 펴고 당기기", ["calves"], [], "매트"],
+  ["p270", "벽 기대 앉기 (월 싯)", ["quads", "glutes"], ["abs"], "매트"],
+  ["p271", "월 스쿼트", ["quads", "glutes"], ["hamstrings"], "매트"],
+  ["p272", "월 스쿼트 점프", ["quads", "glutes"], ["calves"], "매트"],
+  ["p273", "월 브릿지", ["glutes", "hamstrings"], ["abs"], "매트"],
+  ["p274", "월 브릿지 마칭", ["glutes", "hamstrings"], ["abs"], "매트"],
+  ["p275", "월 카프 레이즈", ["calves"], [], "매트"],
+  ["p276", "월 마칭", ["abs"], ["quads", "glutes"], "매트"],
+  ["p277", "월 레그 서클", ["abs"], ["adductors", "glutes"], "매트"],
+  ["p278", "월 다리 슬라이드", ["abs"], ["hamstrings"], "매트"],
+  ["p279", "월 헌드레드", ["abs"], [], "매트"],
+  ["p280", "월 롤다운", ["abs"], ["back", "hamstrings"], "매트"],
+  ["p281", "월 엔젤", ["back", "shoulders"], [], "매트"],
+  ["p282", "월 가슴 열기", ["chest"], ["shoulders"], "매트"],
+  ["p283", "월 푸시업", ["chest", "triceps"], ["shoulders", "abs"], "매트"],
+  ["p284", "월 마운틴 클라이머", ["abs"], ["shoulders", "quads"], "매트"],
+  ["p285", "월 티저", ["abs"], ["quads"], "매트"],
+  ["p286", "월 시저스", ["abs"], ["hamstrings"], "매트"],
+  ["p287", "월 머메이드", ["abs"], ["back"], "매트"],
+  ["p288", "월 컨트롤 밸런스", ["abs"], ["glutes", "hamstrings"], "매트"],
+  ["p289", "월 핸드스탠드", ["shoulders"], ["triceps", "abs"], "매트"],
+  ["p290", "월 종아리 스트레치", ["calves"], [], "매트"],
+  ["p291", "매직 서클 암 프레스", ["chest"], ["shoulders", "abs"], "소도구"],
+  ["p292", "매직 서클 체스트 프레스", ["chest"], ["shoulders", "triceps"], "소도구"],
+  ["p293", "매직 서클 오버헤드 프레스", ["shoulders"], ["chest", "abs"], "소도구"],
+  ["p294", "매직 서클 내전근", ["adductors"], ["abs"], "소도구"],
+  ["p295", "매직 서클 사이드 라잉 내전근", ["adductors"], ["glutes", "abs"], "소도구"],
+  ["p296", "매직 서클 외전근", ["glutes"], ["abs"], "소도구"],
+  ["p297", "매직 서클 누워서 레그 프레스", ["adductors"], ["abs"], "소도구"],
+  ["p298", "매직 서클 스탠딩 스퀴즈", ["adductors"], ["glutes"], "소도구"],
+  ["p299", "매직 서클 스쿼트", ["quads", "adductors"], ["glutes"], "소도구"],
+  ["p300", "매직 서클 브릿지", ["glutes", "adductors"], ["hamstrings"], "소도구"],
+  ["p301", "매직 서클 싱글 레그 브릿지", ["glutes", "hamstrings"], ["adductors"], "소도구"],
+  ["p302", "매직 서클 하이 브릿지", ["glutes", "adductors"], ["back", "shoulders"], "소도구"],
+  ["p303", "매직 서클 앱 컬", ["abs"], ["adductors"], "소도구"],
+  ["p304", "매직 서클 헌드레드", ["abs"], ["adductors"], "소도구"],
+  ["p305", "매직 서클 롤업", ["abs"], ["adductors"], "소도구"],
+  ["p306", "매직 서클 롤오버", ["abs"], ["adductors"], "소도구"],
+  ["p307", "매직 서클 티저", ["abs"], ["chest", "shoulders"], "소도구"],
+  ["p308", "매직 서클 앉아서 트위스트", ["abs"], ["chest", "back"], "소도구"],
+  ["p309", "매직 서클 머메이드 트위스트", ["abs"], ["chest", "back"], "소도구"],
+  ["p310", "매직 서클 컨트롤 밸런스", ["abs"], ["adductors", "glutes"], "소도구"],
+  ["p311", "미니볼 브릿지", ["glutes", "adductors"], ["hamstrings"], "소도구"],
+  ["p312", "미니볼 앱 컬", ["abs"], [], "소도구"],
+  ["p313", "미니볼 앉아서 스퀴즈", ["adductors"], ["abs", "back"], "소도구"],
+  ["p314", "미니볼 앉아서 트위스트", ["abs"], ["back"], "소도구"],
+  ["p315", "미니볼 테이블탑", ["abs"], ["quads"], "소도구"],
+  ["p316", "미니볼 헌드레드", ["abs"], ["adductors"], "소도구"],
+  ["p317", "미니볼 하프 롤백", ["abs"], [], "소도구"],
+  ["p318", "미니볼 스완 프렙", ["back"], ["glutes"], "소도구"],
+  ["p319", "미니볼 사이드 레그 리프트", ["glutes"], ["abs"], "소도구"],
+  ["p320", "짐볼 브릿지", ["hamstrings", "glutes"], ["abs"], "소도구"],
+  ["p321", "짐볼 싱글 레그 브릿지", ["hamstrings", "glutes"], ["abs"], "소도구"],
+  ["p322", "짐볼 헌드레드", ["abs"], ["glutes", "hamstrings"], "소도구"],
+  ["p323", "짐볼 복부 컬", ["abs"], [], "소도구"],
+  ["p324", "짐볼 복사근 컬", ["abs"], [], "소도구"],
+  ["p325", "짐볼 롤다운", ["abs"], [], "소도구"],
+  ["p326", "짐볼 롤아웃", ["abs"], ["back", "shoulders"], "소도구"],
+  ["p327", "짐볼 벽 스쿼트", ["quads", "glutes"], ["hamstrings"], "소도구"],
+  ["p328", "짐볼 플랭크", ["abs"], ["shoulders", "glutes"], "소도구"],
+  ["p329", "짐볼 플랭크 다리 들기", ["abs", "glutes"], ["shoulders"], "소도구"],
+  ["p330", "짐볼 사이드 플랭크", ["abs"], ["glutes", "shoulders"], "소도구"],
+  ["p331", "짐볼 니 턱", ["abs"], ["quads", "shoulders"], "소도구"],
+  ["p332", "짐볼 파이크", ["abs"], ["shoulders"], "소도구"],
+  ["p333", "짐볼 트위스트 잭나이프", ["abs"], ["shoulders"], "소도구"],
+  ["p334", "짐볼 푸시업", ["chest", "triceps"], ["abs", "shoulders"], "소도구"],
+  ["p335", "짐볼 등 신전", ["back"], ["glutes", "hamstrings"], "소도구"],
+  ["p336", "짐볼 흉추 스트레치", ["back"], ["chest"], "소도구"],
+  ["p337", "짐볼 머메이드", ["abs"], ["back"], "소도구"],
+  ["p338", "밴드 시티드 로우 (매트)", ["back"], ["biceps"], "소도구"],
+  ["p339", "밴드 로우 + 회전", ["back"], ["abs", "biceps"], "소도구"],
+  ["p340", "밴드 랫 풀", ["back"], ["shoulders"], "소도구"],
+  ["p341", "밴드 랫 풀 + 회전", ["back"], ["abs"], "소도구"],
+  ["p342", "밴드 오버헤드 풀", ["back", "shoulders"], [], "소도구"],
+  ["p343", "밴드 체스트 오프닝", ["back", "shoulders"], [], "소도구"],
+  ["p344", "밴드 체스트 프레스 (앉아서)", ["chest"], ["triceps", "shoulders"], "소도구"],
+  ["p345", "밴드 체스트 플라이", ["chest"], ["shoulders"], "소도구"],
+  ["p346", "밴드 어깨 외회전", ["shoulders"], ["back"], "소도구"],
+  ["p347", "밴드 바이셉스 컬", ["biceps"], ["forearms"], "소도구"],
+  ["p348", "밴드 트라이셉스 익스텐션", ["triceps"], ["shoulders"], "소도구"],
+  ["p349", "밴드 레그 프레스", ["quads", "glutes"], ["hamstrings"], "소도구"],
+  ["p350", "밴드 레그 프레스 업", ["hamstrings", "glutes"], ["quads"], "소도구"],
+  ["p351", "밴드 레그 서클", ["adductors", "glutes"], ["abs"], "소도구"],
+  ["p352", "밴드 브릿지", ["glutes"], ["hamstrings"], "소도구"],
+  ["p353", "밴드 싱글 레그 브릿지", ["glutes", "hamstrings"], ["abs"], "소도구"],
+  ["p354", "밴드 클램", ["glutes"], [], "소도구"],
+  ["p355", "밴드 사이드 킥", ["glutes"], ["hamstrings", "abs"], "소도구"],
+  ["p356", "밴드 사이드 킥 닐링", ["glutes", "abs"], ["shoulders"], "소도구"],
+  ["p357", "밴드 사이드 스텝", ["glutes"], ["quads"], "소도구"],
+  ["p358", "밴드 롤업", ["abs"], ["back"], "소도구"],
+  ["p359", "밴드 롤오버", ["abs"], ["back", "hamstrings"], "소도구"],
+  ["p360", "밴드 티저", ["abs"], ["back", "quads"], "소도구"],
+  ["p361", "밴드 티저 로우", ["abs", "back"], ["biceps"], "소도구"],
+  ["p362", "밴드 스위밍", ["back", "glutes"], ["hamstrings", "shoulders"], "소도구"],
+  ["p363", "밴드 머메이드", ["abs"], ["back", "shoulders"], "소도구"],
+  ["p364", "밴드 컨트롤 밸런스", ["abs"], ["glutes", "hamstrings"], "소도구"],
+  ["p365", "폼롤러 호흡", ["abs"], ["chest"], "소도구"],
+  ["p366", "폼롤러 스노우 엔젤", ["chest", "shoulders"], ["back"], "소도구"],
+  ["p367", "폼롤러 마칭", ["abs"], ["quads"], "소도구"],
+  ["p368", "폼롤러 헌드레드", ["abs"], ["shoulders"], "소도구"],
+  ["p369", "폼롤러 롤업", ["abs"], ["back"], "소도구"],
+  ["p370", "폼롤러 티저", ["abs"], ["quads"], "소도구"],
+  ["p371", "폼롤러 브릿지", ["glutes", "hamstrings"], ["abs"], "소도구"],
+  ["p372", "폼롤러 싱글 레그 브릿지", ["hamstrings", "glutes"], ["abs"], "소도구"],
+  ["p373", "폼롤러 햄스트링 컬", ["hamstrings"], ["glutes", "abs"], "소도구"],
+  ["p374", "폼롤러 플랭크", ["abs"], ["shoulders", "glutes"], "소도구"],
+  ["p375", "폼롤러 파이크", ["abs"], ["shoulders"], "소도구"],
+  ["p376", "폼롤러 푸시업", ["chest", "triceps"], ["abs", "shoulders"], "소도구"],
+  ["p377", "폼롤러 스타", ["abs"], ["glutes", "shoulders"], "소도구"],
+  ["p378", "폼롤러 스완", ["back"], ["shoulders"], "소도구"],
+  ["p379", "폼롤러 흉추 신전", ["back"], [], "소도구"],
+  ["p380", "폼롤러 벽 스쿼트", ["quads", "glutes"], ["back"], "소도구"],
+  ["p381", "폼롤러 서서 균형 잡기", ["calves", "glutes"], ["abs"], "소도구"],
+  ["p382", "폼롤러 대퇴사두 이완", ["quads"], [], "소도구"],
+  ["p383", "폼롤러 햄스트링 이완", ["hamstrings"], ["glutes"], "소도구"],
+  ["p384", "폼롤러 종아리 이완", ["calves"], [], "소도구"],
+  ["p385", "폼롤러 허벅지 바깥 이완", ["glutes"], ["quads"], "소도구"],
+  ["p386", "폼롤러 둔근 이완", ["glutes"], [], "소도구"],
+  ["p387", "블록 브릿지", ["glutes", "adductors"], ["hamstrings"], "소도구"],
+  ["p388", "블록 지지 브릿지 (휴식)", ["glutes"], ["abs"], "소도구"],
+  ["p389", "블록 싱글 레그 브릿지", ["glutes", "hamstrings"], ["abs"], "소도구"],
+  ["p390", "블록 하이 브릿지 (한 다리)", ["glutes", "hamstrings"], ["back", "shoulders"], "소도구"],
+  ["p391", "블록 헌드레드", ["abs"], ["adductors"], "소도구"],
+  ["p392", "블록 티저", ["abs"], ["adductors", "shoulders"], "소도구"],
+  ["p393", "블록 플랭크", ["abs", "adductors"], ["shoulders"], "소도구"],
+  ["p394", "블록 데피싯 푸시업", ["chest", "triceps"], ["shoulders", "abs"], "소도구"],
+  ["p395", "블록 경추 정렬", ["back"], [], "소도구"],
+  ["p396", "의자 앉아서 마칭", ["quads"], ["abs"], "소도구"],
+  ["p397", "의자 앉아서 무릎 펴기", ["quads"], [], "소도구"],
+  ["p398", "의자 앉아서 뒤꿈치·발끝 들기", ["calves"], [], "소도구"],
+  ["p399", "의자 트위스트", ["abs"], ["back"], "소도구"],
+  ["p400", "의자 팔 올리기", ["shoulders"], ["back"], "소도구"],
+  ["p401", "의자 가슴 열기", ["back"], ["chest"], "소도구"],
+  ["p402", "의자 사이드 벤드", ["abs"], ["back"], "소도구"],
+  ["p403", "의자 앉았다 일어서기", ["quads", "glutes"], ["hamstrings"], "소도구"],
+  ["p404", "의자 잡고 뒤꿈치 들기", ["calves"], [], "소도구"],
+  ["p405", "의자 잡고 옆으로 다리 들기", ["glutes"], [], "소도구"],
+  ["p406", "의자 잡고 뒤로 다리 들기", ["glutes", "hamstrings"], [], "소도구"],
+  ["p407", "의자 잡고 한 발 균형", ["glutes"], ["calves", "abs"], "소도구"],
+].map(([id, name, p, s, eq]) => ({ id, name, p, s, eq, cat: "pilates", note: "", media: [] }));
 // 기본 운동 (서버의 운동 목록 표에도 같은 id로 들어 있음). p = 주 부위, s = 보조 부위, eq = 도구
 const DEFAULT_EXERCISES = [
   { id: "bench", name: "벤치프레스", p: ["chest"], s: ["triceps", "shoulders"], eq: "바벨" },
@@ -314,7 +724,7 @@ const DEFAULT_EXERCISES = [
   { id: "pi_swanchair", name: "스완 (체어)", p: ["back"], s: ["glutes"], eq: "체어" },
   { id: "pi_swanbarrel", name: "스완 (바렐)", p: ["back"], s: ["glutes"], eq: "바렐" },
   { id: "pi_sidestretch", name: "사이드 스트레치", p: ["abs"], s: [], eq: "바렐" },
-].map((e) => ({ ...e, cat: "pilates", note: "", media: [] })));
+].map((e) => ({ ...e, cat: "pilates", note: "", media: [] })), PILATES_CATALOG);
 // 지금 쓰는 운동 목록 (앱이 그릴 때마다 db.exercises로 갱신)
 let EX = Object.fromEntries(DEFAULT_EXERCISES.map((e) => [e.id, e]));
 let PEOPLE = {}; // id -> { name, role } 서버에서 볼 수 있는 계정
@@ -605,7 +1015,10 @@ function loadDB() {
       else if (!x.pilatesSeeded) { const have = new Set(x.exercises.map((e) => e.id)); x.exercises = x.exercises.map((e) => ({ ...e, cat: e.cat || "gym" })).concat(DEFAULT_EXERCISES.filter((e) => e.cat === "pilates" && !have.has(e.id)).map((e) => ({ ...e }))); }
       x.pilatesSeeded = true;
       if (!x.catalogSeeded) { const nk = (e) => e.name.replace(/\s/g, ""), have = new Set(x.exercises.flatMap((e) => [e.id, nk(e)])); x.exercises = x.exercises.concat(CATALOG.filter((e) => !have.has(e.id) && !have.has(nk(e))).map((e) => ({ ...e }))); }
-      x.catalogSeeded = true; return x; } } catch (e) {}
+      x.catalogSeeded = true;
+      // 헬스와 필라테스는 같은 이름이 따로 있을 수 있어 필라테스 안에서만 겹치는지 봄
+      if (!x.pilatesCatalogSeeded) { const nk = (e) => e.name.replace(/\s/g, ""), have = new Set(x.exercises.flatMap((e) => (e.cat === "pilates" ? [e.id, nk(e)] : [e.id]))); x.exercises = x.exercises.concat(PILATES_CATALOG.filter((e) => !have.has(e.id) && !have.has(nk(e))).map((e) => ({ ...e }))); }
+      x.pilatesCatalogSeeded = true; return x; } } catch (e) {}
   return sampleDB();
 }
 function useStore() { return useContext(Store); }
@@ -624,8 +1037,47 @@ const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else 
 const STORE_APP = typeof window !== "undefined" && !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 const WEB_BASE = "https://crackgym.github.io/crack-gym/";
 const webUrl = (p) => (STORE_APP ? WEB_BASE + p : p);
-const UPGRADE_HINT = STORE_APP ? "" : " 사람 아이콘 › 내 구독에서 등급을 올려 주세요.";
+const UPGRADE_HINT = STORE_APP ? "" : " 오른쪽 위 내 메뉴 › 마이페이지 › 내 구독에서 등급을 올려 주세요.";
 /* 뒤로가기 (안드로이드 뒤로 버튼): 열린 창·하위 화면을 위에서부터 하나씩 닫음. 다 닫혔으면 App이 이전 탭으로 */
+/* 넓은 화면(데스크탑 웹, 1024px 이상)인지. head.html의 데스크탑 배치와 같은 기준 */
+const WIDE_MQ = typeof window !== "undefined" && window.matchMedia ? window.matchMedia("(min-width:1024px)") : null;
+function useWide() {
+  const [w, setW] = useState(!!(WIDE_MQ && WIDE_MQ.matches));
+  useEffect(() => { if (!WIDE_MQ) return; const f = () => setW(WIDE_MQ.matches); f(); if (WIDE_MQ.addEventListener) { WIDE_MQ.addEventListener("change", f); return () => WIDE_MQ.removeEventListener("change", f); } WIDE_MQ.addListener(f); return () => WIDE_MQ.removeListener(f); }, []);
+  return w;
+}
+/* 화면 모드(다크·파스텔). 색은 head.html의 변수 두 벌, 적용은 head.html의 crackgymTheme(). 이 기기에 저장하고, 로그인하면 계정(user_metadata.theme)에도 저장해 다른 기기에서도 같음 */
+const THEME_KEY = KEY + ".theme", THEMES = [["dark", "다크 모드"], ["pastel", "파스텔 모드"]];
+const curTheme = () => (document.documentElement.dataset.theme === "pastel" ? "pastel" : "dark");
+// 스토어 앱: 상태 표시줄(시계·배터리) 글자색도 맞춤. DARK = 어두운 바탕용 흰 글자
+const statusBar = (t) => { try { const C = window.Capacitor; if (C && C.isNativePlatform && C.isNativePlatform() && C.registerPlugin) Promise.resolve(C.registerPlugin("StatusBar").setStyle({ style: t === "pastel" ? "LIGHT" : "DARK" })).catch(() => {}); } catch (e) {} };
+if (curTheme() === "pastel") statusBar("pastel");
+const applyTheme = (t) => { window.crackgymTheme(t); statusBar(t); lsSet(THEME_KEY, t); window.dispatchEvent(new Event("crackgym-theme")); };
+let themeSaving = 0; // 저장 중에는 계정에 있던 예전 값으로 되돌리지 않음
+function ThemeCard({ srv }) {
+  const [t, setT] = useState(curTheme), [err, setErr] = useState("");
+  useEffect(() => { const f = () => setT(curTheme()); window.addEventListener("crackgym-theme", f); return () => window.removeEventListener("crackgym-theme", f); }, []);
+  const pick = async (k) => {
+    const old = curTheme(); if (k === old) return;
+    setErr(""); applyTheme(k);
+    if (!srv) return;
+    const n = ++themeSaving;
+    let error; try { ({ error } = await srv.sb.auth.updateUser({ data: { theme: k } })); } catch (e) { error = e; }
+    if (n !== themeSaving) return; // 그 사이 다시 고름
+    themeSaving = 0;
+    if (error) { applyTheme(old); setErr("저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요."); }
+  };
+  return (
+    <Card title="개인 설정 · 화면 모드">
+      <div className="modes" role="radiogroup" aria-label="화면 모드" id="theme-pick">
+        {THEMES.map(([k, l]) => <button type="button" key={k} role="radio" aria-checked={t === k} data-mode={k} className={"mode" + (t === k ? " on" : "")} onClick={() => pick(k)}>
+          <span className={"mode-pv " + k} aria-hidden="true"><i /><i /><span><i /><i /><i /></span></span>
+          <span>{l}{t === k && <span aria-hidden="true">✓</span>}</span></button>)}
+      </div>
+      {err ? <p className="small errtxt" role="alert">{err}</p> : <p className="small muted" style={{ marginTop: 8 }}>{srv ? "누르면 바로 바뀌고, 같은 계정으로 로그인한 다른 기기에도 적용돼요." : "누르면 바로 바뀌고, 이 기기에 저장돼요."}</p>}
+    </Card>
+  );
+}
 const BACK = [];
 function useBack(fn, on = true) {
   const ref = useRef(fn); ref.current = fn;
@@ -647,7 +1099,7 @@ function DocViewer({ path, onClose }) {
     <div className="sheet docview" role="dialog" aria-modal="true" id="docview">
       <div className="sheet-h"><b>{title}</b><button className="btn ghost small" id="doc-close" onClick={onClose}>닫기</button></div>
       <iframe title={title} src={path} onLoad={(e) => { try {
-        const d = e.target.contentDocument; d.documentElement.setAttribute("data-theme", "dark");
+        const d = e.target.contentDocument; d.documentElement.setAttribute("data-theme", curTheme() === "pastel" ? "light" : "dark");
         d.addEventListener("click", (ev) => { const a = ev.target.closest && ev.target.closest("a"); if (a && /^\.\.\/?$/.test(a.getAttribute("href") || "")) { ev.preventDefault(); onClose(); } }); // 약관의 ‘앱으로’ 링크 = 창 닫기
       } catch (x) {} }} />
     </div>
@@ -776,7 +1228,7 @@ function SocialButtons({ sb, onMsg, remember }) {
   return (
     <div className="social" id="a-social">
       {list.map((k) => <button key={k} type="button" className={"sbtn " + k} data-social={k} disabled={!!busy} onClick={() => go(k)}><SocialIcon k={k} /><span>{busy === k ? "잠시만요…" : `${SOCIAL[k].name}로 계속하기`}</span></button>)}
-      <p className="small muted center">이미 이메일로 가입했다면 이메일로 로그인한 뒤 계정 · 저장 창에서 연결하세요.</p>
+      <p className="small muted center">이미 이메일로 가입했다면 이메일로 로그인한 뒤 마이페이지에서 연결하세요.</p>
       <div className="ordiv"><span>또는 이메일로</span></div>
     </div>
   );
@@ -813,12 +1265,12 @@ function FinishSignup({ sb, user, profile, onDone, onLogout, onRemoved }) {
             <Field label="이름"><input id="fin-name" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} autoComplete="name" /></Field>
             {msg && <p className="small errtxt" id="fin-msg" role="status">{msg}</p>}
             <button className="btn" type="submit" id="fin-go" disabled={busy}>{busy ? "잠시만요…" : "시작하기"}</button>
-            <p className="small muted center">시작하면 <LegalLinks keys={["terms", "privacy"]} />에 동의하는 것으로 봐요.</p>
+            <p className="small muted center">시작하면 <LegalLinks keys={["terms", "privacy"]} />에 동의하게 돼요. 욕설, 괴롭힘, 성적인 내용은 허용하지 않으며, 신고가 확인되면 이용이 제한돼요.</p>
           </form>
         </Card>
         <Card title="이미 이메일로 가입했나요?">
           {!old ? <><p className="small muted">새로 시작하지 않고 쓰던 계정에 이 로그인을 연결할 수 있어요.</p><button className="btn ghost small" id="fin-old" onClick={() => setOld(true)}>쓰던 계정에 연결하기</button></> :
-          <><p className="small">방금 만들어진 빈 계정을 지우고 로그인 화면으로 가요. 이메일로 로그인한 뒤 계정 · 저장 창의 로그인 방법에서 연결하세요.</p>
+          <><p className="small">방금 만들어진 빈 계정을 지우고 로그인 화면으로 가요. 이메일로 로그인한 뒤 마이페이지의 로그인 방법에서 연결하세요.</p>
             <div className="row wrap"><button className="btn small" id="fin-old-ok" disabled={busy} onClick={drop}>이메일로 로그인하기</button><button className="btn ghost small" disabled={busy} onClick={() => setOld(false)}>취소</button></div></>}
         </Card>
         <div className="row center"><button className="linkbtn" onClick={onLogout}>로그아웃</button></div>
@@ -853,7 +1305,7 @@ function PasswordForm({ sb, user, onDone, onCancel }) {
     </form>
   );
 }
-/* 계정 · 저장 창: 로그인 방법 보기 · 연결 · 해제 (모든 계정 유형) */
+/* 마이페이지: 로그인 방법 보기 · 연결 · 해제 (모든 계정 유형) */
 function LoginMethodsCard({ srv, note }) {
   const [me, setMe] = useState(null), [pwOpen, setPwOpen] = useState(false), [busy, setBusy] = useState(""), [ask, setAsk] = useState(""), [msg, setMsg] = useState(note || null);
   const on = socialOn(), { sb } = srv;
@@ -901,17 +1353,19 @@ function getSB(cfg) {
   }
   return sbCache.client;
 }
+const USED_EMAIL = "이미 가입된 이메일이에요. 로그인해 주세요. 비밀번호가 없거나 기억나지 않으면 ‘비밀번호를 잊었어요’를 누르세요.";
 function errMsg(e) {
   const s = String((e && (e.message || e.error_description)) || e || "");
   if (/fetch|network|load failed/i.test(s)) return "서버에 연결할 수 없습니다. 인터넷 연결과 서버 주소를 확인하세요.";
   if (/does not exist|PGRST20[25]|schema cache/i.test(s) || (e && (e.code === "42P01" || e.code === "PGRST205"))) return "서버에 표가 아직 없습니다. 안내서대로 schema.sql을 SQL Editor에서 실행하세요.";
   if (/Invalid login credentials/i.test(s)) return "이메일 또는 비밀번호가 맞지 않습니다.";
   if (/Email not confirmed/i.test(s)) return "메일 인증이 아직 안 됐습니다. 메일함이나 스팸함의 인증 링크를 누른 뒤 다시 로그인하세요.";
-  if (/already registered|already been registered/i.test(s)) return "이미 가입된 이메일입니다. 로그인해 주세요.";
+  if (/already registered|already been registered/i.test(s)) return USED_EMAIL;
   if (/rate limit|too many/i.test(s)) return "잠시 뒤에 다시 시도해 주세요. 짧은 시간에 요청이 너무 많았습니다.";
   if (/Email address .* is invalid|invalid format|validate email/i.test(s)) return "이 이메일 주소는 쓸 수 없습니다. 다른 주소로 가입해 주세요.";
   if (/Signups not allowed/i.test(s)) return "지금은 새 가입이 막혀 있습니다. 잠시 뒤 다시 시도하세요.";
-  if (/different from the old password/i.test(s)) return "지금 쓰는 비밀번호와 다르게 정해 주세요.";
+  if (/different from the old password/i.test(s)) return "지금 쓰는 비밀번호와 달라야 해요.";
+  if (/session.{0,12}missing|session_not_found/i.test(s)) return "링크의 기한이 지났어요. 재설정 메일을 다시 받아 주세요.";
   if (/not authorized|Error sending/i.test(s)) return "인증 메일을 보내지 못했어요. 잠시 뒤 다시 시도해 주세요.";
   if (/Password should be/i.test(s)) return "비밀번호는 6자 이상이어야 합니다.";
   if (/master_only/.test(s)) return "마스터만 할 수 있는 작업이에요.";
@@ -932,6 +1386,10 @@ function errMsg(e) {
   if (/region_required/.test(s)) return "받고 싶은 지역을 골라 주세요.";
   if (/trainer_not_found/.test(s)) return "지금은 문의할 수 없는 강사예요.";
   if (/not_in_room/.test(s)) return "이 채팅방에 들어갈 수 없어요.";
+  if (/chat_banned/.test(s)) return "신고가 확인돼 채팅과 강사 찾기를 쓸 수 없어요. 문의: " + BIZ.email;
+  if (/chat_blocked/.test(s)) return "이 상대와는 대화할 수 없어요.";
+  if (/bad_words/.test(s)) return "욕설이나 성적인 표현이 있어 보내거나 저장할 수 없어요. 표현을 바꿔 주세요.";
+  if (/already_reported/.test(s)) return "이미 신고했어요. 운영자가 확인하고 있어요.";
   if (/empty_message/.test(s)) return "메시지를 입력하세요.";
   if (/trainer_inactive/.test(s)) return "구독 중인 강사만 상담을 시작할 수 있어요.";
   if (/member_limit/.test(s)) return "구독 등급의 회원 수 한도를 넘었어요." + UPGRADE_HINT;
@@ -952,6 +1410,8 @@ function errMsg(e) {
 // 앱 객체 ↔ DB 행
 const SERVER_ONLY = ["inviteCode", "linked", "trainerId", "trainerIds", "mine", "userId"];
 const ROLE_NAME = { trainer: "강사", member: "회원" };
+const myName = (srv) => srv.profile.display_name || loginLabel(srv.user);
+const roleLabel = (srv) => (srv.master ? "마스터 · 강사" : ROLE_NAME[srv.profile.role] || "회원");
 const BUCKET = "session-media";
 const memberRow = (m) => { const data = { ...m }; delete data.id; delete data.name; SERVER_ONLY.forEach((k) => delete data[k]); return { id: m.id, name: m.name || "", data }; };
 const fromMemberRow = (r, me, links) => ({ ...(r.data || {}), id: r.id, name: r.name, inviteCode: r.invite_code, linked: !!r.user_id, userId: r.user_id || null, trainerId: r.trainer_id, trainerIds: links.filter((l) => l.member_id === r.id).map((l) => l.trainer_id), mine: r.user_id === me });
@@ -972,8 +1432,8 @@ const mediaPaths = (db) => {
 };
 const exRow = (e) => ({ id: e.id, name: e.name || "", category: exCat(e), muscles: e.p || [], muscles2: e.s || [], equipment: e.eq || "", note: e.note || "", media: e.media || [] });
 const fromExRow = (r) => ({ id: r.id, name: r.name, cat: r.category || "gym", p: r.muscles || [], s: r.muscles2 || [], eq: r.equipment || "", note: r.note || "", media: r.media || [], by: r.created_by || null, base: !r.created_by });
-const mealRow = (x) => ({ id: x.id, member_id: x.memberId, date: x.date, slot: x.slot, name: x.name || "", amount: +x.amount || 1, unit: x.unit || "", kcal: +x.kcal || 0, carb: +x.carb || 0, protein: +x.protein || 0, fat: +x.fat || 0, food_id: x.foodId || null });
-const fromMealRow = (r) => ({ id: r.id, memberId: r.member_id, date: String(r.date).slice(0, 10), slot: r.slot, name: r.name || "", amount: +r.amount || 1, unit: r.unit || "", kcal: +r.kcal || 0, carb: +r.carb || 0, protein: +r.protein || 0, fat: +r.fat || 0, foodId: r.food_id || null, ...recMeta(r) });
+const mealRow = (x) => ({ id: x.id, member_id: x.memberId, date: x.date, slot: x.slot, name: x.name || "", amount: +x.amount || 1, unit: x.unit || "", kcal: +x.kcal || 0, carb: +x.carb || 0, protein: +x.protein || 0, fat: +x.fat || 0, sugar: x.sugar == null ? null : +x.sugar, food_id: x.foodId || null });
+const fromMealRow = (r) => ({ id: r.id, memberId: r.member_id, date: String(r.date).slice(0, 10), slot: r.slot, name: r.name || "", amount: +r.amount || 1, unit: r.unit || "", kcal: +r.kcal || 0, carb: +r.carb || 0, protein: +r.protein || 0, fat: +r.fat || 0, sugar: r.sugar == null ? null : +r.sugar, foodId: r.food_id || null, ...recMeta(r) });
 const TABLES = [["members", memberRow], ["measurements", measRow], ["sessions", sessRow], ["exercises", exRow], ["meals", mealRow]];
 // 일정·패키지·요청·과제 (서버 함수와 직접 저장, 계산은 앱)
 const fromPkgRow = (r) => ({ id: r.id, trainerId: r.trainer_id, memberId: r.member_id, total: r.total, perDays: r.per_days, startsOn: String(r.starts_on).slice(0, 10), expiresOn: String(r.expires_on).slice(0, 10), note: r.note || "", createdAt: r.created_at });
@@ -1053,11 +1513,65 @@ async function pushDiff(sb, diff, me) {
 }
 function localDBRaw() { try { const raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
 
+// 메일 링크가 돌아올 주소. 안 적으면 서버가 crackgym.github.io/ (빈 주소, 404)로 보냄
+/* 메일의 링크로 들어온 경우 (비밀번호 재설정, 만료된 링크). 화면을 그리면 주소가 정리되므로 처음에 읽어 둠 */
+const APP_URL = "https://crackgym.github.io/crack-gym/";
+const MAIL_LINK = (() => { const h = (typeof location !== "undefined" && location.hash) || ""; return /type=recovery/.test(h) ? "recovery" : /error_code=otp_expired|error=access_denied/.test(h) ? "expired" : ""; })();
+if (MAIL_LINK === "expired") { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} }
+
+/* 간편 로그인을 켜면 로그인 방식이 PKCE라, 메일 링크가 메일을 보낸 기기·브라우저에서만 열림.
+   가입·재설정 메일은 다른 기기나 앱 밖 브라우저에서도 열리게 예전 방식으로 보내고, 돌아온 로그인 값은 직접 넣음 */
+const pkceOn = () => socialOn().length > 0;
+let mailCache = null;
+function mailSB(sb) {
+  const c = serverCfg();
+  if (!pkceOn() || !c) return sb;
+  if (!mailCache || mailCache.url !== c.url || mailCache.key !== c.key) mailCache = { url: c.url, key: c.key, client: window.supabase.createClient(c.url, c.key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: KEY + ".mail" } }) };
+  return mailCache.client;
+}
+let MAIL_TOKENS = (() => {
+  if (typeof location === "undefined" || !pkceOn()) return null;
+  const h = new URLSearchParams(location.hash.slice(1)), access_token = h.get("access_token"), refresh_token = h.get("refresh_token");
+  if (!access_token || !refresh_token) return null;
+  try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+  return { access_token, refresh_token };
+})();
+async function mailSession(sb) { const t = MAIL_TOKENS; MAIL_TOKENS = null; if (t) { try { await sb.auth.setSession(t); } catch (e) {} } }
+
+/* 새 비밀번호 정하기 (재설정 메일의 링크로 들어왔을 때) */
+function NewPassword({ sb, email, onDone, onCancel }) {
+  const [a, setA] = useState(""), [b, setB] = useState(""), [busy, setBusy] = useState(false), [err, setErr] = useState("");
+  const save = async (e) => {
+    e.preventDefault(); setErr("");
+    if (a.length < 6) { setErr("비밀번호는 6자 이상으로 입력하세요."); return; }
+    if (a !== b) { setErr("두 비밀번호가 서로 달라요."); return; }
+    setBusy(true);
+    let error; try { ({ error } = await sb.auth.updateUser({ password: a, data: { pw: true } })); } catch (x) { error = x; }
+    setBusy(false);
+    if (error) setErr(errMsg(error)); else onDone();
+  };
+  return (
+    <div className="app"><header className="top"><div className="brand"><img src={window.CRACKGYM_MARK} alt="" className="mark" /><div className="wm"><b>Crack</b><small>GYM</small></div></div></header>
+      <main className="main"><div className="stack authwrap"><Card title="새 비밀번호 정하기">
+        <form className="form" onSubmit={save} noValidate>
+          <p className="small muted">{email} 계정의 비밀번호를 바꿔요. 앱에서도 새 비밀번호로 로그인하세요.</p>
+          <input type="hidden" autoComplete="username" value={email} readOnly />
+          <Field label="새 비밀번호" hint="6자 이상"><input id="np-a" type="password" value={a} onChange={(e) => setA(e.target.value)} autoComplete="new-password" /></Field>
+          <Field label="한 번 더"><input id="np-b" type="password" value={b} onChange={(e) => setB(e.target.value)} autoComplete="new-password" /></Field>
+          {err && <p className="small errtxt" id="np-err" role="status">{err}</p>}
+          <button className="btn" id="np-save" type="submit" disabled={busy}>{busy ? "잠시만요…" : "바꾸기"}</button>
+          <button className="btn ghost" type="button" onClick={onCancel}>바꾸지 않기</button>
+        </form>
+      </Card></div></main>
+    </div>
+  );
+}
+
 /* 로그인 · 가입 화면 */
 function AuthScreen({ sb, note, onLocal, onSettings }) {
   const [tab, setTab] = useState("in");
   const [f, setF] = useState({ email: "", pw: "", name: "", role: "member" });
-  const [busy, setBusy] = useState(false), [msg, setMsg] = useState(note || null);
+  const [busy, setBusy] = useState(false), [msg, setMsg] = useState(note || (MAIL_LINK === "expired" ? { err: true, t: "이미 썼거나 기한이 지난 메일 링크예요. 인증을 마쳤다면 그대로 로그인하고, 비밀번호를 바꾸려면 메일을 다시 받아 주세요." } : null));
   useEffect(() => { if (note) setMsg(note); }, [note]);
   const set = (k, v) => setF({ ...f, [k]: v });
   useEffect(() => { const el = msg && document.getElementById("a-msg"); if (el) el.scrollIntoView({ block: "center", behavior: "smooth" }); }, [msg]);
@@ -1066,6 +1580,13 @@ function AuthScreen({ sb, note, onLocal, onSettings }) {
     e.preventDefault(); setMsg(null);
     const email = f.email.replace(/\s+/g, "");
     if (!email || !/^[^@]+@[^@]+\.[^@]+$/.test(email)) { setMsg({ err: true, t: "이메일 주소를 정확히 입력하세요. 예: name@gmail.com" }); return; }
+    if (tab === "forgot") {
+      setBusy(true);
+      let error; try { ({ error } = await mailSB(sb).auth.resetPasswordForEmail(email, { redirectTo: APP_URL })); } catch (x) { error = x; }
+      setBusy(false);
+      setMsg(error ? { err: true, t: errMsg(error) } : { t: "가입된 이메일이면 재설정 메일이 가요. 메일의 링크를 누르고 새 비밀번호를 정한 뒤 로그인하세요. 안 보이면 스팸함도 확인해 주세요." });
+      return;
+    }
     if (f.pw.length < 6) { setMsg({ err: true, t: "비밀번호는 6자 이상으로 입력하세요." }); return; }
     if (tab === "up" && !f.name.trim()) { setMsg({ err: true, t: "이름을 입력하세요." }); return; }
     setBusy(true);
@@ -1076,9 +1597,12 @@ function AuthScreen({ sb, note, onLocal, onSettings }) {
         if (error) throw error;
       } else {
         const data0 = { role: f.role, display_name: f.name.trim() };
-        const { data, error } = await sb.auth.signUp({ email, password: f.pw, options: { data: data0 } });
+        const { data, error } = await mailSB(sb).auth.signUp({ email, password: f.pw, options: { data: data0, emailRedirectTo: APP_URL } });
         if (error) throw error;
-        if (!data.session) { setMsg({ t: "가입 완료! 메일함에 온 인증 링크를 누른 뒤 여기서 로그인하세요. 메일이 안 보이면 스팸함도 확인해 주세요." }); setTab("in"); }
+        if (data.session && mailSB(sb) !== sb) await sb.auth.setSession(data.session);
+        // 이미 있는 이메일이면 서버가 오류 대신 빈 계정을 돌려주고 메일은 보내지 않음
+        if (!data.session && data.user && data.user.identities && !data.user.identities.length) { setMsg({ err: true, t: USED_EMAIL }); setTab("in"); }
+        else if (!data.session) { setMsg({ t: "가입 완료! 메일함에 온 인증 링크를 누른 뒤 여기서 로그인하세요. 메일이 안 보이면 스팸함도 확인해 주세요." }); setTab("in"); }
       }
     } catch (err) { setMsg({ err: true, t: errMsg(err) }); }
     setBusy(false);
@@ -1088,22 +1612,25 @@ function AuthScreen({ sb, note, onLocal, onSettings }) {
       <header className="top"><div className="brand"><img src={window.CRACKGYM_MARK} alt="" className="mark" /><div className="wm"><b>Crack</b><small>GYM</small></div></div></header>
       <main className="main">
         <div className="stack authwrap">
-          <Card title={tab === "in" ? "로그인" : "회원가입"} right={<Seg value={tab} options={[["in", "로그인"], ["up", "가입"]]} onChange={(v) => { setTab(v); setMsg(null); }} small />}>
-            <SocialButtons sb={sb} onMsg={setMsg} remember={remember} />
+          <Card title={tab === "in" ? "로그인" : tab === "up" ? "회원가입" : "비밀번호 재설정"} right={<Seg value={tab} options={[["in", "로그인"], ["up", "가입"]]} onChange={(v) => { setTab(v); setMsg(null); }} small />}>
+            {tab !== "forgot" && <SocialButtons sb={sb} onMsg={setMsg} remember={remember} />}
             <form className="form" onSubmit={submit} noValidate>
               {tab === "up" && <Field label="나는"><Seg value={f.role} options={[["member", "회원"], ["trainer", "강사"]]} onChange={(v) => set("role", v)} small /></Field>}
               {tab === "up" && f.role === "member" && <p className="small muted" id="a-member-hint">회원은 가입한 뒤 강사에게 받은 초대 코드를 넣으면 강사와 연결돼요. 코드가 없어도 혼자 기록할 수 있어요.</p>}
               {tab === "up" && f.role === "trainer" && <p className="small muted" id="a-trainer-hint">강사는 가입한 뒤 회원을 등록하고 초대 코드를 보내 연결해요.</p>}
               {tab === "up" && <Field label="이름"><input id="a-name" value={f.name} onChange={(e) => set("name", e.target.value)} autoComplete="name" /></Field>}
               <Field label="이메일"><input id="a-email" type="email" inputMode="email" autoCapitalize="off" autoCorrect="off" spellCheck="false" value={f.email} onChange={(e) => set("email", e.target.value)} autoComplete="email" /></Field>
-              <Field label="비밀번호" hint={tab === "up" ? "6자 이상" : ""}><input id="a-pw" type="password" value={f.pw} onChange={(e) => set("pw", e.target.value)} autoComplete={tab === "in" ? "current-password" : "new-password"} /></Field>
-              <label className="check" htmlFor="a-remember"><input id="a-remember" type="checkbox" checked={remember} onChange={(e) => setRememberS(e.target.checked)} /><span>자동 로그인</span><em className="muted small">{remember ? "이 기기에서 로그인 상태 유지" : "브라우저를 닫으면 로그아웃"}</em></label>
+              {tab === "forgot" && <p className="small muted">가입한 이메일로 비밀번호를 새로 정하는 링크를 보내 드려요.</p>}
+              {tab !== "forgot" && <Field label="비밀번호" hint={tab === "up" ? "6자 이상" : ""}><input id="a-pw" type="password" value={f.pw} onChange={(e) => set("pw", e.target.value)} autoComplete={tab === "in" ? "current-password" : "new-password"} /></Field>}
+              {tab !== "forgot" && <label className="check" htmlFor="a-remember"><input id="a-remember" type="checkbox" checked={remember} onChange={(e) => setRememberS(e.target.checked)} /><span>자동 로그인</span><em className="muted small">{remember ? "이 기기에서 로그인 상태 유지" : "브라우저를 닫으면 로그아웃"}</em></label>}
               {msg && <p id="a-msg" className={"small" + (msg.err ? " errtxt" : "")} role="status" >{msg.t}</p>}
-              <button className="btn" type="submit" disabled={busy}>{busy ? "잠시만요…" : tab === "in" ? "로그인" : "가입하기"}</button>
+              <button className="btn" type="submit" disabled={busy}>{busy ? "잠시만요…" : tab === "in" ? "로그인" : tab === "up" ? "가입하기" : "재설정 메일 받기"}</button>
+              {tab === "in" && <button className="linkbtn" id="a-forgot" type="button" onClick={() => { setTab("forgot"); setMsg(null); }}>비밀번호를 잊었어요</button>}
+              {tab === "up" && <p className="small muted" id="a-terms">가입하면 <LegalLinks keys={["terms", "privacy"]} />에 동의하게 돼요. 욕설, 괴롭힘, 성적인 내용은 허용하지 않으며, 신고가 확인되면 이용이 제한돼요.</p>}
             </form>
           </Card>
           <p className="small muted center">로그인하면 PC·휴대폰 어디서든 같은 기록을 봅니다. 강사는 회원 수업 일정과 과제를 관리하고, 회원은 강사에게 받은 초대 코드로 연결해 일정과 과제를 함께 봅니다.</p>
-          <div className="row center"><button className="linkbtn" onClick={onLocal}>로그인 없이 이 기기에서만 쓰기</button><button className="linkbtn" onClick={onSettings}>서버 설정</button></div>
+          <div className="row center"><button className="linkbtn" onClick={onLocal}>로그인 없이 이 기기에서만 쓰기</button>{!STORE_APP && <button className="linkbtn" onClick={onSettings}>서버 설정</button>}</div>
         </div>
       </main>
     </div>
@@ -1117,7 +1644,7 @@ function MemberStart() {
   return (
     <div className="stack">
       <ClaimCard first />
-      <Card title="혼자 시작하기"><p className="small muted">강사 없이 내 기록부터 쓰고 싶다면 바로 시작하세요. 나중에 초대 코드를 받으면 내 정보 › 내 강사에서 연결할 수 있어요.</p><button className="btn ghost" onClick={solo}>내 기록 만들기</button></Card>
+      <Card title="혼자 시작하기"><p className="small muted">강사 없이 내 기록부터 쓰고 싶다면 바로 시작하세요. 나중에 초대 코드를 받으면 강사 탭에서 연결할 수 있어요.</p><button className="btn ghost" onClick={solo}>내 기록 만들기</button></Card>
     </div>
   );
 }
@@ -1157,7 +1684,7 @@ function LinkCard({ m }) {
     setBusy(false); setAsk(false);
   };
   return (
-    <Card title="회원 앱 연결" right={<span className={"pill" + (m.linked ? " ok" : "")}>{m.linked ? "연결됨" : "대기"}</span>}>
+    <Fold sum={(m.linked ? "연결됨" : "연결 대기") + ((m.trainerIds || []).length ? " · 담당 " + staffNames(staff, m.trainerIds) : " · 담당 없음")} title="회원 앱 연결" right={<span className={"pill" + (m.linked ? " ok" : "")}>{m.linked ? "연결됨" : "대기"}</span>}>
       {others.length > 0 && <p className="small muted" id="m-trainers">함께 맡은 강사: {staffNames(staff, others)}</p>}
       {m.linked ? <>
         <p className="small">{m.name} 회원이 자기 계정으로 로그인해 같은 기록과 일정을 봅니다.</p>
@@ -1168,7 +1695,7 @@ function LinkCard({ m }) {
       {!ask ? <button className="btn ghost small" id="m-leave" onClick={() => setAsk(true)}>연결 해제</button> :
         <div className="row wrap"><span className="small">{m.linked || others.length ? "이 회원과 연결이 끊기고 앞으로의 일정이 지워져요. 회원 기록은 회원에게 남아요." : "앱과 연결되지 않은 회원이라 기록이 모두 지워져요."}</span><button className="btn danger small" id="m-leave-ok" onClick={unlink} disabled={busy}>해제</button><button className="btn ghost small" onClick={() => setAsk(false)}>취소</button></div>}
       {err && <p className="small errtxt">{err}</p>}
-    </Card>
+    </Fold>
   );
 }
 
@@ -1186,42 +1713,73 @@ const sortMembers = (list) => list.slice().sort(byName);
 const matchMember = (m, q) => { const t = q.trim().toLowerCase(); if (!t) return true; const dg = t.replace(/\D/g, ""); return (m.name || "").toLowerCase().includes(t) || (dg.length >= 3 && (m.phone || "").replace(/\D/g, "").includes(dg)); };
 
 /* 회원 목록: 검색 + 가나다·ABC 순, 누르면 그 회원 정보 화면으로 */
-// 회원 탭 첫 화면
-function MemberListView({ onPick, onEdit, onAdd }) {
+// 회원 관리 탭 첫 화면
+/* 회원·강사 목록 위 검색창 (모든 목록이 같이 씀). list: 이름(·전화번호)이 있는 목록, min명부터 검색창이 나옴 */
+function useListSearch(list, id, { ph = "회원 이름·전화번호 검색", min = 2 } = {}) {
+  const [q, setQ] = useState("");
+  const on = list.length >= min, shown = on ? list.filter((x) => matchMember(x, q)) : list;
+  return { shown, box: on && <input id={id} className="search" type="search" autoComplete="off" aria-label={ph} placeholder={ph} value={q} onChange={(e) => setQ(e.target.value)} />,
+    none: on && !shown.length && <p className="small muted" data-none={id}>‘{q}’에 맞는 이름이 없어요.</p> };
+}
+
+function MemberListView({ onPick, onEdit, onAdd, hold }) {
   const { db } = useStore();
-  const cur = db.members.find((m) => m.id === db.activeId);
   const q = useMemberQuota();
   return (
-    <Card title={`회원 목록 · ${db.members.length}명`} right={onAdd && <button className="btn small" aria-label="회원 추가" onClick={onAdd}>+ 회원 추가</button>}>
-      {q && q.plan && <p className={"small" + (q.full ? " warn" : " muted")} id="quota">{q.plan.name} 등급 · <QuotaText q={q} />{q.full ? (STORE_APP ? " · 한도가 다 찼어요." : " · 더 등록하려면 사람 아이콘 › 내 구독에서 등급을 올려 주세요.") : ""}</p>}
-      <p className="small muted" id="ml-cur">{cur ? <>지금 선택: <b className="gold">{cur.name || "(이름 없음)"}</b> · 홈·운동·영양·분석 탭이 이 회원 기준으로 바뀌어요.</> : "회원을 선택하면 모든 탭이 그 회원 기준으로 바뀌어요."}</p>
-      <MemberBrowser onPick={onPick} onEdit={onEdit} />
+    <Card title={`회원 목록 · ${db.members.length}명`} right={onAdd && <AddText aria-label="회원 추가" onClick={onAdd} />}>
+      {q && q.plan && <p className={"small" + (q.full ? " warn" : " muted")} id="quota">{q.plan.name} 등급 · <QuotaText q={q} />{q.full ? (STORE_APP ? " · 한도가 다 찼어요." : " · 더 등록하려면" + UPGRADE_HINT) : ""}</p>}
+      <MemberBrowser onPick={onPick} onEdit={onEdit} hold={hold} />
     </Card>
   );
 }
-function MemberBrowser({ onPick, onEdit }) {
+/* 수업 현황 (회원 관리 › 회원). 진행 중 = 기한이 남고 세션도 남은 수업. 곧 끝남 = 남은 세션 2회 이하이거나 7일 안에 기한이 끝남 */
+const SOON_LEFT = 2, SOON_DAYS = 7;
+const HOLD = { have: "진행 중", soon: "곧 끝남", none: "수업 없음" };
+function useHoldings(on) {
+  const { db, srv } = useStore();
+  return useMemo(() => {
+    const out = {};
+    if (!on || !srv) return out;
+    db.members.forEach((m) => {
+      if (m.mine) return;
+      const all = pairStats(db, srv.user.id, m.id).list;
+      const live = all.filter((p) => !p.expired && p.remain > 0).sort((a, b) => a.expiresOn.localeCompare(b.expiresOn));
+      const lost = all.filter((p) => p.expired).reduce((a, p) => a + p.remain, 0), left = live.reduce((a, p) => a + p.remain, 0);
+      out[m.id] = { live, lost, have: live.length > 0, none: !live.length, soon: live.length > 0 && (left <= SOON_LEFT || Math.max(...live.map((p) => p.daysLeft)) <= SOON_DAYS) };
+    });
+    return out;
+  }, [on, db.members, db.packages, db.schedules, srv && srv.user.id]);
+}
+// 목록 한 줄의 오른쪽: 가장 먼저 끝나는 상품의 남은 세션
+function HoldRow({ h }) {
+  const p = h.live[0];
+  return <span className="small mhold">{p ? <><b data-hold={p.total + "회"}>{p.total}회 수업</b><span className={h.soon ? "warnc" : "muted"}>{p.remain}/{p.total}회 남음{h.live.length > 1 ? ` 외 ${h.live.length - 1}개` : ""}{h.soon ? ` · ~${mdText(p.expiresOn)}` : ""}</span></>
+    : <span className="muted">{h.lost ? `기한 지난 ${h.lost}회` : "수업 없음"}</span>}</span>;
+}
+function MemberBrowser({ onPick, onEdit, hold }) {
   const { db, srv, staff } = useStore();
-  const [q, setQ] = useState("");
-  const list = sortMembers(db.members.filter((m) => matchMember(m, q)));
+  const { mq: q, setMq: setQ } = useStore(), wide = useWide(); // 검색어는 상단 회원 찾기와 하나. 넓은 화면은 상단 검색창만 씀
+  const [hf, setHf] = useState("");
+  const H = useHoldings(!!hold), hn = (k) => Object.values(H).filter((h) => h[k]).length;
+  const list = sortMembers(db.members.filter((m) => matchMember(m, q) && (!hold || !hf || (H[m.id] && H[m.id][hf]))));
   const last = useMemo(() => { const o = {}; db.sessions.forEach((s) => { if (!o[s.memberId] || s.date > o[s.memberId]) o[s.memberId] = s.date; }); return o; }, [db.sessions]);
   const staffView = srv && srv.profile.role !== "member";
   return (
       <div className="mbrowser">
-        <input id="ml-q" className="search" type="search" placeholder="이름 또는 전화번호 검색" value={q} onChange={(e) => setQ(e.target.value)} />
-        {list.length === 0 && <p className="small muted center" style={{ marginTop: 16 }}>‘{q}’에 맞는 회원이 없습니다.</p>}
+        {!wide ? <input id="ml-q" className="search" type="search" placeholder="이름 또는 전화번호 검색" value={q} onChange={(e) => setQ(e.target.value)} />
+          : q.trim() && <p className="small muted" id="ml-filter">‘{q.trim()}’ 검색 결과 {list.length}명 · <button type="button" className="linkbtn" onClick={() => setQ("")}>전체 보기</button></p>}
+        {hold && <div className="holdsum" id="hold-dash">
+          <div className="kv3 utiles">{Object.keys(HOLD).map((k) => <button key={k} type="button" className={"utile" + (hf === k ? " on" : "")} data-h={k} aria-pressed={hf === k} onClick={() => setHf(hf === k ? "" : k)}><b>{hn(k)}<small>명</small></b><span>{HOLD[k]}</span></button>)}</div>
+          {hf && <p className="small muted" id="hold-filter">{HOLD[hf]} 회원만 보는 중{hf === "soon" ? ` (남은 세션 ${SOON_LEFT}회 이하 또는 기한 ${SOON_DAYS}일 이내)` : ""} · <button type="button" className="linkbtn" onClick={() => setHf("")}>전체 보기</button></p>}</div>}
+        {list.length === 0 && <p className="small muted center" style={{ marginTop: 16 }}>{q.trim() ? `‘${q}’에 맞는 회원이 없습니다.` : "해당하는 회원이 없습니다."}</p>}
         <ul className="mlist">
           {list.map((m) => (
             <li key={m.id} className={"mlrow" + (m.id === db.activeId ? " on" : "")} data-member={m.name}>
-              <button type="button" className="minfo" onClick={() => onPick(m.id)} aria-label={(m.name || "회원") + " 선택"}>
-                <span className="mname">{m.name || "(이름 없음)"}{m.id === db.activeId && <span className="tag pt selt">선택됨</span>}</span>
-                <span className="muted small ml1">{GOALS[m.goal]?.name || ""}{m.phone ? <> · <span className="nw">{m.phone}</span></> : ""}</span>
-                {staffView && (m.trainerIds || []).length > 0 && <span className="muted small ml1">담당 {staffNames(staff, m.trainerIds)}</span>}
-                <span className="muted small ml1">{last[m.id] ? "최근 운동 " + last[m.id].slice(5).replace("-", ".") : "운동 기록 없음"}</span>
+              <button type="button" className="minfo" data-act="edit" onClick={() => (onEdit || onPick)(m.id)}>
+                <span className="grow"><span className="mname">{m.name || "(이름 없음)"}</span>
+                  <span className="muted small ml1">{[staffView && (m.trainerIds || []).length > 0 && "담당 " + staffNames(staff, m.trainerIds), last[m.id] && "최근 운동 " + last[m.id].slice(5).replace("-", ".")].filter(Boolean).join(" · ") || GOALS[m.goal]?.name || ""}</span></span>
+                {H[m.id] && <HoldRow h={H[m.id]} />}<i className="chev" aria-hidden="true">›</i>
               </button>
-              <div className="mbtns">
-                <button type="button" className={"btn small" + (m.id === db.activeId ? " ghost" : "")} data-act="select" disabled={m.id === db.activeId} onClick={() => onPick(m.id)}>{m.id === db.activeId ? "선택됨" : "선택"}</button>
-                <button type="button" className="btn ghost small" data-act="edit" onClick={() => (onEdit || onPick)(m.id)}>수정</button>
-              </div>
             </li>
           ))}
         </ul>
@@ -1257,26 +1815,26 @@ function ServerSettings({ cfg, onSave }) {
 }
 function atobSafe(s) { try { return atob((s || "").replace(/-/g, "+").replace(/_/g, "/")); } catch (e) { return ""; } }
 
-function AccountSheet({ onClose, cfg, saveCfg, srv, sync, flush, local, goLogin, logout, deleted, localData, importLocal, loginNote }) {
+function AccountSheet({ onClose, cfg, saveCfg, srv, sync, flush, local, goLogin, deleted, localData, importLocal, loginNote }) {
   useBack(onClose);
   const [showCfg, setShowCfg] = useState(!cfg);
   return (
     <div className="sheet" role="dialog" aria-modal="true">
-      <div className="sheet-h"><b>계정 · 저장</b><button className="btn ghost small" onClick={onClose}>닫기</button></div>
+      <div className="sheet-h"><b>{srv ? "마이페이지 · 계정 · 저장" : "계정 · 저장"}</b><button className="btn ghost small" onClick={onClose}>닫기</button></div>
       <div className="sheet-b"><div className="stack">
-        {srv ? <Card title={srv.profile.display_name || loginLabel(srv.user)} right={<SyncBadge sync={sync} />}>
-          <p className="small muted">{loginLabel(srv.user)} · {srv.master ? "마스터 · 강사" : ROLE_NAME[srv.profile.role] || "회원"}</p>
+        {srv ? <Card title={myName(srv)} right={<SyncBadge sync={sync} />}>
+          <p className="small muted">{loginLabel(srv.user)} · {roleLabel(srv)}</p>
           {sync.state === "error" && <p className="small errtxt">{sync.msg} 바뀐 내용은 이 화면이 열려 있는 동안 기억하고 있다가 다시 보냅니다.</p>}
           <div className="row">
             {sync.state === "error" && <button className="btn small" onClick={flush}>다시 저장</button>}
             <button className="btn ghost small" onClick={() => srv.reload()}>서버에서 새로고침</button>
           </div>
-          <button className="btn wide logout" id="acct-logout" onClick={logout}>로그아웃</button>
         </Card> : <Card title="이 기기에만 저장 중" right={<SyncBadge local />}>
           <p className="small">지금은 기록이 이 브라우저 안에만 있습니다. 서버에 연결하고 로그인하면 PC·휴대폰 어디서든 같은 기록을 보고, 회원도 자기 계정으로 볼 수 있습니다.</p>
           {cfg && <button className="btn" onClick={goLogin}>로그인하기</button>}
         </Card>}
         {srv && <LoginMethodsCard srv={srv} note={loginNote} />}
+        <ThemeCard srv={srv} />
         {srv && <Card title="사용법 안내서">
           <div className="row wrap" id="acct-guide">
             {srv.profile.role === "member" || STORE_APP ? <DocLink className="btn small" path="guide/member.html">회원용 안내서 열기</DocLink> : <>
@@ -1288,11 +1846,12 @@ function AccountSheet({ onClose, cfg, saveCfg, srv, sync, flush, local, goLogin,
           <p className="small muted">{srv.profile.role === "member" ? "가입, 강사 연결, 일정·과제, 기록 보기·남기기를 순서대로 설명해요." : "회원 등록·초대 코드, 수업 개설, 일정, 과제, 운동 기록을 설명해요. 회원에게 보여 줄 회원용 안내서도 있어요."} 앱에서 점선 밑줄이 있는 용어는 누르면 짧은 설명이 떠요.</p>
         </Card>}
         {srv && srv.profile.role === "trainer" && <TrainerPlanCard />}
-        {srv && srv.profile.role === "trainer" && <TrainerProfileForm />}
+        {srv && srv.profile.role === "trainer" && !srv.master && !subState(srv.profile.sub_until).on && <TrainerProfileForm />}{/* 구독 전에는 강사 탭이 없어 여기서 */}
         {srv && localData && <Card title="이 기기에 있던 기록 올리기">
           <p className="small">로그인 전에 이 기기에 저장한 회원 {localData.members.length}명(인바디 {localData.measurements.length}회, 운동 {localData.sessions.length}회)이 있습니다. 서버로 옮기면 다른 기기에서도 보입니다.</p>
           <button className="btn" onClick={importLocal}>서버로 올리기</button>
         </Card>}
+        {srv && <BlockedCard srv={srv} />}
         {srv && <DeleteAccountCard srv={srv} deleted={deleted} />}
         {STORE_APP && <p className="small muted center"><LegalLinks id="acct-legal" keys={["terms", "privacy"]} /></p>}
         {!STORE_APP && <Card title="서버 설정" right={cfg ? <span className="pill ok">설정됨</span> : <span className="pill">없음</span>} onClick={showCfg ? undefined : () => setShowCfg(true)}>
@@ -1356,8 +1915,20 @@ function Card({ title, right, children, onClick, tone }) {
     </section>
   );
 }
+/* 휴대폰에서는 제목과 한 줄 요약만 보이고 누르면 펼쳐지는 카드. 넓은 화면은 늘 펼침 */
+function Fold({ title, sum, right, tone, children, start = false }) {
+  const wide = useWide(), [open, setOpen] = useState(start);
+  if (wide) return <Card title={title} right={right} tone={tone}>{children}</Card>;
+  return (
+    <section className={"card fold" + (open ? " open" : "")} data-fold={title}>
+      <button type="button" className="foldh" aria-expanded={open} onClick={() => setOpen(!open)}><b>{title}</b><span className="muted small">{sum}</span><i aria-hidden="true">⌄</i></button>
+      <div hidden={!open}>{right && <div className="foldr">{right}</div>}{children}</div>
+    </section>
+  );
+}
 /* ───────── 용어 말풍선 ─────────
    회원이 모를 수 있는 용어·약자: 누르면 짧은 설명이 뜨고, 다시 누르면 닫힘. 끝에 용어집(guide/glossary.html#키) 링크 */
+const FOODDB_URL = "https://various.foodsafetykorea.go.kr/nutrient/";
 const TERMS = {
   rir: { t: "RIR (남은 반복 수)", d: "세트를 마쳤을 때 몇 번 더 할 수 있었는지를 적는 숫자예요. RIR 2면 2회 더 할 힘이 남았다는 뜻이에요." },
   rpe: { t: "RPE (운동 자각도)", d: "지금 운동이 얼마나 힘든지를 1(아주 편함)부터 10(최대)까지 매긴 점수예요." },
@@ -1415,6 +1986,7 @@ const TERMS = {
   mu_abs: { t: "복근 (복직근·복사근)", d: "배 앞쪽과 옆쪽 근육이에요. 몸통을 굽히고 버틸 때 써요(크런치·플랭크)." },
   lean: { t: "린매스업", d: "체지방은 거의 늘리지 않으면서 근육을 천천히 늘리는 방법이에요. 하루 소비 열량보다 조금(약 5%)만 더 먹고 근력운동을 꾸준히 해요." },
   bulk: { t: "벌크업", d: "근육을 빨리 늘리려고 하루 소비 열량보다 넉넉히(약 15%) 더 먹는 방법이에요. 근육과 함께 체지방도 어느 정도 늘어요." },
+  fooddb: { t: "식품영양성분 DB", d: "식품의약품안전처(식약처)가 운영하는 국내 음식 영양성분 자료예요. 음식 이름으로 검색하면 100g당 열량과 탄수화물·단백질·지방을 볼 수 있어요. 목록에 없는 음식은 여기서 찾아 직접 입력하세요.", url: FOODDB_URL, urlText: "DB에서 음식 찾기 ↗" },
   ketoflu: { t: "키토 플루", d: "키토제닉 식단 초기에 생기는 두통·피로·무기력 같은 증상이에요. 물과 전해질을 챙기면 줄어요." },
 };
 /* 문자열 속 용어 자동 표시: 긴 것부터, 문자열마다 용어당 첫 번째만 */
@@ -1425,7 +1997,7 @@ const TERM_TOKENS = [
   ["에너지 가용성", "ea"], ["안정시 심박", "rhr"], ["여유심박", "hrr"], ["최대심박수", "hrmax"], ["최대심박", "hrmax"], ["활동계수", "act"],
   ["골격근량", "smm"], ["골격근", "smm"], ["체지방률", "bf"], ["체지방", "bf"], ["제지방량", "lbm"], ["제지방", "lbm"], ["젖산역치", "lt"], ["미토콘드리아", "mito"],
   ["인터벌", "interval"], ["해당과정", "glyco"], ["키토 플루", "ketoflu"], ["키토제닉", "keto"], ["카니보어", "carni"], ["탄단지", "macro"],
-  ["린매스업", "lean"], ["벌크업", "bulk"], ["대퇴사두", "mu_quads"], ["햄스트링", "mu_hamstrings"],
+  ["린매스업", "lean"], ["벌크업", "bulk"], ["식품영양성분 DB", "fooddb"], ["대퇴사두", "mu_quads"], ["햄스트링", "mu_hamstrings"],
     ["상담 요청서", "consult"], ["상담 요청", "consult"], ["볼륨", "volume"], ["심박 존", "zone"], ["인바디", "inbody"], ["근비대", "hyper"], ["근지구력", "hyper"], ["다관절", "joint"], ["단관절", "joint"],
 ];
 const TERM_RE = new RegExp("(^|[^A-Za-z0-9])(" + TERM_TOKENS.map(([w]) => w.replace(/[-]/g, "\\-")).join("|") + ")(?![A-Za-z])", "g");
@@ -1487,7 +2059,8 @@ function Term({ k, children }) {
     {pos && ReactDOM.createPortal(
       <div ref={pop} className="termpop" role="dialog" aria-label={info.t} onClick={(e) => e.stopPropagation()}
         style={{ left: pos.left, width: pos.w, top: pos.top ?? "auto", bottom: pos.bottom ?? "auto" }}>
-        <b>{info.t}</b>{k.startsWith("mu_") && MUSCLES[k.slice(3)] && <BodyMap small on={k.slice(3)} fill={{ [k.slice(3)]: "var(--gold)" }} />}<p>{info.d}</p>
+        <b>{info.t}</b>{k.startsWith("mu_") && MUSCLES[k.slice(3)] && <BodyMap small on={k.slice(3)} fill={{ [k.slice(3)]: "var(--fill)" }} />}<p>{info.d}</p>
+        {info.url && <a className="termurl" href={info.url} target="_blank" rel="noopener" onClick={() => setPos(null)}>{info.urlText}</a>}
         <a href={webUrl("guide/glossary.html#" + k)} onClick={(e) => { e.preventDefault(); setPos(null); openDoc("guide/glossary.html#" + k); }}>자세한 설명 보기 ›</a>
       </div>, document.body)}
   </>);
@@ -1503,6 +2076,16 @@ function Seg({ value, options, onChange, small }) {
     </div>
   );
 }
+/* 한 탭 안의 화면을 나누는 큰 탭: 그림 + 이름. 그 아래에서 다시 나눌 때는 Seg */
+function BigTabs({ value, options, onChange }) {
+  return (
+    <div className="seg tiles" role="tablist">
+      {options.map(([v, l]) => <button key={v} type="button" role="tab" aria-selected={value === v} className={value === v ? "on" : ""} onClick={() => onChange(v)}><Ic k={v} />{l}</button>)}
+    </div>
+  );
+}
+/* 카드 제목 옆 글자 단추: 추가+ (열려 있으면 닫기) */
+const AddText = ({ open, onClick, ...rest }) => <button type="button" className="textbtn" aria-expanded={!!open} onClick={onClick} {...rest}>{open ? "닫기" : "추가+"}</button>;
 function Field({ label, children, hint }) {
   return <label className="field"><span>{tx(label)}</span>{children}{hint && <em>{tx(hint)}</em>}</label>;
 }
@@ -1528,6 +2111,8 @@ function Spark({ data, h = 44, unit = "" }) {
     </svg>
   );
 }
+// 회복 %: 다 되기 전에는 반올림으로 100%가 되지 않게 99%까지만
+const pct100 = (x) => (x >= 1 ? 100 : Math.min(99, Math.round(x * 100)));
 function Bar({ pct, color }) { return <div className="bar"><i style={{ width: `${Math.min(100, Math.max(0, pct * 100))}%`, background: color || "var(--accent)" }} /></div>; }
 const ZCOL = ["var(--z1)", "var(--z2)", "var(--z3)", "var(--z4)", "var(--z5)"];
 
@@ -1552,11 +2137,11 @@ function Home({ d, go }) {
       </div>
 
       <div className="grid2">
-        <Card title="오늘 목표 섭취" onClick={() => go("nutrition")} right={<span className="chip">{energy ? (energy.method === "katch" ? <Term k="katch">Katch-McArdle</Term> : <Term k="mifflin">Mifflin</Term>) : ""}</span>}>
+        <Card title="오늘 목표 섭취" onClick={() => go("nutrition")} right={energy && <span className="chip">{energy.method === "katch" ? <Term k="katch">Katch-McArdle</Term> : <Term k="mifflin">Mifflin</Term>}</span>}>
           {energy ? <>
             <p className="big">{fmt(energy.target)}<small> kcal</small></p>
             <div className="macro-row"><span>단 {fmt(energy.protein)}g</span><span>탄 {fmt(energy.carb)}g</span><span>지 {fmt(energy.fat)}g</span></div>
-            {(() => { const t = mealSum(mealsOn(db, d.m.id, todayISO())); const p = pctOf(t.kcal, energy.target); return <div id="home-meal" style={{ marginTop: 8 }}><p className="small"><span className="nw">오늘 먹은 것 {fmt(t.kcal)}kcal</span> · <b>{p}%</b></p><Bar pct={Math.min(1, p / 100)} color={p > 110 ? "var(--z5)" : p >= 90 ? "var(--ok)" : "var(--gold)"} /></div>; })()}
+            {(() => { const t = mealSum(mealsOn(db, d.m.id, todayISO())); const p = pctOf(t.kcal, energy.target); return <div id="home-meal" style={{ marginTop: 8 }}><p className="small"><span className="nw">오늘 먹은 것 {fmt(t.kcal)}kcal</span> · <b>{p}%</b></p><Bar pct={Math.min(1, p / 100)} color={p > 110 ? "var(--z5)" : p >= 90 ? "var(--ok-fill)" : "var(--fill)"} /></div>; })()}
           </> : <p className="muted">신체 정보를 입력하면 계산됩니다.</p>}
         </Card>
         <Card title="최근 인바디" onClick={() => go("member")} right={body && <span className="muted small">{body.date}</span>}>
@@ -1568,15 +2153,17 @@ function Home({ d, go }) {
         </Card>
       </div>
 
+      <div className="pcols"><div className="pcol">
       <Card title="부위별 회복 상태" onClick={() => go("recovery")} right={<span className="muted small">운동 가능 {ready.length}/{Object.keys(MUSCLES).length}</span>}>
         <div className="chips">
           {ready.map((k) => <span key={k} className="chip ok">{MUSCLES[k].name}</span>)}
-          {resting.map((k) => <span key={k} className="chip wait">{MUSCLES[k].name} {Math.round(recovery[k].pct * 100)}%</span>)}
+          {resting.map((k) => <span key={k} className="chip wait">{MUSCLES[k].name} {pct100(recovery[k].pct)}%</span>)}
         </div>
         {lowVol.length > 0 && <p className="small muted" style={{ marginTop: 10 }}>이번 주 10세트 미만: {lowVol.join(", ")}</p>}
       </Card>
 
-      <Card title="심박 존" onClick={() => go("heart")} right={<span className="muted small">최대 {d.hrMax} bpm</span>}>
+      </div><div className="pcol">
+      <Card title="심박 존" onClick={() => go("heart")} right={d.hrMax ? <span className="muted small">최대 {d.hrMax} bpm</span> : null}>
         <div className="zstrip">{zones.map((z) => <div key={z.z} style={{ background: ZCOL[z.z - 1] }}><b>Z{z.z}</b><span>{z.from}–{z.to}</span></div>)}</div>
         <p className="small muted" style={{ marginTop: 10 }}>이번 주 유산소 {cardioWeek}분 · 템플릿 「{tpl.name}」 목표 <span className="nw">{tpl.total[0]}–{tpl.total[1]}분</span></p>
         <Bar pct={cardioWeek / tpl.total[0]} />
@@ -1585,6 +2172,7 @@ function Home({ d, go }) {
       <Card title="최근 운동" onClick={() => go("workout")} right={<span className="muted small">{sessions.length}회 기록</span>}>
         {sessions.slice(0, 3).map((s) => <SessionLine key={s.id} s={s} />)}
       </Card>
+      </div></div>
     </div>
   );
 }
@@ -1639,6 +2227,8 @@ function MemberTab({ d, onBack }) {
   // 서버 규칙과 같게: 마스터, 강사 없이 혼자 쓰는 회원 본인, 앱 연결 전이고 나만 맡은 회원의 강사
   const tids = m.trainerIds || [];
   const canDelete = !srv || srv.master || (m.mine ? !tids.length : !m.linked && tids.every((id) => id === srv.user.id));
+  // 수업 카드: 휴대폰은 맨 위, 넓은 화면은 오른쪽 열 맨 위 (왼쪽은 회원 정보)
+  const wide = useWide(), hold = srv && role === "trainer" && !m.mine && <div className="holdcard"><PackageCard m={m} /></div>;
   const [form, setForm] = useState({ date: todayISO(), heightCm: body?.heightCm || "", weightKg: "", smmKg: "", bodyFatPct: "" });
   const [confirmDel, setConfirmDel] = useState(false);
   const up = (k, v) => update((x) => { x.members = x.members.map((mm) => (mm.id === m.id ? { ...mm, [k]: v } : mm)); });
@@ -1655,8 +2245,10 @@ function MemberTab({ d, onBack }) {
   });
   return (
     <div className="stack">
-      {onBack && <button className="btn ghost small back" id="m-back" onClick={onBack}>‹ 회원 목록</button>}
-      <Card title="회원 정보" right={<span className="muted small">한 번 입력하면 영양·분석 탭에 반영</span>}>
+      {onBack && <div className="row between"><button className="textbtn" id="m-back" onClick={onBack}>‹ 회원 목록</button><b className="gold">{m.name}</b></div>}
+      <div className="pcols mcols"><div className="pcol">
+      {!wide && hold}
+      <Fold sum={[GOALS[m.goal]?.name, { M: "남", F: "여" }[m.sex], d.age != null && d.age + "세", m.phone].filter(Boolean).join(" · ")} title="회원 정보" right={<span className="muted small">한 번 입력하면 영양·분석에 반영</span>}>
         <div className="form">
           <Field label="이름"><input id="m-name" value={m.name} onChange={(e) => up("name", e.target.value)} /></Field>
           <Field label="성별"><Seg value={m.sex} options={[["M", "남"], ["F", "여"]]} onChange={(v) => up("sex", v)} small /></Field>
@@ -1670,12 +2262,13 @@ function MemberTab({ d, onBack }) {
             : <Field label="메모 (부상·특이사항)" ><textarea id="m-memo" rows="2" value={m.memo || ""} onChange={(e) => up("memo", e.target.value)} /></Field>}
         </div>
         <SaveBar />
-      </Card>
+      </Fold>
 
       <LinkCard m={m} />
-      {srv && role === "trainer" && !m.mine && <PackageCard m={m} />}
 
-      <Card title="인바디 · 신체 측정 추가">
+      </div><div className="pcol">
+      {wide && hold}
+      <Fold sum={body ? `최근 ${body.weightKg}kg` : "아직 없음"} title="인바디 · 신체 측정 추가">
         <div className="form cols">
           <Field label="측정일"><input id="b-date" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></Field>
           <Field label="키 cm"><input id="b-h" type="number" inputMode="decimal" value={form.heightCm} onChange={(e) => setForm({ ...form, heightCm: e.target.value })} /></Field>
@@ -1684,18 +2277,18 @@ function MemberTab({ d, onBack }) {
           <Field label="체지방률 %" hint="있으면 제지방 기반 공식 사용"><input id="b-bf" type="number" inputMode="decimal" value={form.bodyFatPct} onChange={(e) => setForm({ ...form, bodyFatPct: e.target.value })} /></Field>
         </div>
         <button className="btn" onClick={addMeas} disabled={!form.heightCm || !form.weightKg}>측정 기록 저장</button>
-      </Card>
+      </Fold>
 
-      {body && <Card title="신체 조성 분석" right={<Cite ids={["ace", "kouri"]} />}>
+      {body && <Fold sum={`BMI ${fmt(body.bmi, 1)} · 제지방 ${fmt(body.lbm, 1)}kg`} title="신체 조성 분석" right={<Cite ids={["ace", "kouri"]} />}>
         <div className="kv3">
           <div><b>{fmt(body.bmi, 1)}</b><span>{tx("BMI")}</span></div>
           <div><b>{fmt(body.lbm, 1)}</b><span>{tx("제지방량 kg")}</span></div>
           <div><b>{fmt(body.ffmiN, 1)}</b><span>{tx("FFMI(보정)")}</span></div>
         </div>
         {body.cls && <p className="small" style={{ marginTop: 10 }}>체지방률 {body.bodyFatPct}% → <b>{m.sex === "M" ? "남성" : "여성"} 기준 「{body.cls}」</b> 범위 (<Term k="ace">ACE</Term>)</p>}
-      </Card>}
+      </Fold>}
 
-      <Card title="측정 이력" right={<span className="muted small">{meas.length}회</span>}>
+      <Fold sum={meas.length ? `${meas.length}회 · 마지막 ${mdText(meas[meas.length - 1].date)}` : "기록 없음"} title="측정 이력" right={<span className="muted small">{meas.length}회</span>}>
         <div className="grid2 tight">
           <div><p className="small muted">체중 kg</p><Spark data={meas.map((x) => ({ v: x.weightKg }))} unit="kg" /></div>
           <div><p className="small muted">체지방 %</p><Spark data={meas.filter((x) => x.bodyFatPct).map((x) => ({ v: x.bodyFatPct }))} unit="%" /></div>
@@ -1708,9 +2301,10 @@ function MemberTab({ d, onBack }) {
           </tr>)}</tbody>
         </table></div>
         {srv && <p className="small muted">{m.mine ? "내가 쓴 기록만 지울 수 있어요." : "강사는 자기가 쓴 지 3일 안의 기록만 지울 수 있어요."}</p>}
-      </Card>
+      </Fold>
 
-      {canDelete && <div className="danger-zone">
+      </div></div>
+    {canDelete && <div className="danger-zone">
         {!confirmDel ? <button className="btn ghost small" onClick={() => setConfirmDel(true)}>이 회원 삭제</button> :
           <div className="row"><span className="small">{m.name} 회원의 모든 기록이 삭제됩니다.</span><button className="btn danger small" onClick={delMember}>삭제</button><button className="btn ghost small" onClick={() => setConfirmDel(false)}>취소</button></div>}
       </div>}
@@ -1909,6 +2503,7 @@ function CalendarView({ d, onAdd }) {
   const list = byDate[sel] || [];
   return (
     <>
+      <div className="pcols wide-l"><div className="pcol">
       <Card title={`${y}년 ${mo}월`} right={<div className="row nowrap">
         <button className="btn ghost small" aria-label="이전 달" onClick={() => shift(-1)}>‹</button>
         <button className="btn ghost small" onClick={() => { setYm(today.slice(0, 7)); setSel(today); }}>오늘</button>
@@ -1931,10 +2526,12 @@ function CalendarView({ d, onAdd }) {
         </div>
         <p className="small muted legend"><span className="cmark pt" /> 강사와 수업 <span className="cmark" /> 개인 운동 · 숫자는 그날 운동 횟수, 아래는 시작 시각</p>
       </Card>
+      </div><div className="pcol">
       <Card title={`${+sel.slice(5, 7)}월 ${+sel.slice(8)}일 ${WD[new Date(sel + "T00:00").getDay()]}요일`} right={<button className="btn small" onClick={() => onAdd(sel)}>이 날 기록하기</button>}>
         {list.map((s) => <SessionDetail key={s.id} s={s} d={d} />)}
         {!list.length && <p className="small muted">이 날은 운동 기록이 없습니다.</p>}
       </Card>
+    </div></div>
     </>
   );
 }
@@ -2079,6 +2676,7 @@ function ReviewList({ d, cat = "gym" }) {
         </div>
       </Card>
       {list.length === 0 && <p className="small muted center">조건에 맞는 운동이 없습니다.</p>}
+      <div className="duo top-al">
       {list.map((it) => { const last = it.items[0]; const isOpen = open === it.k; return (
         <Card key={it.k} title={it.name} onClick={isOpen ? undefined : () => setOpen(it.k)} right={<span className="muted small">{it.items.length}회{it.media ? ` · 첨부 ${it.media}` : ""}</span>}>
           <p className="small">최근 {last.s.date.slice(5).replace("-", ".")} · {sessWho(staff, last.s)}{it.custom && <span className="muted"> · 직접 입력</span>}</p>
@@ -2099,6 +2697,7 @@ function ReviewList({ d, cat = "gym" }) {
             <button className="btn ghost small" onClick={() => setOpen(null)}>접기</button>
           </div>}
         </Card>); })}
+      </div>
     </>
   );
 }
@@ -2185,6 +2784,7 @@ function LogView({ d, preset, clearPreset, editId, clearEdit }) {
   </>;
   return (
     <>
+      <div className="pcols wide-l"><div className="pcol">
       <Card title={editing ? `기록 수정 · ${orig.date.slice(5).replace("-", "/")}` : "새 운동 기록"} tone={editing ? "editing" : undefined} right={editing ? <button className="btn ghost small" id="s-cancel" onClick={cancelEdit}>수정 취소</button> : null}>
         <div className="form cols">
           <Field label="날짜"><input id="s-date" type="date" value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} /></Field>
@@ -2249,6 +2849,7 @@ function LogView({ d, preset, clearPreset, editId, clearEdit }) {
         {draft.entries.length > 0 && <button className="btn wide" id="s-save" onClick={save}>{editing ? "수정한 내용 저장" : "운동 저장 · 캘린더·1RM·회복에 반영"}</button>}
       </Card>
 
+      </div><div className="pcol">
       <Card title="기록" right={<Cite ids={["zourdos", "helmsRIR"]} />}>
         {d.sessions.map((s) => (
           <details key={s.id} className="sess">
@@ -2257,6 +2858,7 @@ function LogView({ d, preset, clearPreset, editId, clearEdit }) {
           </details>
         ))}
       </Card>
+    </div></div>
     </>
   );
 }
@@ -2316,6 +2918,7 @@ function CalcView({ d }) {
   const band = (n) => (n <= 5 ? ["근력", "s1", "3–5분"] : n <= 12 ? ["근비대", "s2", "1.5–3분"] : ["근지구력", "s3", "30–90초"]);
   return (
     <>
+      <div className="pcols"><div className="pcol">
       <Card title="운동 고르기" right={<span className="muted small">옆으로 넘겨서 선택</span>}>
         <input id="k-q" className="search" type="search" placeholder="운동 이름 검색" value={kq} onChange={(e) => setKq(e.target.value)} />
         {shown.length ? <ExStrip items={shown} value={exId} onPick={pick} /> : <p className="small muted" style={{ margin: "8px 0 12px" }}>"{kq}"에 맞는 헬스 운동이 없어요. 운동 복기 → 운동 목록에서 추가할 수 있어요.</p>}
@@ -2347,6 +2950,7 @@ function CalcView({ d }) {
         {useR > 10 && <p className="warn small">반복 수가 10회를 넘으면 공식 간 오차가 커집니다. 3–10회 기록으로 추정하는 것이 더 정확합니다.</p>}
       </Card>
 
+      </div><div className="pcol">
       <Card title={src === "log" && b ? `1RM–20RM 강도표 · ${exNm}` : "1RM–20RM 강도표"} right={<Cite ids={["schoenLoad", "schoenRest", "acsm"]} />}>
         <div className="tbl-wrap"><table className="tbl rm">
           <thead><tr><th><Term k="rm">RM</Term></th><th>%<Term k="1rm">1RM</Term></th><th>중량</th><th>목적</th><th>세트 간 휴식</th></tr></thead>
@@ -2355,6 +2959,7 @@ function CalcView({ d }) {
         </table></div>
         <p className="small muted" style={{ marginTop: 8 }}>근비대는 실패 근처까지 수행하면 저중량(약 30% 1RM 이상)·고중량 모두 비슷하게 일어나고, 최대 근력은 고중량에서 더 크게 향상됩니다.</p>
       </Card>
+    </div></div>
     </>
   );
 }
@@ -2371,14 +2976,15 @@ function HeartTab({ d, go }) {
   const days = ["월", "화", "수", "목", "금", "토", "일"];
   return (
     <div className="stack">
-      <Card title="심박이 처음이라면" tone="feature">
+      <div className="pcols"><div className="pcol">
+      <Fold sum={"3단계 안내"} title="심박이 처음이라면" tone="feature">
         <ol className="list small" id="hr-start">
           <li><b>아무것도 바꾸지 않아도 돼요.</b> 나이만 있으면 아래 설정(권장값)으로 운동 강도 구간이 자동으로 정해져요.</li>
           <li><b>안정시 심박</b>(선택): 아침에 눈뜨자마자 누운 채로 1분 동안 맥박을 세거나, 워치·밴드의 ‘안정시 심박’을 내 정보에 적으면 더 정확해져요.</li>
           <li><b>유산소 기록</b>: 운동이 끝나면 워치·러닝머신 화면의 ‘평균 심박’을 운동 › 유산소에 적어요. 그러면 몇 번째 구간(Zone)에서 운동했는지 자동으로 나눠 줘요. 심박을 모르면 비워도 기록돼요.</li>
         </ol>
-      </Card>
-      <Card title="최대심박수 설정" right={<Cite ids={["tanaka", "gellish", "fox", "karvonen"]} />}>
+      </Fold>
+      <Fold sum={"나이·안정시 심박·계산 공식"} title="최대심박수 설정" right={<Cite ids={["tanaka", "gellish", "fox", "karvonen"]} />}>
         <div className="srcgrid"><Source label="나이" value={ageText(d.age)} sub="회원 정보" onClick={() => go("member")} /><Source label="안정시 심박" value={m.restingHR ? `${m.restingHR} bpm` : "—"} sub="회원 정보" onClick={() => go("member")} /></div>
         <Field label="공식">
           <select id="h-f" value={m.hrFormula} onChange={(e) => up("hrFormula", e.target.value)}>
@@ -2394,8 +3000,9 @@ function HeartTab({ d, go }) {
         </Field>
         <p className="big">{d.hrMax}<small> bpm 최대</small></p>
         <p className="small muted">{tx("220−나이 공식은 40세 이상에서 최대심박을 과소평가하는 경향이 있어 Tanaka 공식을 기본으로 씁니다. 안정시 심박이 있으면 개인차를 반영하는 Karvonen 방식이 더 정확합니다.")}</p>
-      </Card>
+      </Fold>
 
+      </div><div className="pcol">
       <Card title="Zone 1–5 가이드">
         {zones.map((z) => (
           <div key={z.z} className="zone">
@@ -2409,7 +3016,7 @@ function HeartTab({ d, go }) {
         ))}
       </Card>
 
-      <Card title="주간 템플릿" right={<Cite ids={tpl.ref} />}>
+      <Fold sum={tpl.name} title="주간 템플릿" right={<Cite ids={tpl.ref} />}>
         <select id="h-t" value={tplKey} onChange={(e) => setTplKey(e.target.value)}>{Object.entries(HR_TEMPLATES).map(([k, t]) => <option key={k} value={k}>{t.name}{k === GOALS[m.goal].hr ? " (목적 기반 추천)" : ""}</option>)}</select>
         <p className="small" style={{ marginTop: 8 }}>{tpl.note}</p>
         <p className="small muted">주 <span className="nw">{tpl.total[0]}–{tpl.total[1]}분</span> · 분포 {tpl.dist.map((p, i) => <React.Fragment key={i}>{i ? " / " : ""}<span className="nw">Z{i + 1} {p}%</span></React.Fragment>)}</p>
@@ -2418,15 +3025,16 @@ function HeartTab({ d, go }) {
           return <li key={i} className={"wrow" + (rest ? " rest" : "")}><b className={i >= 5 ? "we" : ""}>{days[i]}</b>
             <span className="wtxt">{t.split(/(Z\d)/).map((x, j) => (/^Z\d$/.test(x) ? <span key={j} className="zt" style={{ background: ZCOL[+x[1] - 1] }}>{x}</span> : x))}</span></li>;
         })}</ul>
-      </Card>
+      </Fold>
 
-      <Card title="이번 주 실제 존 분포" right={<span className="muted small">운동 일지 유산소 {total}분</span>}>
+      <Fold sum={`유산소 ${total}분`} title="이번 주 실제 존 분포" right={<span className="muted small">운동 일지 유산소 {total}분</span>}>
         {zoneMin.map((min, i) => {
           const goal = (tpl.total[0] * tpl.dist[i]) / 100;
           return <div key={i} className="zrow"><span className="zt" style={{ background: ZCOL[i] }}>Z{i + 1}</span><div className="grow"><Bar pct={goal ? min / goal : min ? 1 : 0} color={ZCOL[i]} /></div><span className="num small zval">{min}/{Math.round(goal)}분</span></div>;
         })}
         <p className="small muted" style={{ marginTop: 8 }}>운동 일지에 평균 심박과 시간을 기록하면 위 존 기준으로 자동 분류됩니다.</p>
-      </Card>
+      </Fold>
+    </div></div>
     </div>
   );
 }
@@ -2477,8 +3085,15 @@ const FOODS = [
 ].map(([id, name, unit, kcal, carb, protein, fat, est]) => ({ id, name, unit, kcal, carb, protein, fat, est: !!est }));
 const SLOTS = [["breakfast", "아침"], ["lunch", "점심"], ["dinner", "저녁"], ["snack", "간식"]];
 const AMOUNTS = [0.5, 1, 1.5, 2, 3];
-const mealSum = (list) => list.reduce((a, x) => ({ kcal: a.kcal + x.kcal, carb: a.carb + x.carb, protein: a.protein + x.protein, fat: a.fat + x.fat }), { kcal: 0, carb: 0, protein: 0, fat: 0 });
+const mealSum = (list) => list.reduce((a, x) => ({ kcal: a.kcal + x.kcal, carb: a.carb + x.carb, protein: a.protein + x.protein, fat: a.fat + x.fat, sugar: a.sugar + (x.sugar || 0) }), { kcal: 0, carb: 0, protein: 0, fat: 0, sugar: 0 });
 const mealsOn = (db, mid, day) => (db.meals || []).filter((x) => x.memberId === mid && x.date === day);
+// 1회 양 글에서 숫자와 단위 읽기: "1공기 210g" → 210 g, "100ml" → 100 ml (bare: 숫자와 단위만 있는 글)
+const QTY_UNITS = ["g", "ml", "개", "인분"];
+const qtyOf = (unit) => { const t = (unit || "").trim(), m = /(?:^|\s)(\d+(?:\.\d+)?)\s*(g|ml|개|인분)$/i.exec(t); return m && +m[1] > 0 ? { n: +m[1], u: m[2].toLowerCase(), bare: m[0] === t } : null; };
+const NUTRI = ["kcal", "carb", "sugar", "protein", "fat"];
+const optNum = (v) => (v == null || v === "" ? null : +v); // 당류는 모르면 비워 둠 (0과 구분)
+const scale = (x, k) => NUTRI.reduce((o, n) => ({ ...o, [n]: x[n] == null || x[n] === "" ? (n === "sugar" ? null : 0) : r1(+x[n] * k) }), {});
+const foodText = (x) => `탄${fmt(x.carb)}${x.sugar != null ? `(당${fmt(x.sugar)})` : ""} 단${fmt(x.protein)} 지${fmt(x.fat)}`;
 const pctOf = (v, goal) => (goal > 0 ? Math.round((v / goal) * 100) : 0);
 // 목표 대비 막대: 100%까지 금색, 넘으면 주황으로
 function GoalBar({ label, v, goal, unit, id }) {
@@ -2486,7 +3101,7 @@ function GoalBar({ label, v, goal, unit, id }) {
   if (!goal) return <div className="gbar" data-g={id}><div className="row between"><b>{label}</b><span className="num small"><b>{fmt(v)}</b>{unit}</span></div></div>;
   return <div className="gbar" data-g={id}>
     <div className="row between"><b>{label}</b><span className="num small"><b>{fmt(v)}</b> / {fmt(goal)}{unit} · <b className={p > 110 ? "warn" : ""}>{p}%</b></span></div>
-    <Bar pct={Math.min(1, p / 100)} color={p > 110 ? "var(--z5)" : p >= 90 ? "var(--ok)" : "var(--gold)"} />
+    <Bar pct={Math.min(1, p / 100)} color={p > 110 ? "var(--z5)" : p >= 90 ? "var(--ok-fill)" : "var(--fill)"} />
   </div>;
 }
 // 오늘 먹은 것: 목표(영양 탭 계산) 대비 실시간 %. 회원 본인만 적고, 강사는 보기만
@@ -2499,28 +3114,65 @@ function MealLog({ d, e }) {
   const [q, setQ] = useState("");
   const [f, setF] = useState(null); // 추가할 음식 (고른 뒤 숫자 고치기)
   const [save, setSave] = useState(false);
+  const [share, setShare] = useState(true); // 직접 입력한 음식을 다른 회원과 공유 (이름은 안 보임)
+  const [shared, setShared] = useState([]); // 다른 회원이 공유한 음식 (2명 이상 쓴 것)
+  const [reported, setReported] = useState(false);
+  const canShare = !!srv && canEdit;
+  useEffect(() => {
+    if (!canShare || !q.trim()) { setShared([]); return; }
+    let live = true;
+    const t = setTimeout(() => {
+      srv.sb.rpc("search_shared_foods", { q: q.trim() }).then(({ data, error }) => {
+        if (live) setShared(error || !data ? [] : data.map((x) => ({ id: "sh" + x.id, sid: x.id, shared: true, users: x.users, name: x.name, unit: x.unit, kcal: +x.kcal, carb: +x.carb, protein: +x.protein, fat: +x.fat })));
+      }, () => live && setShared([])); // 공유 표가 아직 없는 서버(schema.sql 재실행 전)면 빈 목록
+    }, 250);
+    return () => { live = false; clearTimeout(t); };
+  }, [q, canShare]);
   const list = mealsOn(db, m.id, day);
   const sum = mealSum(list);
   const myFoods = m.myFoods || [];
   const all = [...myFoods.map((x) => ({ ...x, mine: true })), ...FOODS];
-  const hits = q.trim() ? all.filter((x) => x.name.replace(/\s/g, "").includes(q.replace(/\s/g, ""))).slice(0, 8) : [];
-  const pick = (x) => { setF({ foodId: x.mine ? null : x.id, name: x.name, unit: x.unit, base: x, amount: 1, kcal: x.kcal, carb: x.carb, protein: x.protein, fat: x.fat }); setQ(""); setSave(false); };
-  const own = () => { setF({ foodId: null, name: q.trim(), unit: "", base: null, amount: 1, kcal: "", carb: "", protein: "", fat: "" }); setQ(""); setSave(true); };
-  const setAmt = (a) => setF((x) => (x.base ? { ...x, amount: a, kcal: r1(x.base.kcal * a), carb: r1(x.base.carb * a), protein: r1(x.base.protein * a), fat: r1(x.base.fat * a) } : { ...x, amount: a }));
+  const nk = (n) => n.replace(/\s/g, "").toLowerCase();
+  const local = q.trim() ? all.filter((x) => nk(x.name).includes(nk(q))).slice(0, 8) : [];
+  const hits = [...local, ...shared.filter((x) => !local.some((y) => nk(y.name) === nk(x.name))).slice(0, 5)];
+  const pick = (x) => { setF({ foodId: x.mine || x.shared ? null : x.id, name: x.name, unit: x.unit, base: x, amount: 1, eat: null, kcal: x.kcal, carb: x.carb, sugar: x.sugar == null ? "" : x.sugar, protein: x.protein, fat: x.fat }); setQ(""); setSave(false); setReported(false); };
+  const own = () => { setF({ own: true, foodId: null, name: q.trim(), per: "100", pu: "g", eat: null, base: null, amount: 1, kcal: "", carb: "", sugar: "", protein: "", fat: "" }); setQ(""); setSave(true); setShare(true); };
+  const report = async (sid) => { let error; try { ({ error } = await srv.sb.rpc("report_shared_food", { fid: sid })); } catch (er) { error = er; } if (error) alertMsg(errMsg(error)); else setReported(true); };
+  // 고른 음식: 먹은 양(배수 또는 g·ml)을 바꾸면 영양값도 같이. 직접 입력: 영양값은 성분표 기준 양 그대로 두고 더할 때 곱함
+  const rescale = (x, a, eat) => { const v = scale(x.base, a); return { ...x, amount: a, eat, ...v, sugar: v.sugar == null ? "" : v.sugar }; };
+  const setAmt = (a) => setF((x) => (x.base ? rescale(x, a, null) : { ...x, amount: a }));
+  const setEat = (t) => setF((x) => (x.own ? { ...x, eat: t } : rescale(x, +t > 0 ? +t / qtyOf(x.base.unit).n : 0, t)));
+  const setPer = (per) => setF((x) => ({ ...x, per }));
+  const setPu = (pu) => setF((x) => ({ ...x, pu, eat: null, per: x.per === "100" || x.per === "1" ? (pu === "g" || pu === "ml" ? "100" : "1") : x.per }));
+  const entry = (x) => { // 식단에 적힐 한 줄: 먹은 양(글)과 그 양의 영양값
+    const n = (v) => +(+v).toFixed(2);
+    if (x.own) { const per = +x.per, eat = x.eat == null ? per : +x.eat; return { ok: per > 0 && eat > 0, amount: 1, unit: `${n(eat)}${x.pu}`, ...scale(x, per > 0 ? eat / per : 0) }; }
+    const qt = qtyOf(x.unit), sum = qt && (x.eat != null || (qt.bare && x.amount !== 1)); // 150g처럼 실제 먹은 양으로 적음
+    return { ok: x.amount > 0, amount: sum ? 1 : +x.amount || 1, unit: sum ? `${n(x.eat != null ? +x.eat : qt.n * x.amount)}${qt.u}` : x.unit || "", ...scale(x, 1) };
+  };
+  const now = f && entry(f);
+  const over = now && NUTRI.some((k) => now[k] < 0 || now[k] > (k === "kcal" ? 10000 : 2000)); // 서버가 받는 범위
+  const ready = !!f && !!f.name.trim() && f.kcal !== "" && now.ok && !over;
   const add = () => {
-    if (!f || !f.name.trim() || !(+f.kcal >= 0)) return;
-    const row = { id: "f" + uid(), memberId: m.id, date: day, slot, name: f.name.trim(), amount: +f.amount || 1, unit: f.unit || "", kcal: +f.kcal || 0, carb: +f.carb || 0, protein: +f.protein || 0, fat: +f.fat || 0, foodId: f.foodId };
+    if (!ready) return;
+    const { ok, ...v } = now;
+    const row = { id: "f" + uid(), memberId: m.id, date: day, slot, name: f.name.trim(), ...v, foodId: f.foodId };
+    // 내 음식에는 성분표 기준 양과 값을 그대로 (다음에 먹은 양만 바꿔 쓰게)
+    const mine = f.own ? { unit: `${+f.per}${f.pu}`, ...scale(f, 1) } : { unit: row.unit || "1회", ...scale(row, 1 / row.amount) };
     update((x) => {
       x.meals = [...(x.meals || []), row];
-      if (save && !f.base) x.members = x.members.map((mm) => (mm.id !== m.id ? mm : { ...mm, myFoods: [{ id: "my" + uid(), name: row.name, unit: row.unit || "1회", kcal: row.kcal / row.amount, carb: row.carb / row.amount, protein: row.protein / row.amount, fat: row.fat / row.amount }, ...(mm.myFoods || []).filter((y) => y.name !== row.name)].slice(0, 30) }));
+      if (save && !f.base) x.members = x.members.map((mm) => (mm.id !== m.id ? mm : { ...mm, myFoods: [{ id: "my" + uid(), name: row.name, ...mine }, ...(mm.myFoods || []).filter((y) => y.name !== row.name)].slice(0, 30) }));
     });
+    if (canShare && f.base && f.base.shared) srv.sb.rpc("use_shared_food", { fid: f.base.sid }).then(() => {}, () => {});
+    if (canShare && !f.base && share) srv.sb.rpc("share_food", { p_name: row.name, p_unit: mine.unit, p_kcal: mine.kcal, p_carb: mine.carb, p_protein: mine.protein, p_fat: mine.fat }).then(() => {}, () => {});
     setF(null);
   };
   const del = (id) => update((x) => { x.meals = (x.meals || []).filter((y) => y.id !== id); });
   // 최근 7일(오늘 제외, 기록 있는 날만) 평균 열량 달성률
   const days7 = Array.from({ length: 7 }, (_, i) => addDays(todayISO(), -1 - i)).map((dd) => mealSum(mealsOn(db, m.id, dd))).filter((x) => x.kcal > 0);
   const avg7 = days7.length && e ? pctOf(days7.reduce((a, x) => a + x.kcal, 0) / days7.length, e.target) : null;
-  const num = (k, label) => <Field label={label}><input id={"fd-" + k} type="number" inputMode="decimal" value={f[k]} onChange={(ev) => setF({ ...f, [k]: ev.target.value, base: null })} /></Field>;
+  const num = (k, label) => <Field label={label}><input id={"fd-" + k} type="number" inputMode="decimal" value={f[k]} min="0" onChange={(ev) => { const v = ev.target.value; setF((x) => (k === "sugar" && x.base ? { ...x, sugar: v, base: { ...x.base, sugar: v === "" || !(x.amount > 0) ? null : +v / x.amount } } : { ...x, [k]: v, base: null })); }} /></Field>;
+  const sugarN = list.filter((x) => x.sugar != null).length;
   return (
     <Card title={day === todayISO() ? "오늘 먹은 것" : `${mdText(day)} 먹은 것`} right={<div className="row nowrap"><button className="btn ghost small" aria-label="이전 날" onClick={() => setDay(addDays(day, -1))}>‹</button>{day !== todayISO() && <button className="btn ghost small" onClick={() => setDay(todayISO())}>오늘</button>}<button className="btn ghost small" aria-label="다음 날" disabled={day >= todayISO()} onClick={() => setDay(addDays(day, 1))}>›</button></div>} tone="feature">
       <div id="meal-goal" className="stack tight">
@@ -2528,13 +3180,14 @@ function MealLog({ d, e }) {
         <GoalBar id="carb" label="탄수화물" v={sum.carb} goal={e && e.carb} unit="g" />
         <GoalBar id="protein" label="단백질" v={sum.protein} goal={e && e.protein} unit="g" />
         <GoalBar id="fat" label="지방" v={sum.fat} goal={e && e.fat} unit="g" />
+        {sugarN > 0 && <p className="small" id="meal-sugar">당류 <b className="num">{r1(sum.sugar)}g</b> <span className="muted">{sugarN < list.length ? `당류를 적은 음식 ${sugarN}개만 더한 값이에요.` : "탄수화물에 포함된 양이에요."}</span></p>}
         {!e && <p className="small muted">키·체중을 입력하면 목표 대비 몇 %인지 보여 줘요.</p>}
       </div>
       {avg7 != null && <p className="small muted" id="meal-avg7">최근 7일 평균(기록한 {days7.length}일) 목표 열량의 <b>{avg7}%</b> 먹었어요.</p>}
       <div className="meal-list" id="meal-list">
         {SLOTS.map(([k, l]) => { const L = list.filter((x) => x.slot === k); if (!L.length) return null; const t = mealSum(L);
           return <div key={k} className="meal-slot"><div className="row between"><b>{l}</b><span className="small muted num">{fmt(t.kcal)}kcal</span></div>
-            {L.map((x) => <div key={x.id} className="meal-it" data-meal={x.name}><span className="grow">{x.name}<small className="muted"> {x.amount !== 1 ? `${x.amount}×` : ""}{x.unit}</small></span><span className="num small">{fmt(x.kcal)}kcal · 탄{fmt(x.carb)} 단{fmt(x.protein)} 지{fmt(x.fat)}</span>{canEdit && <button className="x" aria-label="빼기" onClick={() => del(x.id)}>×</button>}</div>)}
+            {L.map((x) => <div key={x.id} className="meal-it" data-meal={x.name}><span className="grow">{x.name}<small className="muted"> {x.amount !== 1 ? `${x.amount}×` : ""}{x.unit}</small></span><span className="meal-v"><span className="num small">{fmt(x.kcal)}kcal · {foodText(x)}</span>{canEdit && <button className="x" aria-label="빼기" onClick={() => del(x.id)}>×</button>}</span></div>)}
           </div>; })}
         {!list.length && <p className="small muted">{canEdit ? "아직 적은 음식이 없어요. 아래에서 먹은 음식을 찾아 추가하세요." : "이 날 회원이 적은 식단이 없어요."}</p>}
       </div>
@@ -2543,17 +3196,31 @@ function MealLog({ d, e }) {
         {!f ? <>
           <input id="food-q" placeholder="음식 찾기 (예: 닭가슴살, 김밥)" value={q} onChange={(ev) => setQ(ev.target.value)} />
           {q.trim() && <div className="food-hits" id="food-hits">
-            {hits.map((x) => <button key={(x.mine ? "m" : "") + x.id} type="button" className="food-hit" onClick={() => pick(x)}><span className="grow">{x.mine ? "★ " : ""}{x.name} <small className="muted">{x.unit}{x.est ? " · 대표값" : ""}</small></span><span className="num small">{fmt(x.kcal)}kcal</span></button>)}
-            <button type="button" className="food-hit own" id="food-own" onClick={own}>+ ‘{q.trim()}’ 직접 입력 (포장지 숫자 보고)</button>
+            {hits.map((x) => <button key={(x.mine ? "m" : "") + x.id} type="button" className="food-hit" onClick={() => pick(x)}><span className="grow">{x.mine ? "★ " : ""}{x.name} <small className="muted">{x.unit}{x.est ? " · 대표값" : ""}{x.shared ? ` · 회원 입력 ${x.users}명` : ""}</small></span><span className="num small">{fmt(x.kcal)}kcal</span></button>)}
+            <button type="button" className="food-hit own" id="food-own" onClick={own}>+ ‘{q.trim()}’ 직접 입력 (성분표 보고)</button>
           </div>}
-          <p className="small muted" id="food-src">음식 목록의 값은 식약처 식품영양성분 DB의 100g당 값을 1회 양으로 계산한 거예요(‘대표값’ 표시는 DB에 맞는 항목이 없어 평균으로 넣은 것). 제품마다 다르니 포장지가 있으면 숫자를 고쳐 적어요.</p>
+          <div className="small muted stack tight" id="food-src">
+            <p>제시되는 음식의 영양성분과 칼로리는 제품마다 차이가 있을 수 있어요. 포장 제품은 뒷면 성분표를 참고해 직접 입력하거나, 고른 뒤 숫자를 고칠 수 있어요.</p>
+            <p>목록의 값은 <Term k="fooddb">식약처 식품영양성분 DB</Term>의 100g당 값을 1회 양으로 계산한 거예요(‘대표값’은 DB에 맞는 항목이 없어 평균으로 넣은 것). 목록에 없는 음식은 DB에서 찾아 직접 입력해요. <a id="fooddb-link" href={FOODDB_URL} target="_blank" rel="noopener">식품영양성분 DB에서 찾기 ↗</a></p>
+          </div>
         </> : <div className="stack tight" id="food-form">
           <div className="row between"><b>{f.base ? f.name : "직접 입력"}</b><button className="btn ghost small" onClick={() => setF(null)}>취소</button></div>
           {!f.base && <Field label="음식 이름"><input id="fd-name" value={f.name} onChange={(ev) => setF({ ...f, name: ev.target.value })} /></Field>}
-          {f.base && <Field label={`먹은 양 (1회 = ${f.unit})`}><Seg value={f.amount} options={AMOUNTS.map((a) => [a, a === 1 ? "1회" : a + "배"])} onChange={setAmt} small /></Field>}
-          <div className="form cols4">{num("kcal", "열량 kcal")}{num("carb", "탄수화물 g")}{num("protein", "단백질 g")}{num("fat", "지방 g")}</div>
+          {f.own && <div className="form cols2">
+            <Field label="영양성분 기준 양"><span className="qty"><input id="fd-per" type="number" inputMode="decimal" min="0" value={f.per} onChange={(ev) => setPer(ev.target.value)} /><select id="fd-pu" aria-label="단위" value={f.pu} onChange={(ev) => setPu(ev.target.value)}>{QTY_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}</select></span></Field>
+            <Field label="먹은 양"><span className="qty"><input id="fd-eat" type="number" inputMode="decimal" min="0" value={f.eat == null ? f.per : f.eat} onChange={(ev) => setEat(ev.target.value)} /><i>{f.pu}</i></span></Field>
+          </div>}
+          {f.base && <Field label={`먹은 양 (1회 = ${f.unit})`}><Seg value={f.eat == null ? f.amount : null} options={AMOUNTS.map((a) => [a, a === 1 ? "1회" : a + "배"])} onChange={setAmt} small /></Field>}
+          {f.base && qtyOf(f.base.unit) && <Field label={`또는 먹은 ${qtyOf(f.base.unit).u} 적기`}><span className="qty"><input id="fd-eat" type="number" inputMode="decimal" min="0" value={f.eat == null ? +(qtyOf(f.base.unit).n * f.amount).toFixed(2) : f.eat} onChange={(ev) => setEat(ev.target.value)} /><i>{qtyOf(f.base.unit).u}</i></span></Field>}
+          {f.own && <p className="small" id="fd-head"><b>{+f.per > 0 ? `${+f.per}${f.pu}당 영양성분` : "영양성분"}</b> <span className="muted">포장지 성분표 숫자를 그대로 적으면 먹은 양만큼 계산해요.</span></p>}
+          <div className="form cols5">{num("kcal", "열량 kcal")}{num("carb", "탄수화물 g")}{num("sugar", "당류 g (선택)")}{num("protein", "단백질 g")}{num("fat", "지방 g")}</div>
+          {f.own && f.kcal !== "" && now.ok && !over && <p className="food-info small num" id="fd-now" role="status"><b>{now.unit} 먹음 · {fmt(now.kcal)}kcal</b> · {foodText(now)}</p>}
+          {f.kcal !== "" && !now.ok && <p className="small muted" id="fd-bad">{f.own && !(+f.per > 0) ? "영양성분 기준 양을 적어 주세요." : "먹은 양을 적어 주세요."}</p>}
+          {over && <p className="small errtxt" id="fd-bad">숫자가 너무 크거나 0보다 작아요. 양과 영양성분을 다시 확인해 주세요.</p>}
           {!f.base && <label className="row small"><input type="checkbox" checked={save} onChange={(ev) => setSave(ev.target.checked)} /> 내 음식에 저장 (다음에 검색하면 ★로 나와요)</label>}
-          <button className="btn" id="food-add" onClick={add} disabled={!f.name.trim() || f.kcal === ""}>{SLOTS.find(([k]) => k === slot)[1]}에 추가</button>
+          {!f.base && canShare && <label className="row small"><input id="fd-share" type="checkbox" checked={share} onChange={(ev) => setShare(ev.target.checked)} /> 다른 회원과 공유 (이름은 안 보이고, 2명 이상 쓰면 검색에 나와요)</label>}
+          {f.base && f.base.shared && <p className="small muted" id="fd-shared">다른 회원이 입력한 값이에요({f.base.users}명이 씀). {reported ? <span id="fd-reported">신고했어요. 3명이 신고하면 목록에서 숨겨져요.</span> : <button type="button" className="linkbtn" id="fd-report" onClick={() => report(f.base.sid)}>값이 이상해요 · 신고</button>}</p>}
+          <button className="btn" id="food-add" onClick={add} disabled={!ready}>{SLOTS.find(([k]) => k === slot)[1]}에 추가</button>
         </div>}
       </div> : <p className="small muted" id="meal-ro">식단은 회원이 직접 적어요. 강사는 보기만 할 수 있어요.</p>}
     </Card>
@@ -2563,13 +3230,14 @@ function NutritionTab({ d, go }) {
   const { update } = useStore();
   const { m, body, energy } = d;
   const up = (k, v) => update((x) => { x.members = x.members.map((mm) => (mm.id === m.id ? { ...mm, [k]: v } : mm)); });
-  if (!body || !energy) return <div className="stack"><MealLog d={d} e={null} /><Card title="영양 가이드"><p className="muted">회원 탭에서 키·체중을 입력하면 계산됩니다.</p><button className="btn" onClick={() => go("member")}>신체 정보 입력</button></Card></div>;
+  if (!body || !energy) return <div className="stack"><MealLog d={d} e={null} /><Card title="영양 가이드"><p className="muted">키·체중을 입력하면 계산됩니다.</p><button className="btn" onClick={() => go("member")}>신체 정보 입력</button></Card></div>;
   const e = energy, kc = [e.protein * 4, e.carb * 4, e.fat * 9], tot = kc[0] + kc[1] + kc[2];
   const meals = m.meals || 4;
   return (
     <div className="stack">
+      <div className="pcols"><div className="pcol">
       <MealLog d={d} e={e} />
-      <Card title="계산에 쓰인 데이터">
+      <Fold sum={`${DIET_STYLES[e.style].name} · 활동계수와 목적 고르기`} title="계산에 쓰인 데이터">
         <div className="srcgrid">
           <Source label={body.date ? `체중 · ${body.date.slice(5).replace("-", "/")}` : "체중"} value={`${body.weightKg}kg`} sub={`${sexShort(m.sex)} · ${ageText(d.age)} · ${body.heightCm}cm`} onClick={() => go("member")} />
           <Source label="제지방량" value={body.lbm ? `${fmt(body.lbm, 1)}kg` : "—"} sub={`체지방 ${body.bodyFatPct ?? "—"}%`} onClick={() => go("member")} />
@@ -2587,16 +3255,17 @@ function NutritionTab({ d, go }) {
             {m.activityMode === "manual" && <select id="n-act" value={m.activityManual} onChange={(ev) => up("activityManual", +ev.target.value)}>{ACTIVITY.map((a) => <option key={a.f} value={a.f}>{a.f} · {a.label}</option>)}</select>}
           </div>
         </Field>
-      </Card>
+      </Fold>
 
-      <Card title="에너지" right={<Cite ids={["mifflin", "katch"]} />}>
+      </div><div className="pcol">
+      <Fold sum={"기초대사량과 하루 소비 열량"} title="에너지" right={<Cite ids={["mifflin", "katch"]} />}>
         <div className="kv3">
           <div className={e.method === "mifflin" ? "pick" : ""}><b>{fmt(e.mif)}</b><span><Term k="bmr">BMR</Term></span><span><Term k="mifflin">Mifflin</Term></span></div>
           <div className={e.method === "katch" ? "pick" : ""}><b>{fmt(e.km)}</b><span><Term k="bmr">BMR</Term></span><span><Term k="katch">Katch</Term></span></div>
           <div><b>{fmt(e.tdee)}</b><span><Term k="tdee">TDEE</Term></span><span>×{d.actFactor}</span></div>
         </div>
         <p className="small muted" style={{ marginTop: 8 }}>{tx(e.method === "katch" ? "인바디 체지방률이 있어 제지방량 기반 Katch-McArdle 공식을 사용합니다. 근육량이 많거나 적은 회원에게 더 정확합니다." : "체지방률이 없어 성별·나이·키·체중 기반 Mifflin-St Jeor 공식을 사용합니다.")}</p>
-      </Card>
+      </Fold>
 
       <Card title={`목표: ${e.goal.name} · ${DIET_STYLES[e.style].name}`} right={<Cite ids={m.goal === "diet" ? ["helms", "garthe", "redS"] : m.goal === "endurance" || m.goal === "maintain" ? ["jager", "morton"] : ["iraki", "morton"]} />} tone="feature">
         <p className="big">{fmt(e.target)}<small> kcal / 일</small></p>
@@ -2614,7 +3283,7 @@ function NutritionTab({ d, go }) {
         <Field label="하루 끼니 수"><Seg value={meals} options={[[3, "3끼"], [4, "4끼"], [5, "5끼"]]} onChange={(v) => up("meals", v)} small /></Field>
       </Card>
 
-      <Card title="식단 방식별 비율 비교" right={<Cite ids={DIET_STYLES[e.style].ref} />}>
+      <Fold sum={"균형식 · 키토제닉 · 카니보어"} title="식단 방식별 비율 비교" right={<Cite ids={DIET_STYLES[e.style].ref} />}>
         <p className="small muted">같은 목표 열량 {fmt(e.target)}kcal 기준입니다. 눌러서 이 회원의 식단 방식으로 지정할 수 있습니다.</p>
         <div className="dstyles">
           {Object.entries(DIET_STYLES).map(([k, st]) => {
@@ -2631,9 +3300,9 @@ function NutritionTab({ d, go }) {
         <p className="small" style={{ marginTop: 10 }}><b>{DIET_STYLES[e.style].name} 계산 방식</b> · {DIET_STYLES[e.style].how}</p>
         <p className="small muted">추천 식품: {DIET_STYLES[e.style].foods}</p>
         {DIET_STYLES[e.style].cautions && <ul className="list small" style={{ marginTop: 8 }}>{DIET_STYLES[e.style].cautions.map((c, i) => <li key={i}>{tx(c)}</li>)}</ul>}
-      </Card>
+      </Fold>
 
-      <Card title={m.sex === "M" ? "남성 맞춤 체크" : m.sex === "F" ? "여성 맞춤 체크" : "맞춤 체크 (성별을 입력하면 더 정확해요)"}>
+      <Fold sum={"섭취량과 감량 속도 확인"} title={m.sex === "M" ? "남성 맞춤 체크" : m.sex === "F" ? "여성 맞춤 체크" : "맞춤 체크 (성별을 입력하면 더 정확해요)"}>
         <ul className="list">
           {m.sex === "F" && <li>지방 섭취를 체중 kg당 0.8g 이상, 총열량의 30% 수준으로 유지합니다. 지나친 저지방·저열량은 생리 주기와 골 건강에 영향을 줄 수 있습니다.</li>}
           {e.ea != null && <li className={e.ea < 30 ? "warn" : ""}>제지방 kg당 섭취 열량 {fmt(e.ea, 1)}kcal{tx(e.ea < 30 ? " · 운동 소비량을 빼면 에너지 가용성 30kcal/kg 미만 위험 구간입니다. 감량 폭을 줄이세요." : " (운동 소비량 제외 전 값, 30 미만이면 RED-S 위험)")}</li>}
@@ -2642,7 +3311,8 @@ function NutritionTab({ d, go }) {
           {(m.goal === "bulk" || m.goal === "lean") && <li>{m.goal === "bulk" ? "벌크업은 주당 체중의 0.25–0.5% 증가를 목표로 하고, 그 이상은 체지방 증가 비율이 커집니다." : "린매스업은 소폭 잉여(+5%)로 체지방 증가를 최소화하며 근육량을 늘립니다. 체중이 2주 이상 정체되면 100–150kcal 올립니다."}</li>}
           {body.cls && <li>현재 체지방률 「{body.cls}」 범위{(body.cls === "평균" || body.cls === "비만") && m.goal === "bulk" ? " · 벌크업 전에 감량 또는 린매스업을 먼저 고려하세요." : ""}</li>}
         </ul>
-      </Card>
+      </Fold>
+    </div></div>
     </div>
   );
 }
@@ -2653,6 +3323,7 @@ function RecoveryTab({ d }) {
   const fmtT = (dt) => `${dt.getMonth() + 1}/${dt.getDate()} ${String(dt.getHours()).padStart(2, "0")}시`;
   return (
     <div className="stack">
+      <div className="pcols"><div className="pcol">
       <Card title="부위별 회복" right={<Cite ids={["acsm", "macdougall"]} />}>
         <p className="small muted">{tx("기본 회복 시간: 큰 근육(가슴·등·하체) 72h, 어깨 60h, 작은 근육(팔·종아리·복근) 48h. 해당 세션에서 8세트 이상이면 +12h, 실패 근접(RIR 0–1)이면 +12h.")}</p>
         <p className="small muted">같은 부위는 48시간 이상 쉬고 다시 운동하라는 ACSM 권고(성인 남녀 공통)에, 큰 근육일수록 더 오래 쉬도록 시간을 늘려 잡았어요. 운동을 막 시작했거나 근육통이 남아 있으면 하루 더 쉬어도 괜찮아요.</p>
@@ -2662,8 +3333,8 @@ function RecoveryTab({ d }) {
             const r = recovery[k]; const pct = r ? r.pct : 1; const st = pct >= 1 ? "ok" : pct >= 0.7 ? "mid" : "low";
             return (
               <div key={k} className={"rcell " + st}>
-                <div className="row between"><b><Term k={"mu_" + k}>{mu.name}</Term></b><span className="num small">{Math.round(pct * 100)}%</span></div>
-                <Bar pct={pct} color={st === "ok" ? "var(--ok)" : st === "mid" ? "var(--z3)" : "var(--z5)"} />
+                <div className="row between"><b><Term k={"mu_" + k}>{mu.name}</Term></b><span className="num small">{pct100(pct)}%</span></div>
+                <Bar pct={pct} color={st === "ok" ? "var(--ok-fill)" : st === "mid" ? "var(--z3)" : "var(--z5)"} />
                 <p className="small muted rsub">{r ? (pct >= 1 ? <><span>준비됨</span><span>마지막 {r.last.slice(5).replace("-", "/")}</span></> : <><span>{fmtT(r.readyAt)} 이후</span><span>회복 {r.need}시간</span></>) : "최근 기록 없음"}</p>
               </div>
             );
@@ -2674,18 +3345,19 @@ function RecoveryTab({ d }) {
         </details>
       </Card>
 
-      <Card title="최근 7일 부위별 볼륨" right={<Cite ids={["schoenVol", "schoenFreq"]} />}>
+      </div><div className="pcol">
+      <Fold sum={"주당 10~20세트 기준"} title="최근 7일 부위별 볼륨" right={<Cite ids={["schoenVol", "schoenFreq"]} />}>
         <p className="small muted">{tx("주당 10세트 이상에서 근비대가 더 컸고, 같은 볼륨이면 주 2회 이상 나눠 하는 편이 유리했습니다. 보조근은 0.5세트로 계산합니다.")}</p>
         <div className="tbl-wrap"><table className="tbl">
           <thead><tr><th>부위</th><th>세트</th><th style={{ width: "40%" }}>10–20세트 기준</th><th>빈도</th></tr></thead>
           <tbody>{Object.entries(weekly).map(([k, v]) => {
             const st = v.sets < 10 ? "low" : v.sets > 20 ? "high" : "ok";
-            return <tr key={k}><td><Term k={"mu_" + k}>{MUSCLES[k].name}</Term></td><td className="num"><b>{fmt(v.sets, 1)}</b></td><td><Bar pct={v.sets / 20} color={st === "ok" ? "var(--ok)" : st === "low" ? "var(--z3)" : "var(--z5)"} /></td><td className={v.days.size < 2 ? "muted" : ""}>{v.days.size}회</td></tr>;
+            return <tr key={k}><td><Term k={"mu_" + k}>{MUSCLES[k].name}</Term></td><td className="num"><b>{fmt(v.sets, 1)}</b></td><td><Bar pct={v.sets / 20} color={st === "ok" ? "var(--ok-fill)" : st === "low" ? "var(--z3)" : "var(--z5)"} /></td><td className={v.days.size < 2 ? "muted" : ""}>{v.days.size}회</td></tr>;
           })}</tbody>
         </table></div>
-      </Card>
+      </Fold>
 
-      <Card title="세트 간 휴식 가이드" right={<Cite ids={["schoenRest", "acsm"]} />}>
+      <Fold sum={"근력 · 근비대 · 근지구력"} title="세트 간 휴식 가이드" right={<Cite ids={["schoenRest", "acsm"]} />}>
         <div className="tbl-wrap"><table className="tbl rest" id="rest-guide">
           <thead><tr><th>목적</th><th>강도</th><th>휴식</th></tr></thead>
           <tbody>
@@ -2696,20 +3368,21 @@ function RecoveryTab({ d }) {
         </table></div>
         <p className="small muted" style={{ marginTop: 8 }}>근력운동을 꾸준히 해 온 젊은 남성 21명을 8주 동안 비교한 연구에서, 세트 사이 3분 휴식이 1분 휴식보다 근력·근비대 모두 더 크게 늘었어요.</p>
         <p className="small muted">여성이나 운동을 막 시작한 사람만 따로 본 연구는 아니지만, ACSM 가이드라인은 성별과 관계없이 무거운 다관절 운동은 2–3분 이상, 초보자의 가벼운 운동이나 단관절 운동은 1–2분 휴식을 권해요. 숨이 고르고 다음 세트를 같은 자세로 할 수 있을 때가 기준이에요.</p>
-      </Card>
+      </Fold>
+    </div></div>
     </div>
   );
 }
 
 /* 회복 신체도: 부위 색 = 회복 상태. 누르면 그 부위 이름·위치·회복 */
-const recCol = (pct) => (pct >= 1 ? "var(--ok)" : pct >= 0.7 ? "var(--z3)" : "var(--z5)");
+const recCol = (pct) => (pct >= 1 ? "var(--ok-fill)" : pct >= 0.7 ? "var(--z3)" : "var(--z5)");
 function RecoveryMap({ recovery }) {
   const [pick, setPick] = useState(null);
   const fill = Object.fromEntries(Object.keys(MUSCLES).map((k) => [k, recCol(recovery[k] ? recovery[k].pct : 1)]));
   const r = pick && recovery[pick], t = pick && TERMS["mu_" + pick];
   return <div className="recmap" id="rec-map">
     <BodyMap fill={fill} on={pick} onPick={(k) => setPick(pick === k ? null : k)} />
-    <p className="small muted recmap-leg"><i style={{ background: "var(--ok)" }} />준비됨 <i style={{ background: "var(--z3)" }} />거의 회복 <i style={{ background: "var(--z5)" }} />회복 중 · 부위를 누르면 설명</p>
+    <p className="small muted recmap-leg"><i style={{ background: "var(--ok-fill)" }} />준비됨 <i style={{ background: "var(--z3)" }} />거의 회복 <i style={{ background: "var(--z5)" }} />회복 중 · 부위를 누르면 설명</p>
     {pick && <div className="recmap-pick" id="rec-pick"><b>{t.t}</b> <span className="num">{Math.round((r ? r.pct : 1) * 100)}%</span><p className="small">{t.d}</p></div>}
   </div>;
 }
@@ -2886,15 +3559,17 @@ function UsageTab() {
   const list = useRenewals();
   const [f, setF] = useState("all");
   const n = (b) => list.filter((r) => r.bucket === b).length;
-  const shown = list.filter((r) => f === "all" || r.bucket === f).sort((a, b) => dueRank(a).localeCompare(dueRank(b)) || (a.m.name || "").localeCompare(b.m.name || "", "ko"));
+  const find = useListSearch(list.map((r) => r.m), "usage-q"), hit = new Set(find.shown.map((m) => m.id));
+  const shown = list.filter((r) => hit.has(r.mid) && (f === "all" || r.bucket === f)).sort((a, b) => dueRank(a).localeCompare(dueRank(b)) || (a.m.name || "").localeCompare(b.m.name || "", "ko"));
   const tile = (b, label) => <button type="button" className={"utile" + (f === b ? " on" : "")} data-f={b} aria-pressed={f === b} onClick={() => setF(f === b ? "all" : b)}><b>{n(b)}<small>명</small></b><span>{label}</span></button>;
   return (
     <Card title={`회원 소진률 · ${list.length}명`} right={<Term k="renew">재등록 예정</Term>}>
+      {find.box}
       <p className="small muted ulabel">재등록 예정 인원</p>
       <div className="kv3 utiles" id="usage-tiles">{tile("this", "이번 달")}{tile("next", "다음 달")}{tile("now", "지금 필요")}</div>
       <p className="small muted" id="usage-filter">{f === "all" ? <>숫자를 누르면 그 회원만 보여요. 계산 방법: <Term k="usage">소진률</Term> · <Term k="pace">소진 속도</Term> · <Term k="finish">예상 소진일</Term></> : <>{RB_NAME[f]} {n(f)}명만 보는 중 · <button type="button" className="linkbtn" id="usage-all" onClick={() => setF("all")}>전체 보기</button></>}</p>
       {!list.length && <p className="small muted">아직 연결된 회원이 없어요.</p>}
-      {list.length > 0 && !shown.length && <p className="small muted">해당하는 회원이 없어요.</p>}
+      {find.none || (list.length > 0 && !shown.length && <p className="small muted">해당하는 회원이 없어요.</p>)}
       <ul className="ulist" id="usage-list">{shown.map((r) => (
         <li key={r.mid} data-member={r.m.name} data-bucket={r.bucket}>
           <button type="button" className="urow" onClick={() => openMember(r.mid)} aria-label={(r.m.name || "회원") + " 회원 화면 열기"}>
@@ -2938,106 +3613,348 @@ function countIn(sch, asg, from, to) {
   const live = sch.filter((s) => s.status !== "canceled" && inR(dayOf(s.at)));
   return { lesson: live.filter((s) => s.kind === "lesson").length, bonus: live.filter((s) => s.kind === "bonus").length, task: asg.filter((a) => inR(a.dueOn)).length };
 }
-function Counts({ c }) {
-  return <span className="cnts" id="cal-counts"><span className="cnt k-lesson">수업 <b>{c.lesson}</b></span><span className="cnt k-bonus">보강 <b>{c.bonus}</b></span><span className="cnt k-task">과제 <b>{c.task}</b></span></span>;
-}
 
 /* ───────── 일정 탭 ───────── */
+// 일정 첫 화면과 일간·주간·월간 순서. 계정(user_metadata.cal)에 저장해 다른 기기에서도 같음
+const CAL_VIEWS = { day: "일간", week: "주간", month: "월간" };
+const CAL_DEF = { first: "last", order: ["month", "week", "day"] }; // last = 마지막에 본 화면
+const calSaved = {}; // 저장이 끝나기 전에 탭을 옮겨도 방금 고른 값이 보이게
+function calPref(user) {
+  const c = calSaved[user.id] || (user.user_metadata || {}).cal || {};
+  const order = Array.isArray(c.order) ? [...new Set(c.order)].filter((v) => CAL_VIEWS[v]) : [];
+  return { first: CAL_VIEWS[c.first] ? c.first : "last", order: order.length === 3 ? order : CAL_DEF.order };
+}
+function calFirst(user) {
+  const { first } = calPref(user);
+  if (first !== "last") return first;
+  const v = lsGet(KEY + ".calview"); return CAL_VIEWS[v] ? v : window.innerWidth >= 1024 ? "week" : "day";
+}
+function CalSettings({ pref, onChange, err }) {
+  const { first, order } = pref;
+  const move = (i, n) => { const o = [...order]; [o[i], o[i + n]] = [o[i + n], o[i]]; onChange({ first, order: o }); };
+  return (
+    <div className="calset" id="cal-set">
+      <div className="calset-b"><b className="small">일정을 열 때 먼저 볼 화면</b>
+        <div className="chips" id="cal-first" role="radiogroup" aria-label="일정을 열 때 먼저 볼 화면">
+          {[...order, "last"].map((v) => <button key={v} type="button" role="radio" aria-checked={first === v} data-v={v} className={"chip tog" + (first === v ? " on" : "")} onClick={() => onChange({ first: v, order })}>{CAL_VIEWS[v] || "마지막에 본 화면"}</button>)}
+        </div></div>
+      <div className="calset-b"><b className="small">위쪽 버튼 순서</b>
+        <ol id="cal-order">{order.map((v, i) => (
+          <li key={v} data-v={v}><span>{i + 1}. {CAL_VIEWS[v]}</span>
+            <span className="row nowrap">
+              <button type="button" className="btn ghost small" aria-label={CAL_VIEWS[v] + " 앞으로"} disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
+              <button type="button" className="btn ghost small" aria-label={CAL_VIEWS[v] + " 뒤로"} disabled={i === 2} onClick={() => move(i, 1)}>↓</button>
+            </span></li>))}
+        </ol></div>
+      {err ? <p className="small errtxt" id="cal-set-err">{err}</p> : <p className="small muted">바꾸면 바로 저장되고, 같은 계정으로 로그인한 다른 기기에도 적용돼요.</p>}
+    </div>
+  );
+}
+/* 캘린더 필터: 위쪽 탭(전체·수업·보강·과제 중 하나)과 강사별보기(담당 강사 여럿). 끈 항목만 이 기기에 저장해서 새로 등록된 강사는 처음부터 보임 */
+const CAL_KINDS = [["lesson", "수업"], ["bonus", "보강"], ["task", "과제"]];
+// 강사별보기에 나올 강사. 회원: 내 일정을 잡은 강사들, 강사: 내 일정만 보므로 없음
+function useCalTrainers(own) {
+  const { srv } = useStore();
+  return useMemo(() => (srv.profile.role !== "member" ? [] : [...new Set([...own.sch, ...own.asg].map((x) => x.trainerId).filter(Boolean))]
+    .map((id) => ({ id, name: PEOPLE[id]?.name || "강사" })).sort((a, b) => a.name.localeCompare(b.name, "ko"))), [own, srv.profile.role]);
+}
+function useCalFilter() {
+  const { db, srv } = useStore();
+  const own = useMySchedules();
+  const trainers = useCalTrainers(own);
+  const key = KEY + ".calfilter." + srv.user.id;
+  const [off, setOff] = useState(() => { try { const v = JSON.parse(lsGet(key)); return Array.isArray(v) ? v : []; } catch (e) { return []; } });
+  const kinds = CAL_KINDS.map(([v]) => v), seen = kinds.filter((v) => !off.includes(v)), kind = seen.length === 1 ? seen[0] : "all"; // 예전에 체크박스로 둘만 켜 둔 값은 전체로
+  const change = (ids, on) => { const v = [...off.filter((x) => !ids.includes(x)), ...(on ? [] : ids)]; setOff(v); lsSet(key, v.length ? JSON.stringify(v) : null); };
+  const setKind = (k) => { const v = [...off.filter((x) => !kinds.includes(x)), ...(k === "all" ? [] : kinds.filter((x) => x !== k))]; setOff(v); lsSet(key, v.length ? JSON.stringify(v) : null); };
+  const byTrainer = trainers.length > 1; // 고를 강사가 한 명뿐이면 담당 줄이 필요 없음
+  const all = useMemo(() => {
+    const ids = new Set(trainers.map((t) => t.id)), all = byTrainer && srv.profile.role !== "member";
+    const pick = (list, mineOnly) => (all ? list.filter((x) => ids.has(x.trainerId)) : mineOnly).filter((x) => !byTrainer || !off.includes(x.trainerId));
+    return { sch: pick(db.schedules || [], own.sch), asg: pick(db.assignments || [], own.asg) };
+  }, [db.schedules, db.assignments, own, trainers, off]);
+  const sch = useMemo(() => (kind === "all" ? all.sch : all.sch.filter((s) => s.kind === kind)), [all, kind]);
+  const asg = kind === "all" || kind === "task" ? all.asg : [];
+  return { own, all, sch, asg, kind, setKind, off, change, trainers: byTrainer ? trainers : [] };
+}
+function CalTrainers({ off, change, trainers }) {
+  const find = useListSearch(trainers, "cal-f-q", { ph: "강사 이름 검색", min: 6 }); // 강사가 적을 때는 한눈에 보여 검색창 없이
+  const ids = trainers.map((t) => t.id), all = ids.every((v) => !off.includes(v));
+  return (
+    <div className="calfilter" id="cal-f-trainer" role="group" aria-label="강사별보기">
+      {find.box}
+      <div className="calf-opts">
+        <label className="check small"><input type="checkbox" data-f="all" checked={all} onChange={() => change(ids, !all)} />전체보기</label>
+        {find.shown.map((t) => <label key={t.id} className="check small"><input type="checkbox" data-f={t.id} checked={!off.includes(t.id)} onChange={(e) => change([t.id], e.target.checked)} />{t.name + (t.me ? " (나)" : "")}</label>)}
+      </div>
+      {find.none}
+    </div>
+  );
+}
+// 큰 날짜 제목. 숫자(일)만 굵게
+function CalTitle({ view, range }) {
+  const [a, b] = range, y = (d) => +d.slice(0, 4), m = (d) => +d.slice(5, 7), day = (d) => <b>{+d.slice(8)}일</b>;
+  if (view === "month") return <>{y(a)}년 <b>{m(a)}월</b></>;
+  if (view === "day") return <>{y(a)}년 {m(a)}월 {day(a)} {wdOf(a)}요일</>;
+  return <><span className="nw">{y(a)}년 {m(a)}월 {day(a)}</span> ~ <span className="nw">{y(b) !== y(a) ? y(b) + "년 " : ""}{m(b)}월 {day(b)}</span></>;
+}
+/* 날짜 바로 가기: 날짜 → (월 누르기) 월 → (연도 누르기) 연도. 주간은 그 주 전체를 표시하고, 월간은 월만 고르면 됨 */
+function DatePop({ date, view, range, onPick, onClose }) {
+  const [mode, setMode] = useState(view === "month" ? "month" : "day"); // day | month | year
+  const [y, setY] = useState(+date.slice(0, 4)), [m, setM] = useState(+date.slice(5, 7));
+  const box = useRef(null);
+  useBack(onClose);
+  useEffect(() => {
+    const out = (e) => { if (box.current && !box.current.contains(e.target) && !e.target.closest("#cal-jump")) onClose(); };
+    const esc = (e) => e.key === "Escape" && onClose();
+    document.addEventListener("pointerdown", out); window.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", out); window.removeEventListener("keydown", esc); };
+  }, []);
+  const go = (n) => { const x = new Date(y, m - 1 + n, 1); setY(x.getFullYear()); setM(x.getMonth() + 1); };
+  const ten = y - (y % 10), today = todayISO(), sy = +date.slice(0, 4), sm = +date.slice(5, 7);
+  const first = mondayOf(`${y}-${pad2(m)}-01`), days = Array.from({ length: 42 }, (_, i) => addDays(first, i));
+  const [a, b] = view === "day" ? [date, date] : range;
+  const pickMonth = (k) => { if (view === "month") onPick(`${y}-${pad2(k)}-01`); else { setM(k); setMode("day"); } };
+  const nav = (id, label, d, fn) => <button type="button" className="dp-nav" data-nav={id} aria-label={label} onClick={fn}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg></button>;
+  const L1 = "M15 5l-7 7 7 7", R1 = "M9 5l7 7-7 7", L2 = "M12 5l-7 7 7 7M19 5l-7 7 7 7", R2 = "M12 5l7 7-7 7M5 5l7 7-7 7";
+  const step = mode === "year" ? 10 : 1, unit = mode === "year" ? "10년" : "해";
+  return (
+    <div className="datepop" id="date-pop" ref={box} role="dialog" aria-label="날짜 바로 가기" data-mode={mode}>
+      <div className="dp-h">
+        {nav("y-", "이전 " + unit, L2, () => setY(y - step))}
+        {mode === "day" && nav("m-", "이전 달로", L1, () => go(-1))}
+        <span className="dp-t">
+          {mode === "year" ? <b>{ten}년 - {ten + 9}년</b> : <button type="button" id="dp-year" onClick={() => setMode("year")}>{y}년</button>}
+          {mode === "day" && <button type="button" id="dp-month" onClick={() => setMode("month")}>{m}월</button>}
+        </span>
+        {mode === "day" && nav("m+", "다음 달로", R1, () => go(1))}
+        {nav("y+", "다음 " + unit, R2, () => setY(y + step))}
+      </div>
+      {mode === "day" && <div className="dp-days">
+        {WD_MON.map((w) => <span key={w} className="dp-wd">{w}</span>)}
+        {days.map((d) => { const inR = d >= a && d <= b && view !== "month", edge = inR && (d === a || d === b);
+          return <button type="button" key={d} data-d={d} aria-label={`${+d.slice(5, 7)}월 ${+d.slice(8)}일`} aria-pressed={inR} aria-current={d === today ? "date" : undefined}
+            className={(+d.slice(5, 7) !== m ? "out" : "") + (inR && a !== b ? " in" : "") + (d === a ? " a" : "") + (d === b ? " b" : "") + (edge ? " edge" : "") + (d === today ? " today" : "") + wkEnd(d)} onClick={() => onPick(d)}><i>{+d.slice(8)}</i></button>; })}
+      </div>}
+      {mode === "month" && <div className="dp-grid">{Array.from({ length: 12 }, (_, i) => i + 1).map((k) => <button type="button" key={k} data-m={k} className={y === sy && k === sm ? "on" : ""} onClick={() => pickMonth(k)}>{k}월</button>)}</div>}
+      {mode === "year" && <div className="dp-grid">{Array.from({ length: 10 }, (_, i) => ten + i).map((k) => <button type="button" key={k} data-y={k} className={k === sy ? "on" : ""} onClick={() => { setY(k); setMode("month"); }}>{k}</button>)}</div>}
+    </div>
+  );
+}
 function ScheduleTab() {
   const { db, srv } = useStore();
   const role = srv.profile.role;
-  const { sch, asg, mine } = useMySchedules();
-  const [view, setView] = useState(() => lsGet(KEY + ".calview") || "day");
+  const { own, all, sch, asg, kind, setKind, off, change, trainers } = useCalFilter();
+  const wide = useWide();
+  const mine = own.mine;
+  const [view, setView] = useState(() => calFirst(srv.user));
+  const [pref, setPref] = useState(() => calPref(srv.user));
+  const [setting, setSetting] = useState(false), [prefErr, setPrefErr] = useState("");
+  const savePref = async (p) => {
+    const old = pref; calSaved[srv.user.id] = p; setPref(p); setPrefErr("");
+    const { error } = await srv.sb.auth.updateUser({ data: { cal: p } });
+    if (error && calSaved[srv.user.id] === p) { calSaved[srv.user.id] = old; setPref(old); setPrefErr("저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요."); }
+  };
   const [date, setDate] = useState(todayISO());
   const [open, setOpen] = useState(null);   // 일정 상세 (id 또는 {new})
-  const [quick, setQuick] = useState(null); // 빈 칸 터치 {date, time}
+  const [quick, setQuick] = useState(null); // 빈 칸 터치 {date, time}, + 버튼은 {date, time, free}
+  const [drop, setDrop] = useState(null);   // 끌어 놓은 일정 { s, date, time }
+  const [jump, setJump] = useState(false);  // 날짜 바로 가기 창
+  const [byT, setByT] = useState(false);    // 강사별보기 펼침
   const [bulk, setBulk] = useState(null);   // 일괄 잡기 {memberId}
   useEffect(() => { lsSet(KEY + ".calview", view); }, [view]);
   useTabCmd("crackgym-cal", (x) => { if (x.date) setDate(x.date); if (x.view) setView(x.view); if (x.open) setOpen(x.open); if (x.bulk) setBulk(x.bulk); });
   const pending = (db.requests || []).filter((r) => r.status === "pending" && (role === "member" ? mine.has(r.memberId) : r.trainerId === srv.user.id));
   const range = view === "day" ? [date, date] : view === "week" ? [mondayOf(date), addDays(mondayOf(date), 6)] : [date.slice(0, 8) + "01", iso(new Date(+date.slice(0, 4), +date.slice(5, 7), 0))];
   const shift = (n) => setDate(view === "day" ? addDays(date, n) : view === "week" ? addDays(date, 7 * n) : iso(new Date(+date.slice(0, 4), +date.slice(5, 7) - 1 + n, 1)));
-  const title = view === "day" ? `${mdText(date)} ${wdOf(date)}요일` : view === "week" ? `${mdText(range[0])} – ${mdText(range[1])}` : `${+date.slice(0, 4)}년 ${+date.slice(5, 7)}월`;
   const tap = (d, t) => setQuick({ date: d, time: t });
   if (bulk) return <BulkSchedule memberId={bulk.memberId} onClose={() => setBulk(null)} />;
   const isMem = role === "member";
-  const myMembers = sortMembers(db.members.filter((m) => !m.mine && (m.trainerIds || []).includes(srv.user.id)));
+  const c = countIn(all.sch, all.asg, range[0], range[1]);
+  const someOff = trainers.some((t) => off.includes(t.id)), noT = trainers.length > 0 && trainers.every((t) => off.includes(t.id));
+  // + 버튼: 보고 있는 기간에 오늘이 있으면 오늘 다음 정시, 아니면 그 기간 첫날 9시
+  const plus = () => {
+    const today = todayISO(), inR = today >= range[0] && today <= range[1], h = new Date().getHours() + 1;
+    const d = inR ? today : isMem && range[0] < today ? today : range[0];
+    setQuick({ date: d, time: d === today && h >= DAY_START && h < DAY_END ? `${pad2(h)}:00` : "09:00", free: true });
+  };
+  const goDay = (d) => { setDate(d); setView("day"); };
   return (
     <div className="stack">
       {pending.length > 0 && <RequestList list={pending} />}
-      <Card title={title} tone="calcard" right={<Counts c={countIn(sch, asg, range[0], range[1])} />}>
-        <div className="calbar">
-          <Seg value={view} options={[["day", "일간"], ["week", "주간"], ["month", "월간"]]} onChange={setView} small />
-          <div className="row nowrap">
-            <button className="btn ghost small" aria-label="이전" onClick={() => shift(-1)}>‹</button>
-            <button className="btn ghost small" onClick={() => setDate(todayISO())}>오늘</button>
-            <button className="btn ghost small" aria-label="다음" onClick={() => shift(1)}>›</button>
+      <Card tone="calcard">
+        <div className="calhead">
+          <h3 id="cal-title"><CalTitle view={view} range={range} /></h3>
+          <button type="button" className={"caldrop" + (jump ? " on" : "")} id="cal-jump" aria-label="날짜 바로 가기" aria-haspopup="dialog" aria-expanded={jump} onClick={() => setJump(!jump)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>
+          {jump && <DatePop date={date} view={view} range={range} onPick={(d) => { setDate(d); setJump(false); }} onClose={() => setJump(false)} />}
+          <button type="button" className={"calgear" + (setting ? " on" : "")} id="cal-gear" aria-label="달력 설정" aria-expanded={setting} onClick={() => { setSetting(!setting); setPrefErr(""); }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01" /></svg><span>달력 설정</span></button>
+        </div>
+        {setting && <CalSettings pref={pref} onChange={savePref} err={prefErr} />}
+        <div className="calbar sched">
+          <div className="calrow">
+            <div className="caltabs" id="cal-tabs" role="tablist" aria-label="일정 종류">
+              {[["all", "전체"], ...CAL_KINDS].map(([v, l]) => <button key={v} type="button" role="tab" data-k={v} aria-selected={kind === v} className={kind === v ? "on" : ""} onClick={() => setKind(v)}>{l}{v !== "all" && <i>{c[v]}</i>}</button>)}
+            </div>
+            {trainers.length > 0 && <button type="button" className={"btn ghost small calby" + (byT || someOff ? " on" : "")} id="cal-by" aria-expanded={byT} onClick={() => setByT(!byT)}>강사별보기</button>}
+          </div>
+          <div className="calrow">
+            <div className="row nowrap calnav">
+              <button className="btn ghost small" aria-label="이전" onClick={() => shift(-1)}>‹</button>
+              <button className="btn ghost small" id="cal-now" onClick={() => setDate(todayISO())}>{{ day: "오늘", week: "이번주", month: "이번달" }[view]}</button>
+              <button className="btn ghost small" aria-label="다음" onClick={() => shift(1)}>›</button>
+            </div>
+            <Seg value={view} options={pref.order.map((v) => [v, CAL_VIEWS[v]])} onChange={setView} small />
           </div>
         </div>
-        {view === "day" && <TimeGrid days={[date]} sch={sch} asg={asg} onTap={tap} onOpen={setOpen} />}
-        {view === "week" && <TimeGrid days={Array.from({ length: 7 }, (_, i) => addDays(range[0], i))} sch={sch} asg={asg} onTap={tap} onOpen={setOpen} onDay={(d) => { setDate(d); setView("day"); }} />}
-        {view === "month" && <MonthGrid ym={date.slice(0, 7)} sch={sch} asg={asg} onDay={(d) => { setDate(d); setView("day"); }} />}
+        {byT && trainers.length > 0 && <CalTrainers off={off} change={change} trainers={trainers} />}
+        {noT && <p className="small warn" id="cal-f-none">강사별보기에서 고른 강사가 없어 일정이 보이지 않아요.</p>}
+        {view === "month" ? <MonthGrid ym={date.slice(0, 7)} sch={sch} asg={asg} onDay={goDay} />
+          : <TimeGrid key={view} days={view === "day" ? [date] : Array.from({ length: 7 }, (_, i) => addDays(range[0], i))} sch={sch} own={own.sch} asg={asg} all={all} tasks={kind === "task"} onTap={tap} onOpen={setOpen} onDay={view === "week" ? goDay : null} onDrop={setDrop} />}
         <p className="small muted legend"><span className="lg k-lesson" />수업 <span className="lg k-bonus" />보강 <span className="lg k-task" />과제 기한 <span className="lg k-noshow" />노쇼</p>
-        <p className="small muted cal-hint" id="cal-hint">{isMem ? "빈 칸을 누르면 수업 일정을 요청해요" : "빈 칸 위쪽은 정시, 아래쪽은 30분에 잡아요"}</p>
+        <p className="small muted cal-hint" id="cal-hint">{kind === "task" && view !== "month" ? "과제를 누르면 과제 화면으로 가요" : isMem ? "빈 칸을 누르면 수업 일정을 요청해요" : view === "month" ? "날짜를 누르면 그날 일간으로 가요" : `빈 칸 위쪽은 정시, 아래쪽은 30분에 잡아요. 일정을 ${wide ? "" : "길게 눌러 "}끌면 시간을 바꾸거나 복사해요`}</p>
       </Card>
-      {!isMem && <Card title="여러 날 한꺼번에 잡기">
-        <p className="small muted">회원을 고르면 월간 달력이 떠요. 날짜를 누르고 시간을 고르는 걸 반복해 한 번에 등록해요.</p>
-        <div className="chips" id="bulk-members">{myMembers.length ? myMembers.map((m) => <button key={m.id} type="button" className="chip tog" data-m={m.name} onClick={() => setBulk({ memberId: m.id })}>{m.name}</button>) : <span className="small muted">연결된 회원이 없어요. 회원 탭에서 먼저 등록하세요.</span>}</div>
-      </Card>}
+      <button type="button" className="calfab" id="cal-add" aria-label={isMem ? "수업 일정 요청하기" : "일정 추가"} onClick={plus}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>
       {open && <ScheduleSheet id={open.id} draft={open.draft} onClose={() => setOpen(null)} />}
-      {quick && (isMem ? <RequestBook date={quick.date} time={quick.time} onClose={() => setQuick(null)} /> : <QuickAdd date={quick.date} time={quick.time} onClose={() => setQuick(null)} onMore={(dft) => { setQuick(null); setOpen({ draft: dft }); }} />)}
+      {drop && <DropSheet {...drop} onClose={() => setDrop(null)} />}
+      {quick && (isMem ? <RequestBook date={quick.date} time={quick.time} onClose={() => setQuick(null)} /> : <QuickAdd date={quick.date} time={quick.time} free={quick.free} onClose={() => setQuick(null)} onMore={(dft) => { setQuick(null); setOpen({ draft: dft }); }} onBulk={(memberId) => { setQuick(null); setBulk({ memberId }); }} />)}
     </div>
   );
 }
 
 /* 일간·주간: 왼쪽 시간 눈금 + 날짜 열. 칸 위쪽 반은 정시, 아래쪽 반은 30분 */
-const HOUR_PX = 52;
-function TimeGrid({ days, sch, asg, onTap, onOpen, onDay }) {
+// 같은 시간에 강사가 여럿이면 강사별로 나란히 (own = 필터와 상관없는 내 일정, 빈 칸 판단용)
+function lanesOf(list) {
+  const out = {}; let group = [], end = 0;
+  const close = () => { const g = group, ts = [...new Set(group.map((s) => s.trainerId))]; group.forEach((s) => { out[s.id] = { i: ts.indexOf(s.trainerId), n: ts.length, ts, group: g }; }); group = []; };
+  [...list].sort((a, b) => a.at - b.at).forEach((s) => { if (group.length && +s.at >= end) { close(); end = 0; } group.push(s); end = Math.max(end, +schEnd(s)); });
+  close();
+  return out;
+}
+/* 일정 끌어 옮기기: 마우스는 바로, 터치는 길게 눌러(0.35초) 잡음. 놓을 자리는 30분 단위, 놓으면 onDrop({ s, date, time }) */
+function useEventDrag(box, px, onDrop) {
+  const [to, setTo] = useState(null); // 끄는 중 { s, date, time }
+  const cur = useRef(null), moved = useRef(false), end = useRef(null);
+  useEffect(() => { // 잡은 뒤에는 화면이 같이 스크롤되지 않게 (passive가 아니어야 막을 수 있음)
+    const el = box.current, f = (e) => { if (cur.current && cur.current.on) e.preventDefault(); };
+    el.addEventListener("touchmove", f, { passive: false });
+    return () => { el.removeEventListener("touchmove", f); if (end.current) end.current(); };
+  }, []);
+  const start = (e, s) => {
+    if (e.button > 0 || !e.isPrimary || cur.current) return;
+    const touch = e.pointerType !== "mouse", r = e.currentTarget.getBoundingClientRect();
+    const g = cur.current = { on: false, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, dy: e.clientY - r.top, to: null };
+    moved.current = false;
+    const place = () => {
+      const col = [...box.current.querySelectorAll("[data-col]")].find((c) => { const q = c.getBoundingClientRect(); return g.x >= q.left && g.x < q.right; });
+      if (!col) return;
+      const half = Math.max(0, Math.min((DAY_END - DAY_START) * 2 - 1, Math.round((g.y - g.dy - col.getBoundingClientRect().top) / (px / 2))));
+      if (g.to && g.to.date === col.dataset.col && g.to.time === SLOTS30[half]) return;
+      g.to = { s, date: col.dataset.col, time: SLOTS30[half] }; setTo(g.to);
+    };
+    // 위아래 끝에 가면 저절로 스크롤
+    const sc = box.current.scrollHeight > box.current.clientHeight + 1 ? box.current : box.current.closest(".main");
+    const tick = () => {
+      if (!g.on) return;
+      const q = sc.getBoundingClientRect(), head = box.current.querySelector(".tg-head").offsetHeight;
+      const v = g.y < q.top + head + 24 ? -8 : g.y > q.bottom - 40 ? 8 : 0;
+      if (v && moved.current) { sc.scrollTop += v; place(); }
+      requestAnimationFrame(tick);
+    };
+    const grab = () => { g.on = true; if (touch && navigator.vibrate) navigator.vibrate(15); setTo({ s, date: dayOf(s.at), time: hm(s.at) }); requestAnimationFrame(tick); };
+    const timer = touch ? setTimeout(grab, 350) : 0;
+    const move = (ev) => {
+      if (ev.pointerId !== e.pointerId) return;
+      g.x = ev.clientX; g.y = ev.clientY;
+      const far = Math.hypot(g.x - g.x0, g.y - g.y0) > 6;
+      if (!g.on) { if (!far) return; if (touch) return stop(); grab(); }
+      if (far) moved.current = true;
+      if (moved.current) place();
+    };
+    const stop = () => {
+      clearTimeout(timer); g.on = false; cur.current = null; end.current = null; setTo(null);
+      window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", stop); window.removeEventListener("keydown", esc, true);
+    };
+    const up = (ev) => { if (ev.pointerId !== e.pointerId) return; const t = g.on && moved.current ? g.to : null; stop(); if (t && (t.date !== dayOf(s.at) || t.time !== hm(s.at))) onDrop(t); };
+    const esc = (ev) => { if (ev.key === "Escape" && g.on) { ev.stopPropagation(); stop(); } };
+    end.current = stop;
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", stop); window.addEventListener("keydown", esc, true);
+  };
+  return { to, start, wasDrag: () => { const m = moved.current; moved.current = false; return m; } };
+}
+function TimeGrid({ days, sch, own, asg, all, tasks, onTap, onOpen, onDay, onDrop }) {
+  const wide = useWide(), HOUR_PX = wide ? 76 : 56;
   const { db, srv } = useStore();
   const isMem = srv.profile.role === "member";
   const now = new Date(), today = todayISO();
   const hours = Array.from({ length: DAY_END - DAY_START }, (_, i) => DAY_START + i);
   const week = days.length > 1;
   const top = (d) => ((d.getHours() + d.getMinutes() / 60) - DAY_START) * HOUR_PX;
-  const busy = (date, t) => sch.some((s) => { const st = schState(s, now); if (st === "canceled" || st === "noshow") return false; const a = atOf(date, t); return a >= s.at && a < schEnd(s); });
+  // 넓은 화면은 시간표 안에서만 스크롤: 오늘이 보이면 한 시간 전부터, 아니면 첫 일정부터
+  const box = useRef(null);
+  useEffect(() => {
+    if (!wide || !box.current) return;
+    const first = sch.filter((s) => s.status !== "canceled" && days.includes(dayOf(s.at))).reduce((a, s) => Math.min(a, s.at.getHours()), 24);
+    box.current.scrollTop = Math.max(0, (days.includes(today) ? now.getHours() - 1 : first < 24 ? first : 8) - DAY_START) * HOUR_PX;
+  }, [days[0], wide, tasks]);
+  const drag = useEventDrag(box, HOUR_PX, onDrop);
+  const busy = (date, t) => own.some((s) => { const st = schState(s, now); if (st === "canceled" || st === "noshow") return false; const a = atOf(date, t); return a >= s.at && a < schEnd(s); });
   return (
-    <div className={"tgrid" + (week ? " wk" : " dy")} id={week ? "cal-week" : "cal-day"}>
+    <div ref={box} style={{ "--hp": HOUR_PX + "px" }} className={"tgrid" + (week ? " wk" : " dy") + (drag.to ? " dragging" : "")} id={week ? "cal-week" : "cal-day"}>
       <div className="tg-head">
         <span className="tg-gut" />
-        {days.map((d) => { const due = asg.filter((a) => a.dueOn === d); return (
+        {days.map((d) => { const c = countIn(all.sch, all.asg, d, d); return (
           <button type="button" key={d} className={"tg-dh" + (d === today ? " today" : "") + wkEnd(d)} onClick={() => onDay && onDay(d)} disabled={!onDay} data-day={d}>
-            {week ? <><b>{WD_MON[(new Date(d + "T00:00").getDay() + 6) % 7]}</b><span>{+d.slice(8)}</span></> : <b>{mdText(d)} {wdOf(d)}</b>}
-            {due.length > 0 && <i className="tg-task" title="과제 기한">과제 {due.length}</i>}
+            <span className="tg-dt"><span>{+d.slice(8)}</span><b>{WD_MON[(new Date(d + "T00:00").getDay() + 6) % 7]}</b></span>
+            <span className="tg-cnt">{CAL_KINDS.map(([k, l]) => <i key={k} className={"k-" + k + (c[k] ? "" : " zero")}>{l} <em>{c[k]}</em></i>)}</span>
           </button>); })}
       </div>
-      <div className="tg-body" style={{ height: hours.length * HOUR_PX }}>
-        <div className="tg-gut">{hours.map((h) => <span key={h} style={{ top: (h - DAY_START) * HOUR_PX }}>{pad2(h)}</span>)}<span style={{ top: hours.length * HOUR_PX }}>00</span></div>
+      {tasks ? <div className="tg-body tg-tasks">
+        <div className="tg-gut" />
+        {days.map((d) => <div key={d} className={"tg-col" + (week ? wkEnd(d) : "") + (d === today && week ? " today" : "")}>
+          {asg.filter((a) => a.dueOn === d).map((a) => <button type="button" key={a.id} className={"tg-tk" + (a.doneAt ? " done" : "")} data-task={a.id} onClick={() => window.dispatchEvent(new CustomEvent("crackgym-go", { detail: { tab: "assign" } }))}><b>{isMem ? a.title : memberName(db, a.memberId)}</b>{!isMem && <span>{a.title}</span>}</button>)}
+        </div>)}
+      </div> : <div className="tg-body" style={{ height: hours.length * HOUR_PX }}>
+        <div className="tg-gut">{hours.map((h) => <span key={h} style={{ top: (h - DAY_START) * HOUR_PX }}>{pad2(h)}:00</span>)}<span style={{ top: hours.length * HOUR_PX }}>00:00</span></div>
         {days.map((d) => (
           <div key={d} className={"tg-col" + (week ? wkEnd(d) : "") + (d === today && week ? " today" : "")} data-col={d}>
             {hours.map((h) => [0, 30].map((mm) => { const t = `${pad2(h)}:${mm ? "30" : "00"}`; return (
               <button type="button" key={t} className={"tg-slot" + (mm ? " half" : "")} style={{ top: (h - DAY_START) * HOUR_PX + (mm ? HOUR_PX / 2 : 0), height: HOUR_PX / 2 }}
                 data-slot={`${d} ${t}`} aria-label={`${mdText(d)} ${t} ${isMem ? "수업 요청" : "일정 잡기"}`} disabled={busy(d, t)} onClick={() => onTap(d, t)} />); }))}
-            {sch.filter((s) => dayOf(s.at) === d && s.status !== "canceled").map((s) => {
+            {((list) => { const lanes = lanesOf(list); return list.map((s) => {
               const st = schState(s, now), h = Math.max(18, (s.minutes / 60) * HOUR_PX - 2);
               const nm = isMem ? PEOPLE[s.trainerId]?.name || "강사" : memberName(db, s.memberId);
+              const tight = week && lanes[s.id].n > (wide ? 2 : 1); // 칸이 좁아 이름만 (시각은 왼쪽 눈금)
+              // 휴대폰 주간에서 강사 셋 이상이 겹치면 읽을 수 없으므로 개수로 묶고, 누르면 그날 일간으로
+              if (week && !wide && lanes[s.id].n > 2) {
+                const g = lanes[s.id].group; if (g[0] !== s) return null;
+                const bottom = Math.max(...g.map((x) => top(x.at) + (x.minutes / 60) * HOUR_PX));
+                return <button type="button" key={s.id} className="tg-ev k-lesson many" style={{ top: top(s.at) + 1, height: bottom - top(s.at) - 2 }} data-many={g.length} onClick={() => onDay(d)} aria-label={`${hm(s.at)} 일정 ${g.length}개, 일간으로 보기`}><b>{g.length}건</b><span>{hm(s.at)}</span></button>;
+              }
               const req = (db.requests || []).some((r) => r.kind === "cancel" && r.scheduleId === s.id && r.status === "pending");
+              const other = !isMem && s.trainerId !== srv.user.id ? PEOPLE[s.trainerId]?.name || "강사" : "";
+              // 다른 강사 수업만 있는 시간은 오른쪽을 비워 내 일정을 잡을 수 있게
+              const { i, n, ts } = lanes[s.id], w = !isMem && !ts.includes(srv.user.id) && (!week || wide) ? 84 : 100;
+              const lane = n > 1 || w < 100 ? { left: `calc(${(i * w) / n}% + ${week ? 1 : 4}px)`, width: `calc(${w / n}% - ${week ? 2 : 6}px)`, right: "auto" } : null;
+              const can = !isMem && (!other || srv.master); // 끌어 옮기기: 내 일정만 (마스터는 모두)
               return (
-                <button type="button" key={s.id} className={`tg-ev k-${s.kind} s-${st}`} style={{ top: top(s.at) + 1, height: h }} data-sch={s.id} data-name={nm}
-                  onClick={() => onOpen({ id: s.id })} aria-label={`${hm(s.at)} ${nm} ${SCH_KIND[s.kind]} ${STATE_NAME[st]}`}>
-                  <b>{week ? tinyName(nm) : nm}</b>{!week && <span>{hm(s.at)}–{hm(schEnd(s))} · {SCH_KIND[s.kind]}{st !== "planned" ? " · " + STATE_NAME[st] : ""}</span>}
-                  {week && <span>{hm(s.at)}</span>}{req && <i className="ev-req">취소 요청</i>}
+                <button type="button" key={s.id} onPointerDown={can ? (e) => drag.start(e, s) : undefined} onContextMenu={can ? (e) => e.preventDefault() : undefined} className={`tg-ev k-${s.kind} s-${st}${lane ? " lane" : ""}${tight ? " tight" : ""}${can ? " can" : ""}${drag.to && drag.to.s.id === s.id ? " held" : ""}`} style={{ top: top(s.at) + 1, height: h, ...lane }} data-sch={s.id} data-name={nm} data-trainer={s.trainerId}
+                  onClick={() => { if (!drag.wasDrag()) onOpen({ id: s.id }); }} aria-label={`${hm(s.at)} ${nm} ${SCH_KIND[s.kind]} ${STATE_NAME[st]}${other ? " 담당 " + other : ""}`}>
+                  <b>{week && (!wide || n > 1) ? tinyName(nm) : nm}</b>{!week && (n > 1 ? <span>{hm(s.at)} {other || SCH_KIND[s.kind]}</span> : <span>{hm(s.at)}–{hm(schEnd(s))}{other && !wide && s.kind === "lesson" ? "" : " · " + SCH_KIND[s.kind]}{st !== "planned" ? " · " + STATE_NAME[st] : ""}{other ? " · " + other : ""}</span>)}
+                  {week && !tight && <span>{hm(s.at)}{other && wide && n === 1 ? " " + other : ""}</span>}{req && <i className="ev-req">취소 요청</i>}
                 </button>);
-            })}
+            }); })(sch.filter((s) => dayOf(s.at) === d && s.status !== "canceled"))}
+            {drag.to && drag.to.date === d && <div className={"tg-drop k-" + drag.to.s.kind} id="tg-drop" style={{ top: top(atOf(d, drag.to.time)) + 1, height: Math.max(18, (drag.to.s.minutes / 60) * HOUR_PX - 2) }}><b>{drag.to.time}</b></div>}
             {d === today && now.getHours() >= DAY_START && <i className="tg-now" style={{ top: top(now) }} />}
           </div>
         ))}
-      </div>
+      </div>}
     </div>
   );
 }
 
 /* 월간: 날짜 칸마다 그날 일정 미리보기, 누르면 일간으로 */
 function MonthGrid({ ym, sch, asg, onDay, pick, picked }) {
+  const wide = useWide() && !pick, max = wide ? 4 : 2;
   const { db, srv } = useStore();
   const isMem = srv.profile.role === "member";
   const [y, mo] = ym.split("-").map(Number);
@@ -3057,8 +3974,8 @@ function MonthGrid({ ym, sch, asg, onDay, pick, picked }) {
             onClick={() => onDay(c)} aria-pressed={pick ? !!pk : undefined} aria-label={`${mo}월 ${+c.slice(8)}일, 일정 ${ss.length}개${due ? `, 과제 ${due}개` : ""}`}>
             <span className="n">{+c.slice(8)}</span>
             {pk ? <span className="mev k-pick">{pk.time || "?"}</span> : <>
-              {ss.slice(0, 2).map((s) => <span key={s.id} className={`mev k-${s.kind} s-${schState(s)}`}><i>{hm(s.at)}</i><em> {tinyName(isMem ? PEOPLE[s.trainerId]?.name || "강사" : memberName(db, s.memberId))}</em></span>)}
-              {ss.length > 2 && <span className="mev more">외 {ss.length - 2}개</span>}
+              {ss.slice(0, max).map((s) => <span key={s.id} className={`mev k-${s.kind} s-${schState(s)}`}><i>{hm(s.at)}</i><em> {(wide ? (x) => x : tinyName)(isMem ? PEOPLE[s.trainerId]?.name || "강사" : memberName(db, s.memberId))}</em></span>)}
+              {ss.length > max && <span className="mev more">외 {ss.length - max}개</span>}
               {due > 0 && <span className="mev k-task">과제 {due}</span>}
             </>}
           </button>
@@ -3068,11 +3985,11 @@ function MonthGrid({ ym, sch, asg, onDay, pick, picked }) {
   );
 }
 
-/* 빈 칸 터치: 회원 고르고 바로 잡기 (정시·30분), 자세히는 상세 화면에서 10분 단위 */
-function QuickAdd({ date, time, onClose, onMore }) {
+/* 빈 칸 터치·+ 버튼(free: 날짜와 시각도 고름): 회원 고르고 바로 잡기 (정시·30분), 자세히는 상세 화면에서 10분 단위, 여러 날은 월간 일괄 잡기로 */
+function QuickAdd({ date: date0, time, free, onClose, onMore, onBulk }) {
   const { db, srv } = useStore();
   const members = sortMembers(db.members.filter((m) => !m.mine && (m.trainerIds || []).includes(srv.user.id)));
-  const [mid, setMid] = useState(members.length === 1 ? members[0].id : ""), [kind, setKind] = useState("lesson"), [t, setT] = useState(time), [busy, setBusy] = useState(false), [q, setQ] = useState("");
+  const [mid, setMid] = useState(members.length === 1 ? members[0].id : ""), [kind, setKind] = useState("lesson"), [date, setDate] = useState(date0), [t, setT] = useState(time), [busy, setBusy] = useState(false), [q, setQ] = useState("");
   const shown = members.filter((m) => matchMember(m, q));
   const st = mid ? pairStats(db, srv.user.id, mid) : null;
   const go = async () => {
@@ -3081,19 +3998,23 @@ function QuickAdd({ date, time, onClose, onMore }) {
     setBusy(false); if (ok) { alertMsg(`${memberName(db, mid)} 회원 ${SCH_KIND[kind]}을 ${mdText(date)} ${t}에 잡았어요.`); onClose(); }
   };
   return (
-    <Modal title={`${mdText(date)} ${wdOf(date)} · 일정 잡기`} onClose={onClose} id="quick-add">
-      <div className="field"><span>시작 시각</span><Seg value={t} options={[t.slice(0, 3) + "00", t.slice(0, 3) + "30"].map((x) => [x, x])} onChange={setT} small /></div>
+    <Modal title={free ? "일정 추가" : `${mdText(date)} ${wdOf(date)} · 일정 잡기`} onClose={onClose} id="quick-add">
+      {free ? <div className="form cols">
+        <Field label="날짜"><input id="qa-date" type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} /></Field>
+        <Field label="시작 시각"><select id="qa-time" value={t} onChange={(e) => setT(e.target.value)}>{SLOTS30.map((x) => <option key={x}>{x}</option>)}</select></Field>
+      </div> : <div className="field"><span>시작 시각</span><Seg value={t} options={[t.slice(0, 3) + "00", t.slice(0, 3) + "30"].map((x) => [x, x])} onChange={setT} small /></div>}
       <div className="field"><span>유형</span><Seg value={kind} options={[["lesson", "수업"], ["bonus", "보강 (세션 안 씀)"]]} onChange={setKind} small /></div>
       <div className="field"><span>회원</span>
         {members.length > 6 && <input className="search" type="search" placeholder="이름 검색" value={q} onChange={(e) => setQ(e.target.value)} />}
         <div className="chips" id="qa-members">{shown.map((m) => <button key={m.id} type="button" className={"chip tog" + (mid === m.id ? " on" : "")} aria-pressed={mid === m.id} data-m={m.name} onClick={() => setMid(m.id)}>{m.name}</button>)}</div>
-        {!members.length && <em>연결된 회원이 없어요. 회원 탭에서 먼저 등록하세요.</em>}
+        {!members.length && <em>연결된 회원이 없어요. 회원 관리 탭에서 먼저 등록하세요.</em>}
       </div>
       {st && kind === "lesson" && <PkgLine st={st} />}
       <p className="small muted">수업 길이는 {DEF_MIN}분이에요. 10분 단위로 바꾸려면 ‘자세히’를 누르세요.</p>
       <div className="row wrap">
         <button className="btn" id="qa-go" disabled={!mid || busy} onClick={go}>{busy ? "잠시만요…" : "잡기"}</button>
         <button className="btn ghost small" id="qa-more" disabled={!mid} onClick={() => onMore({ memberId: mid, kind, date, time: t, minutes: DEF_MIN })}>자세히</button>
+        <button className="btn ghost small" id="qa-bulk" disabled={!mid} onClick={() => onBulk(mid)}>여러 날 한꺼번에 잡기</button>
       </div>
     </Modal>
   );
@@ -3103,6 +4024,42 @@ function PkgLine({ st }) {
   return <p className={"small" + (st.canBook <= 0 || st.expired ? " warn" : " muted")} id="pkg-line">
     <span className="nw">남은 세션 <b>{st.remain}</b></span> · <span className="nw">예정 {st.future}</span> · <span className="nw">더 잡을 수 있는 수 <b>{Math.max(0, st.canBook)}</b></span>{st.expiresOn ? <> · <span className="nw">기한 {mdText(st.expiresOn)}</span></> : ""}
     {st.canBook <= 0 ? " · 남은 세션보다 많이 잡게 돼요" : ""}{st.expired ? " · 기한이 지났어요" : ""}</p>;
+}
+
+/* 끌어 놓은 뒤: 시간 변경(원래 일정을 옮김) 또는 복사(같은 내용으로 하나 더). 시각은 10분 단위로 다듬을 수 있음 */
+function DropSheet({ s, date, time, onClose }) {
+  const { db, srv } = useStore();
+  const [d, setD] = useState(date), [t, setT] = useState(time), [busy, setBusy] = useState(false);
+  const at = atOf(d, t), kind = SCH_KIND[s.kind], who = memberName(db, s.memberId) + " 회원";
+  const same = +at === +s.at;
+  const clash = (db.schedules || []).filter((x) => x.trainerId === s.trainerId && x.status === "planned" && x.at < new Date(at.getTime() + s.minutes * 6e4) && schEnd(x) > at);
+  const names = (L) => L.map((x) => memberName(db, x.memberId)).join(", ");
+  const other = clash.filter((x) => x.id !== s.id);
+  const run = async (copy) => {
+    setBusy(true);
+    const row = { starts_at: at.toISOString() };
+    const ok = await runSrv(srv, () => (copy
+      ? srv.sb.from("schedules").insert({ id: "s" + uid(), member_id: s.memberId, kind: s.kind, minutes: s.minutes, note: s.note || "", plan: s.plan || [], ...(srv.master ? { trainer_id: s.trainerId } : {}), ...row })
+      : srv.sb.from("schedules").update({ ...row, ...(s.status === "noshow" && at > new Date() ? { status: "planned" } : {}) }).eq("id", s.id)));
+    setBusy(false); if (ok) { alertMsg(`${who} ${kind}을 ${mdText(d)} ${t}${copy ? "에 복사했어요." : "으로 옮겼어요."}`); onClose(); }
+  };
+  const when = (x) => `${mdText(dayOf(x))} ${wdOf(dayOf(x))} ${hm(x)}`;
+  return (
+    <Modal title={`${who} · ${kind}`} onClose={onClose} id="drop-sheet">
+      <p id="drop-when"><span className="muted">{when(s.at)}</span> → <b className="gold">{when(at)}</b></p>
+      <div className="form cols">
+        <Field label="날짜"><input id="drop-date" type="date" value={d} onChange={(e) => e.target.value && setD(e.target.value)} /></Field>
+        <Field label="시작 (10분 단위)"><select id="drop-time" value={t} onChange={(e) => setT(e.target.value)}>{SLOTS10.map((x) => <option key={x}>{x}</option>)}</select></Field>
+      </div>
+      {other.length > 0 ? <p className="small warn" id="drop-clash">같은 시간에 {names(other)} 회원 일정이 있어요.</p> : clash.length > 0 && !same && <p className="small warn" id="drop-clash">복사하면 원래 일정과 시간이 겹쳐요.</p>}
+      {s.kind === "lesson" && <PkgLine st={pairStats(db, s.trainerId, s.memberId)} />}
+      <div className="row wrap">
+        <button className="btn" id="drop-move" disabled={busy || same} onClick={() => run(false)}>시간 변경</button>
+        <button className="btn ghost" id="drop-copy" disabled={busy || same} onClick={() => run(true)}>{kind} 복사</button>
+      </div>
+      <p className="small muted">시간 변경은 이 일정을 옮기고, 복사는 원래 일정을 두고 같은 내용(길이·메모·미리 할 운동)으로 하나 더 잡아요.{s.kind === "lesson" ? " 복사한 수업도 세션을 1회 써요." : ""} 연결된 회원에게 알림이 가요.</p>
+    </Modal>
+  );
 }
 
 /* 공용 창 */
@@ -3156,6 +4113,7 @@ function ScheduleSheet({ id, draft, onClose }) {
       {s0 && <p className="small" id="sch-state"><span className={`pill s-${st}`}>{STATE_NAME[st]}</span> {mdText(dayOf(s0.at))} {wdOf(dayOf(s0.at))} {hm(s0.at)}–{hm(schEnd(s0))} · {s0.minutes}분
         {s0.kind === "lesson" ? (st === "canceled" ? " · 세션 소진 안 됨" : st === "planned" ? " · 끝나면 세션 1회 소진" : " · 세션 1회 소진") : " · 보강은 세션을 쓰지 않아요"}</p>}
       {s0 && s0.cancelReason && <p className="small muted">취소 사유: {s0.cancelReason}</p>}
+      {s0 && !isMem && s0.trainerId !== srv.user.id && <p className="small muted" id="sch-owner">담당 {PEOPLE[s0.trainerId]?.name || "강사"} 강사{ro ? " · 보기만 할 수 있어요" : ""}</p>}
       {ro ? <>
         {s0.note && <p className="note">{s0.note}</p>}
         {(s0.plan || []).length > 0 && <div className="field"><span>미리 정한 운동</span>{s0.plan.map((en) => <EntryLine key={en.id} en={en} d={{ best: {} }} />)}</div>}
@@ -3275,7 +4233,7 @@ function RequestBook({ date, time, trainerId, onClose }) {
   };
   return (
     <Modal title="수업 일정 요청하기" onClose={onClose} id="req-book">
-      {!me ? <p className="small muted">먼저 내 정보 › 내 강사에서 강사와 연결하세요.</p> : !ts.length ? <p className="small muted">연결된 강사가 없어요. 내 정보 › 내 강사에서 초대 코드를 넣어 연결하세요.</p> : <>
+      {!me ? <p className="small muted">먼저 강사 탭에서 강사와 연결하세요.</p> : !ts.length ? <p className="small muted">연결된 강사가 없어요. 강사 탭에서 초대 코드를 넣어 연결하세요.</p> : <>
         <div className="field"><span>강사</span><div className="chips" id="rb-trainers">{ts.map((x) => <button key={x.id} type="button" className={"chip tog" + (tid === x.id ? " on" : "")} aria-pressed={tid === x.id} data-t={x.name} onClick={() => setTid(x.id)}>{x.name}</button>)}</div></div>
         <div className="form cols">
           <Field label="날짜"><input id="rb-date" type="date" value={d} min={todayISO()} onChange={(e) => setD(e.target.value)} /></Field>
@@ -3360,7 +4318,7 @@ function PackageCard({ m }) {
   const extend = async (p) => { setBusy(true); const ok = await runSrv(srv, () => srv.sb.from("packages").update({ expires_on: edit.expiresOn, total: +edit.total }).eq("id", p.id)); setBusy(false); if (ok) setEdit(null); };
   const del = async (p) => { setBusy(true); await runSrv(srv, () => srv.sb.from("packages").delete().eq("id", p.id)); setBusy(false); setAsk(null); };
   return (
-    <Card title="수업 · 세션" right={<button className="btn small" id="pkg-new" onClick={startNew}>+ 새 수업 개설하기</button>}>
+    <Card title="수업 · 세션" right={<AddText id="pkg-new" aria-label={form ? "닫기" : "새 수업 개설하기"} open={form} onClick={() => (form ? setForm(null) : startNew())} />}>
       {st.list.length ? <div className="kv3" id="pkg-sum">
         <div><b>{st.remain}</b><span>남은 세션</span></div>
         <div><b>{st.future}</b><span>예정 수업</span></div>
@@ -3377,11 +4335,12 @@ function PackageCard({ m }) {
         <div className="row"><button className="btn" id="pkg-save" disabled={busy || !(+form.total > 0) || !form.expiresOn} onClick={create}>등록</button><button className="btn ghost small" onClick={() => setForm(null)}>취소</button></div>
       </div>}
       {st.list.length > 0 && <ul className="clist pkglist" id="pkg-list">{st.list.slice().reverse().map((p) => <li key={p.id} data-pkg={p.total}>
-        <span><b>{p.total}회</b> <span className="small">· 1회당 {p.perDays}일 · {mdText(p.startsOn)}~{mdText(p.expiresOn)} · 소진 {p.used} · 남은 {p.remain}</span>
-          {p.expired ? <span className="pill bad">기한 만료</span> : p.daysLeft <= 7 ? <span className="pill">D-{p.daysLeft}</span> : null}{p.note && <span className="small muted"> · {p.note}</span>}</span>
+        <span><b>{p.total}회</b>{p.expired ? <span className="pill bad ml1">기한 만료</span> : p.daysLeft <= 7 ? <span className="pill ml1">D-{p.daysLeft}</span> : null}
+          <span className="small pkg-dates">{p.startsOn.replace(/-/g, ".")} ~ {p.expiresOn.replace(/-/g, ".")}</span>
+          <span className="small muted">소진 {p.used} · 남은 {p.remain} · 1회당 {p.perDays}일{p.note ? " · " + p.note : ""}</span></span>
         {edit && edit.id === p.id ? <span className="row wrap"><input type="number" aria-label="수업 수" value={edit.total} onChange={(e) => setEdit({ ...edit, total: e.target.value })} style={{ width: 64 }} /><input type="date" aria-label="소진 기한" value={edit.expiresOn} onChange={(e) => setEdit({ ...edit, expiresOn: e.target.value })} /><button className="btn small" disabled={busy} onClick={() => extend(p)}>저장</button><button className="btn ghost small" onClick={() => setEdit(null)}>취소</button></span>
           : ask === p.id ? <span className="row wrap"><span className="small">이 수업 묶음을 지워요. 붙어 있던 일정은 남아요.</span><button className="btn danger small" disabled={busy} onClick={() => del(p)}>삭제</button><button className="btn ghost small" onClick={() => setAsk(null)}>취소</button></span>
-          : <span className="row nowrap"><button className="btn ghost small" onClick={() => setEdit({ id: p.id, total: p.total, expiresOn: p.expiresOn })}>{p.expired ? "기한 연장" : "고치기"}</button><button className="x" aria-label="삭제" onClick={() => setAsk(p.id)}>×</button></span>}
+          : <span className="row nowrap"><button className="btn ghost small" onClick={() => setEdit({ id: p.id, total: p.total, expiresOn: p.expiresOn })}>{p.expired ? "기한 연장" : "수정"}</button><button className="x" aria-label="삭제" onClick={() => setAsk(p.id)}>×</button></span>}
       </li>)}</ul>}
       {st.expired && st.remain > 0 && <p className="small warn" id="pkg-expired">소진 기한이 지났는데 세션이 {st.remain}회 남아 있어요. 기한을 연장할지 정해 주세요.</p>}
       {st.loose > 0 && <p className="small muted">개설된 수업 밖에서 잡은 수업이 {st.loose}회 있어요.</p>}
@@ -3411,17 +4370,19 @@ function AssignTab() {
   const myId = isMem ? db.members.find((m) => m.mine)?.id : null;
   const base = isMem ? asg.filter((a) => src === "all" || (src === "self" ? a.self : !a.self)) : src === "self" ? selfOf : asg;
   const sorted = base.slice().sort((a, b) => (!!a.doneAt - !!b.doneAt) || a.dueOn.localeCompare(b.dueOn));
-  const list = sorted.filter((a) => filter === "all" || (filter === "todo" ? !a.doneAt : !!a.doneAt));
+  const find = useListSearch(isMem ? [] : [...new Set(base.map((a) => a.memberId))].map((id) => db.members.find((m) => m.id === id) || { id, name: memberName(db, id) }), "as-q"), hit = new Set(find.shown.map((m) => m.id));
+  const list = sorted.filter((a) => (isMem || hit.has(a.memberId)) && (filter === "all" || (filter === "todo" ? !a.doneAt : !!a.doneAt)));
   if (form) return <AssignForm init={form} self={isMem} memberId={myId} onClose={() => setForm(null)} />;
   const a0 = open && all.find((a) => a.id === open);
   const empty = isMem ? (src === "self" ? "아직 만든 자율학습이 없어요. 스스로 할 운동을 정해 보세요." : src === "trainer" ? "받은 과제가 없어요. 강사가 과제를 보내면 알림이 와요." : "과제가 없어요. 강사가 보낸 과제와 내가 만든 자율학습이 여기에 모여요.")
     : src === "self" ? "회원이 만든 자율학습이 없어요. 회원이 마치면 알림이 와요." : "아직 보낸 과제가 없어요.";
   return (
     <div className="stack">
-      {isMem ? (myId && <button className="btn" id="as-self-new" onClick={() => setForm({})}>+ 자율학습 만들기</button>) : <button className="btn" id="as-new" onClick={() => setForm({})}>+ 과제 주기</button>}
       <div id="as-src"><Seg value={src} options={isMem ? [["all", "전체"], ["trainer", "강사 과제"], ["self", "자율학습"]] : [["sent", "보낸 과제"], ["self", "회원 자율학습"]]} onChange={setSrc} /></div>
-      <Card title={isMem ? (src === "self" ? "내 자율학습" : src === "trainer" ? "강사 과제" : "내 과제") : src === "self" ? "회원 자율학습" : "보낸 과제"} right={<Seg value={filter} options={[["all", "전체"], ["todo", isMem ? "할 것" : "미제출"], ["done", "제출"]]} onChange={setFilter} small />}>
-        {!list.length && <p className="small muted" id="as-empty">{empty}</p>}
+      <Card title={isMem ? (src === "self" ? "내 자율학습" : src === "trainer" ? "강사 과제" : "내 과제") : src === "self" ? "회원 자율학습" : "보낸 과제"} right={isMem ? myId && <AddText id="as-self-new" aria-label="자율학습 만들기" onClick={() => setForm({})} /> : <AddText id="as-new" aria-label="과제 주기" onClick={() => setForm({})} />}>
+        <Seg value={filter} options={[["all", "전체"], ["todo", isMem ? "할 것" : "미제출"], ["done", "제출"]]} onChange={setFilter} small />
+        {find.box}
+        {find.none || (!list.length && <p className="small muted" id="as-empty">{empty}</p>)}
         <ul className="aslist" id="as-list">{list.map((a) => { const k = asStamp(a), dl = Math.round((new Date(a.dueOn + "T00:00") - new Date(todayISO() + "T00:00")) / 864e5); return (
           <li key={a.id} data-as={a.title} data-self={a.self ? "1" : undefined}>
             <button type="button" className="asrow" onClick={() => setOpen(a.id)}>
@@ -3440,6 +4401,7 @@ function AssignForm({ init, self, memberId, onClose }) {
   const { db, srv } = useStore();
   const e0 = init.edit;
   const members = self ? [] : sortMembers(db.members.filter((m) => !m.mine && (m.trainerIds || []).includes(srv.user.id)));
+  const find = useListSearch(members, "as-mq");
   const [f, setF] = useState(() => e0 ? { memberId: e0.memberId, title: e0.title, items: e0.items, dueOn: e0.dueOn, note: e0.note } : { memberId: self ? memberId : init.memberId || (members.length === 1 ? members[0].id : ""), title: "", items: [], dueOn: addDays(todayISO(), self ? 0 : 3), note: "" });
   const [busy, setBusy] = useState(false);
   const save = async () => {
@@ -3454,7 +4416,7 @@ function AssignForm({ init, self, memberId, onClose }) {
       <Card title={self ? (e0 ? "자율학습 고치기" : "자율학습 만들기") : e0 ? "과제 고치기" : "과제 주기"}>
         <div className="form">
           {self && !e0 && <p className="small muted">스스로 할 운동을 정해 두고, 다 하면 체크해서 제출해요. 제출하면 운동 기록에 들어가고 연결된 강사에게 알림이 가요.</p>}
-          {!self && !e0 && <div className="field"><span>회원</span><div className="chips" id="as-members">{members.map((m) => <button key={m.id} type="button" className={"chip tog" + (f.memberId === m.id ? " on" : "")} aria-pressed={f.memberId === m.id} data-m={m.name} onClick={() => setF({ ...f, memberId: m.id })}>{m.name}</button>)}</div>
+          {!self && !e0 && <div className="field"><span>회원</span>{find.box}{find.none}<div className="chips" id="as-members">{find.shown.map((m) => <button key={m.id} type="button" className={"chip tog" + (f.memberId === m.id ? " on" : "")} aria-pressed={f.memberId === m.id} data-m={m.name} onClick={() => setF({ ...f, memberId: m.id })}>{m.name}</button>)}</div>
             {!members.length && <em>연결된 회원이 없어요.</em>}</div>}
           <div className="form cols">
             <Field label="제목"><input id="as-title" value={f.title} maxLength={40} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder={self ? "예: 아침 스트레칭" : "예: 하체 홈트"} /></Field>
@@ -3518,23 +4480,35 @@ function TrainersTab() {
   const pick = (v) => { setView(v); setChat(null); lsSet(KEY + ".trv", v); };
   const openChat = (rid) => { setView("chat"); lsSet(KEY + ".trv", "chat"); setChat(rid); };
   return <div className="stack" id="trainers">
-    <Seg value={view} options={TR_VIEWS} onChange={pick} small />
+    <BigTabs value={view} options={TR_VIEWS} onChange={pick} />
     {view === "find" ? <FindTrainers onChat={openChat} /> : view === "chat" ? (chat ? <ChatRoom rid={chat} onBack={() => setChat(null)} /> : <Card title="채팅"><ChatList onOpen={setChat} empty="아직 채팅이 없어요. 강사 찾기에서 문의하거나 상담 요청서를 보내 보세요." /></Card>) : <MyTrainers onChat={openChat} />}
   </div>;
+}
+/* 강사 프로필 내용 (회원 화면·강사 본인 미리보기 공용) */
+function ProfileBody({ name, realName, tp }) {
+  const sec = (label, v, id) => v ? <div className="tp-sec" id={id}><span>{label}</span><p>{v}</p></div> : null;
+  return <>
+    <div className="tp-head"><span className="tphoto big"><i aria-hidden="true">{(name || "강").trim().slice(0, 1)}</i></span><div><b>{name}</b>{realName && realName !== name && <p className="small muted">{realName}</p>}</div></div>
+    {sec("강사로서 철학", tp.philosophy, "tp-philo")}{sec("경력", tp.career, "tp-career")}{sec("자격", tp.certs, "tp-certs")}
+    {!tp.philosophy && !tp.career && !tp.certs && <p className="small muted">강사가 아직 프로필을 작성하지 않았어요.</p>}
+  </>;
 }
 function MyTrainers({ onChat }) {
   const { db, srv } = useStore();
   const me = db.members.find((m) => m.mine);
   const [open, setOpen] = useState(null), [req, setReq] = useState(null);
   const ts = sortMembers((me?.trainerIds || []).map((id) => ({ id, name: PEOPLE[id]?.name || "강사", p: PEOPLE[id] || {} })));
+  const find = useListSearch(ts, "tr-q", { ph: "강사 이름 검색" });
   const now = new Date();
   const next = (tid) => (db.schedules || []).filter((s) => s.trainerId === tid && me && s.memberId === me.id && s.status === "planned" && s.at > now).sort((a, b) => a.at - b.at)[0];
   const t0 = open && ts.find((t) => t.id === open);
-  if (t0) return <TrainerProfile t={t0} me={me} onBack={() => setOpen(null)} onChat={onChat} />;
+  if (t0 && ts.length > 1) return <TrainerProfile t={t0} me={me} onBack={() => setOpen(null)} onChat={onChat} />;
+  if (ts.length === 1) return <div className="stack"><TrainerProfile key={ts[0].id} t={ts[0]} me={me} onChat={onChat} /><ClaimCard /></div>; // 담당이 한 명이면 바로 프로필
   return (
     <div className="stack">
       <Card title={`내 강사 · ${ts.length}명`}>
-        {ts.length ? <ul className="mlist" id="tr-list">{ts.map((t) => { const st = pairStats(db, t.id, me.id), nx = next(t.id); return (
+        {find.box}{find.none}
+        {ts.length ? <ul className="mlist" id="tr-list">{find.shown.map((t) => { const st = pairStats(db, t.id, me.id), nx = next(t.id); return (
           <li key={t.id} className="mlrow" data-trainer={t.name}>
             <button type="button" className="minfo" onClick={() => setOpen(t.id)}>
               <span className="mname">{t.name}</span>
@@ -3549,8 +4523,8 @@ function MyTrainers({ onChat }) {
     </div>
   );
 }
+const BackHook = ({ fn }) => { useBack(fn); return null; };
 function TrainerProfile({ t, me, onBack, onChat }) {
-  useBack(onBack);
   const { db, srv } = useStore();
   const tp = t.p.tprofile || {};
   const st = pairStats(db, t.id, me.id);
@@ -3558,15 +4532,12 @@ function TrainerProfile({ t, me, onBack, onChat }) {
   const now = new Date();
   const upcoming = (db.schedules || []).filter((s) => s.trainerId === t.id && s.memberId === me.id && s.status === "planned" && s.at > now).sort((a, b) => a.at - b.at).slice(0, 5);
   const ask1 = async () => { setBusy(true); const { data, error } = await srv.sb.rpc("open_chat", { tid: t.id }); setBusy(false); if (error) { alertMsg(errMsg(error)); return; } onChat(data); };
-  const unlink = async () => { setBusy(true); const ok = await runSrv(srv, () => srv.sb.rpc("unlink_trainer", { mid: me.id, tid: t.id })); setBusy(false); if (ok) onBack(); };
-  const sec = (label, v, id) => v ? <div className="tp-sec" id={id}><span>{label}</span><p>{v}</p></div> : null;
+  const unlink = async () => { setBusy(true); const ok = await runSrv(srv, () => srv.sb.rpc("unlink_trainer", { mid: me.id, tid: t.id })); setBusy(false); if (ok && onBack) onBack(); };
   return (
-    <div className="stack" id="tr-profile">
-      <button className="btn ghost small back" onClick={onBack}>‹ 강사 목록</button>
-      <Card title={t.name} tone="feature" right={<span className="muted small">강사</span>}>
-        {tp.nickname && t.p.realName && tp.nickname !== t.p.realName && <p className="small muted">{t.p.realName}</p>}
-        {sec("강사로서 철학", tp.philosophy, "tp-philo")}{sec("경력", tp.career, "tp-career")}{sec("자격", tp.certs, "tp-certs")}
-        {!tp.philosophy && !tp.career && !tp.certs && <p className="small muted">강사가 아직 프로필을 작성하지 않았어요.</p>}
+    <div className="stack" id="tr-profile" data-trainer={t.name}>
+      {onBack && <><BackHook fn={onBack} /><button className="btn ghost small back" onClick={onBack}>‹ 강사 목록</button></>}
+      <Card title="담당 강사" tone="feature">
+        <ProfileBody name={t.name} realName={t.p.realName} tp={tp} />
         <button className="btn ghost wide" id="tp-chat" disabled={busy} onClick={ask1}>채팅하기</button>
       </Card>
       <Card title="이 강사와의 수업" right={<button className="btn small" id="tp-req" onClick={() => setReq(true)}>수업 일정 요청</button>}>
@@ -3668,7 +4639,7 @@ function FindTrainers({ onChat }) {
   };
   useEffect(() => { search(); }, []);
   const t0 = open && (list || []).find((t) => t.id === open);
-  if (t0) return <PublicTrainer t={t0} onBack={() => setOpen(null)} onChat={onChat} />;
+  if (t0) return <PublicTrainer t={t0} onBack={() => setOpen(null)} onChat={onChat} onBlocked={() => { setOpen(null); search(); }} />;
   const where = q.sido ? (q.sgg ? q.sido + " " + q.sgg : q.sido + " 전체") : "전국";
   return (
     <div className="stack" id="find">
@@ -3700,10 +4671,10 @@ function FindTrainers({ onChat }) {
     </div>
   );
 }
-function PublicTrainer({ t, onBack, onChat }) {
+function PublicTrainer({ t, onBack, onChat, onBlocked }) {
   useBack(onBack);
   const { srv } = useStore();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false), [safe, setSafe] = useState(false);
   const sec = (label, v, id) => v ? <div className="tp-sec" id={id}><span>{label}</span><p>{v}</p></div> : null;
   const ask = async () => { setBusy(true); const { data, error } = await srv.sb.rpc("open_chat", { tid: t.id }); setBusy(false); if (error) { alertMsg(errMsg(error)); return; } onChat(data); };
   return (
@@ -3716,6 +4687,8 @@ function PublicTrainer({ t, onBack, onChat }) {
         <button className="btn wide" id="pub-ask" disabled={busy} onClick={ask}>{busy ? "여는 중…" : "문의하기"}</button>
         <p className="small muted">문의하면 이 강사와 1:1 채팅방이 열려요. 전화번호는 서로 보이지 않아요.</p>
       </Card>
+      <div className="danger-zone"><button className="btn ghost small" id="pub-safe" onClick={() => setSafe(true)}>신고·차단</button></div>
+      {safe && <SafetySheet who={{ id: t.id, name: t.name, kind: "profile" }} onClose={() => setSafe(false)} onBlocked={onBlocked} />}
     </div>
   );
 }
@@ -3754,6 +4727,66 @@ function MyConsults() {
   </li>)}</ul>;
 }
 
+/* 신고 · 차단 (채팅방 · 강사 프로필 · 상담 요청서 공용). who = { id, name, kind: chat|profile|consult } */
+const REPORT_REASONS = [["abuse", "욕설·괴롭힘"], ["sexual", "성적인 내용"], ["spam", "광고·도배"], ["fraud", "사기·거짓 정보"], ["etc", "그 밖의 문제"]];
+const REPORT_KINDS = { chat: "채팅", profile: "강사 프로필", consult: "상담 요청서" };
+function SafetySheet({ who, onClose, onBlocked }) {
+  const { srv } = useStore();
+  const [reason, setReason] = useState(""), [detail, setDetail] = useState(""), [alsoBlock, setAlso] = useState(true), [busy, setBusy] = useState(false), [msg, setMsg] = useState(""), [sent, setSent] = useState(false), [ask, setAsk] = useState(false);
+  const block = async () => { const { error } = await srv.sb.rpc("block_user", { uid: who.id }); if (error) { setMsg(errMsg(error)); return false; } return true; };
+  const report = async () => {
+    setBusy(true); setMsg("");
+    const { error } = await srv.sb.rpc("report_user", { uid: who.id, p_kind: who.kind, p_reason: reason, p_detail: detail.trim() });
+    if (error) { setBusy(false); setMsg(errMsg(error)); return; }
+    const okk = alsoBlock ? await block() : false;
+    setBusy(false); setSent(true); if (okk) { alertMsg(`신고를 보내고 ${who.name} 님을 차단했어요.`); onClose(); onBlocked && onBlocked(); }
+  };
+  const only = async () => { setBusy(true); setMsg(""); const okk = await block(); setBusy(false); if (okk) { alertMsg(`${who.name} 님을 차단했어요.`); onClose(); onBlocked && onBlocked(); } };
+  return (
+    <Modal title="신고 · 차단" onClose={onClose} id="safety">
+      {sent ? <div className="stack"><p className="small" id="safety-sent">신고를 받았어요. 운영자가 24시간 안에 확인하고, 문제가 있으면 상대의 이용을 제한해요.</p>{msg && <p className="small errtxt">{msg}</p>}</div> :
+      <div className="form">
+        <Field label={`${who.name} 님을 신고하는 이유`}><select id="rp-reason" value={reason} onChange={(e) => setReason(e.target.value)}><option value="">골라 주세요</option>{REPORT_REASONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
+        <Field label="자세한 내용 (선택)"><textarea id="rp-detail" rows="2" maxLength={500} value={detail} onChange={(e) => setDetail(e.target.value)} /></Field>
+        <label className="check" htmlFor="rp-block"><input id="rp-block" type="checkbox" checked={alsoBlock} onChange={(e) => setAlso(e.target.checked)} /><span>이 사람도 차단하기</span></label>
+        <p className="small muted">{who.kind === "chat" ? "최근 메시지 20개가 운영자에게 함께 가요. " : "이 사람이 쓴 글이 운영자에게 함께 가요. "}신고한 사실은 상대에게 알리지 않아요.</p>
+        <button className="btn" id="rp-go" disabled={busy || !reason} onClick={report}>{busy ? "보내는 중…" : "신고하기"}</button>
+        <div className="danger-zone">{!ask ? <button className="btn ghost small" id="bl-ask" onClick={() => setAsk(true)}>신고 없이 차단만 하기</button> :
+          <div className="row wrap"><span className="small">서로 채팅과 상담 요청을 할 수 없어요. 연결된 수업·일정은 그대로예요. 마이페이지에서 풀 수 있어요.</span><button className="btn danger small" id="bl-go" disabled={busy} onClick={only}>차단</button><button className="btn ghost small" onClick={() => setAsk(false)}>취소</button></div>}</div>
+        {msg && <p className="small errtxt" id="rp-err" role="status">{msg}</p>}
+      </div>}
+    </Modal>
+  );
+}
+/* 마이페이지: 차단한 사람 (있을 때만) */
+function BlockedCard({ srv }) {
+  const [rows, setRows] = useState([]), [busy, setBusy] = useState(false);
+  const load = () => srv.sb.rpc("my_blocks").then(({ data, error }) => setRows(error ? [] : data || []), () => {});
+  useEffect(() => { load(); }, []);
+  if (!rows.length) return null;
+  const un = async (id) => { setBusy(true); const { error } = await srv.sb.rpc("unblock_user", { uid: id }); setBusy(false); if (error) alertMsg(errMsg(error)); else load(); };
+  return <Card title={`차단한 사람 · ${rows.length}명`}><ul className="clist" id="blocked">{rows.map((r) => <li key={r.id} data-user={r.name}><span><b>{r.name}</b></span><button className="btn ghost small" disabled={busy} onClick={() => un(r.id)}>차단 풀기</button></li>)}</ul></Card>;
+}
+/* 마스터: 신고된 이용자 */
+function UserReports() {
+  const { srv } = useStore();
+  const [rows, setRows] = useState(null), [busy, setBusy] = useState(false);
+  const load = () => srv.sb.rpc("reported_users").then(({ data, error }) => setRows(error ? [] : data || []), () => setRows([]));
+  useEffect(() => { load(); }, []);
+  const act = async (id, a) => { setBusy(true); const { error } = await srv.sb.rpc("moderate_user", { p_id: id, act: a }); setBusy(false); if (error) alertMsg(errMsg(error)); else load(); };
+  const openN = (rows || []).filter((r) => r.status === "open").length;
+  return <Card title={`신고된 이용자 · ${openN}건`} right={<button className="btn ghost small" onClick={load}>새로고침</button>}>
+    {rows && rows.length ? <ul className="clist" id="ms-reports">{rows.map((r) => <li key={r.id} data-user={r.target_name}>
+      <span><b>{r.target_name}</b> <span className="small muted">{ROLE_NAME[r.target_role]} · {REPORT_KINDS[r.kind]} · {(REPORT_REASONS.find(([k]) => k === r.reason) || [])[1]} · 신고 {r.reporter_name} · {mdText(dayOf(new Date(r.created_at)))}</span>{r.banned && <span className="small warnc"> · 이용 제한 중</span>}</span>
+      {r.detail && <p className="small">{r.detail}</p>}
+      {r.evidence && <details className="small"><summary>신고된 내용 보기</summary><p className="small muted" style={{ whiteSpace: "pre-wrap" }}>{r.evidence}</p></details>}
+      <span className="row nowrap">{r.status === "open" && <button className="btn ghost small" disabled={busy} data-act="dismiss" onClick={() => act(r.id, "dismiss")}>문제 없음</button>}
+        {r.banned ? <button className="btn ghost small" disabled={busy} data-act="unban" onClick={() => act(r.id, "unban")}>제한 풀기</button> : <button className="btn small" disabled={busy} data-act="ban" onClick={() => act(r.id, "ban")}>이용 제한</button>}</span>
+    </li>)}</ul> : <p className="small muted">신고된 이용자가 없어요.</p>}
+    <p className="small muted">이용 제한을 누르면 그 사람은 채팅·상담 요청·강사 찾기를 쓸 수 없어요. 본인 기록과 수업은 그대로예요.</p>
+  </Card>;
+}
+
 /* 채팅 목록 (회원·강사 공용) */
 function ChatList({ onOpen, empty }) {
   const { srv } = useStore();
@@ -3764,10 +4797,10 @@ function ChatList({ onOpen, empty }) {
   if (!list.length) return <p className="small muted" id="chat-empty">{empty}</p>;
   return <ul className="mlist" id="chat-list">{list.map((c) => <li key={c.id} className="mlrow" data-chat={c.other_name}>
     <button type="button" className="minfo" onClick={() => onOpen(c.id)}>
-      <span className="mname">{c.other_name}{c.unread > 0 && <i className="cbadge">{c.unread > 9 ? "9+" : c.unread}</i>}{c.from_consult && <span className="chip">상담 요청</span>}</span>
-      <span className="muted small ml1">{c.last_body ? c.last_body.replace(/\n/g, " ") : "아직 메시지가 없어요"}</span>
+      <span className="grow"><span className="mname">{c.other_name}{c.unread > 0 && <i className="cbadge">{c.unread > 9 ? "9+" : c.unread}</i>}{c.from_consult && <span className="chip">상담 요청</span>}</span>
+      <span className="muted small ml1">{c.last_body ? c.last_body.replace(/\n/g, " ") : "아직 메시지가 없어요"}</span></span>
+      <span className="muted small nw">{chatWhen(new Date(c.last_at))}</span><i className="chev" aria-hidden="true">›</i>
     </button>
-    <span className="muted small nw">{chatWhen(new Date(c.last_at))}</span>
   </li>)}</ul>;
 }
 const chatWhen = (d) => (dayOf(d) === todayISO() ? hm(d) : mdText(dayOf(d)));
@@ -3775,13 +4808,13 @@ function ChatRoom({ rid, onBack }) {
   useBack(onBack);
   const { srv, db } = useStore();
   const me = srv.user.id, isTrainer = srv.profile.role === "trainer";
-  const [msgs, setMsgs] = useState([]), [room, setRoom] = useState(null), [text, setText] = useState(""), [busy, setBusy] = useState(false), [inv, setInv] = useState(false);
+  const [msgs, setMsgs] = useState([]), [room, setRoom] = useState(null), [text, setText] = useState(""), [busy, setBusy] = useState(false), [inv, setInv] = useState(false), [safe, setSafe] = useState(false);
   const box = useRef(null), last = useRef(0);
   const load = async () => {
     const { data, error } = await srv.sb.from("chat_messages").select("*").eq("room_id", rid).order("id");
     if (error) return;
     const top = data.length ? data[data.length - 1].id : 0;
-    if (top !== last.current) { last.current = top; setMsgs(data); srv.sb.rpc("read_chat", { rid }).then(() => srv.markRead("chat", rid)); }
+    if (top !== last.current) { last.current = top; setMsgs(data); srv.sb.rpc("read_chat", { rid }).then(() => srv.noteSeen("chat", rid)); }
   };
   useEffect(() => {
     srv.sb.rpc("my_chats").then(({ data }) => setRoom((data || []).find((c) => c.id === rid) || {}));
@@ -3803,7 +4836,7 @@ function ChatRoom({ rid, onBack }) {
     const { data, error } = await srv.sb.from("members").insert({ ...row, trainer_id: me }).select("invite_code");
     if (error) { setBusy(false); alertMsg(errMsg(error)); return; }
     const code = data && data[0] && data[0].invite_code;
-    await send(`${name} 님을 회원으로 등록했어요. 초대 코드: ${code}\n아래 "이 코드로 연결"을 누르거나 내 강사 화면에 코드를 넣으면 연결돼요.`);
+    await send(`${name} 님을 회원으로 등록했어요. 초대 코드: ${code}\n아래 "이 코드로 연결"을 누르거나 강사 탭에 코드를 넣으면 연결돼요.`);
     setBusy(false); setInv(false); srv.reload();
   };
   const claim = async (code) => {
@@ -3816,7 +4849,8 @@ function ChatRoom({ rid, onBack }) {
   return (
     <div className="stack" id="chat-room">
       <button className="btn ghost small back" onClick={onBack}>‹ 채팅 목록</button>
-      <Card title={room ? room.other_name || "채팅" : "채팅"} right={isTrainer && room && room.member_uid && !linked ? <button className="btn ghost small" id="chat-invite" onClick={() => setInv(true)}>회원 등록</button> : null}>
+      <Card title={room ? room.other_name || "채팅" : "채팅"} right={room && room.member_uid ? <span className="row nowrap">{isTrainer && !linked && <button className="btn ghost small" id="chat-invite" onClick={() => setInv(true)}>회원 등록</button>}<button className="btn ghost small" id="chat-safe" onClick={() => setSafe(true)}>신고·차단</button></span> : null}>
+        {safe && <SafetySheet who={{ id: isTrainer ? room.member_uid : room.trainer_id, name: room.other_name, kind: "chat" }} onClose={() => setSafe(false)} onBlocked={onBack} />}
         {inv && <div className="row wrap inv-ask" id="chat-invite-ask"><span className="small">{room.other_name} 님을 내 회원으로 등록하고 초대 코드를 채팅으로 보낼까요? 회원 수 한도에 1명이 더해져요.</span>
           <button className="btn small" id="chat-invite-go" disabled={busy} onClick={invite}>등록하고 코드 보내기</button><button className="btn ghost small" onClick={() => setInv(false)}>취소</button></div>}
         <div className="chat" ref={box} id="chat-msgs" aria-live="polite">
@@ -3835,12 +4869,12 @@ function ChatRoom({ rid, onBack }) {
   );
 }
 
-/* 강사: 회원 탭 › 문의 (받은 상담 요청서 + 채팅) */
+/* 강사: 회원 관리 탭 › 문의 (받은 상담 요청서 + 채팅) */
 const consultLimitOf = (planId) => { const p = planOf(planId); return p ? p.consult : 0; };
 function InboxTab() {
   const { srv } = useStore();
   const [chat, setChat] = useState(() => (window["__crackgym-inbox"] || {}).chat || null);
-  const [list, setList] = useState(null), [quota, setQuota] = useState(null), [busy, setBusy] = useState(false), [k, setK] = useState(0);
+  const [list, setList] = useState(null), [quota, setQuota] = useState(null), [busy, setBusy] = useState(false), [k, setK] = useState(0), [safe, setSafe] = useState(null);
   useTabCmd("crackgym-inbox", (x) => { if (x.chat) setChat(x.chat); });
   const load = async () => {
     const [a, b] = await Promise.all([srv.sb.rpc("consult_inbox"), srv.sb.rpc("consult_quota")]);
@@ -3861,24 +4895,28 @@ function InboxTab() {
     <span className="small muted nw">{mdText(dayOf(new Date(c.created_at)))}</span>
     {(c.services || []).length > 0 && <p className="small">{moreText(c.services.map((s) => SVC[s]).filter(Boolean))}</p>}
     {c.memo && <p className="small muted">{c.memo}</p>}
-    {c.status === "pending" ? <div className="row wrap"><button className="btn small" disabled={busy} data-act="accept" onClick={() => decide(c, true)}>상담 시작</button><button className="btn ghost small" disabled={busy} data-act="decline" onClick={() => decide(c, false)}>거절</button></div>
+    {c.status === "pending" ? <div className="row wrap"><button className="btn small" disabled={busy} data-act="accept" onClick={() => decide(c, true)}>상담 시작</button><button className="btn ghost small" disabled={busy} data-act="decline" onClick={() => decide(c, false)}>거절</button>{c.member_uid && <button className="btn ghost small" data-act="safe" onClick={() => setSafe(c)}>신고·차단</button>}</div>
       : c.status === "accepted" ? <button className="btn ghost small" onClick={() => c.room_id ? setChat(c.room_id) : decide(c, true)}>채팅 열기</button> : <span className="small muted">거절함</span>}
   </li>;
   return (
     <div className="stack" id="inbox">
-      {!tp.listed && <Card title="강사 찾기에 아직 안 보여요"><p className="small">사람 아이콘 › 강사 프로필에서 활동 지역·전문 서비스를 넣고 "강사 찾기에 내 프로필 보이기"를 켜면 회원 검색과 상담 요청서를 받을 수 있어요.</p></Card>}
+      {safe && <SafetySheet who={{ id: safe.member_uid, name: safe.member_name, kind: "consult" }} onClose={() => setSafe(null)} onBlocked={() => setK(k + 1)} />}
+      {!tp.listed && <Card title="강사 찾기에 아직 안 보여요"><p className="small">강사 탭에서 활동 지역·전문 서비스를 넣고 "강사 찾기에 내 프로필 보이기"를 켜면 회원 검색과 상담 요청서를 받을 수 있어요.</p></Card>}
+      <div className="pcols"><div className="pcol">
       <Card title="받은 상담 요청" right={quota && <span className="small nw" id="consult-quota">이번 주 <b>{used}</b>{lim == null ? "건 (무제한)" : ` / ${lim}건`}</span>}>
         {lim != null && used >= lim && <p className="small warn" id="consult-full">이번 주에 받을 수 있는 상담 요청을 다 받았어요. 다음 주 월요일에 다시 받을 수 있어요.{STORE_APP ? "" : " 내 구독에서 등급을 올리면 더 받을 수 있어요."}</p>}
         {!list ? <p className="small muted">불러오는 중…</p> : !list.length ? <p className="small muted">아직 받은 상담 요청이 없어요. 회원이 내 지역·서비스로 요청서를 보내면 여기에 와요.</p>
           : <ul className="clist" id="consult-list">{pending.map(row)}{done.slice(0, 10).map(row)}</ul>}
       </Card>
+      </div><div className="pcol">
       <Card title="채팅"><ChatList key={k} onOpen={setChat} empty="아직 문의 채팅이 없어요." /></Card>
+    </div></div>
     </div>
   );
 }
 
-/* 강사 프로필 작성 (프로필 아이콘 → 계정 시트) */
-function TrainerProfileForm() {
+/* 강사 프로필 작성 (강사 탭, 구독 전에는 계정 시트) */
+function TrainerProfileForm({ preview }) {
   const { srv } = useStore();
   const tp = srv.profile.tprofile || {};
   const [f, setF] = useState({ nickname: tp.nickname || srv.profile.display_name || "", philosophy: tp.philosophy || "", career: tp.career || "", certs: tp.certs || "", regions: tp.regions || [], services: tp.services || [], listed: !!tp.listed });
@@ -3886,10 +4924,10 @@ function TrainerProfileForm() {
   const save = async () => {
     setBusy(true); setMsg("");
     const ok = await runSrv(srv, () => srv.sb.from("profiles").update({ tprofile: { nickname: f.nickname.trim(), philosophy: f.philosophy.trim(), career: f.career.trim(), certs: f.certs.trim(), regions: f.regions, services: f.services, listed: f.listed } }).eq("id", srv.user.id));
-    setBusy(false); if (ok) setMsg(f.listed ? "저장했어요. 연결된 회원과 강사 찾기에 보여요." : "저장했어요. 연결된 회원의 내 강사 화면에 보여요.");
+    setBusy(false); if (ok) setMsg(f.listed ? "저장했어요. 연결된 회원과 강사 찾기에 보여요." : "저장했어요. 연결된 회원의 강사 탭에 보여요.");
   };
-  return (
-    <Card title="강사 프로필" right={<span className="muted small">회원에게 보여요</span>}>
+  const form = (
+    <Card title="내 프로필" right={<span className="muted small">회원에게 보여요</span>}>
       <div className="form" id="tp-form">
         <Field label="이름 또는 닉네임"><input id="tp-nick" value={f.nickname} maxLength={20} onChange={(e) => setF({ ...f, nickname: e.target.value })} /></Field>
         <Field label="강사로서 철학"><textarea id="tp-philo-in" rows="3" value={f.philosophy} onChange={(e) => setF({ ...f, philosophy: e.target.value })} placeholder="예: 다치지 않고 오래 운동하는 몸을 만듭니다" /></Field>
@@ -3901,31 +4939,104 @@ function TrainerProfileForm() {
       </div>
     </Card>
   );
+  if (!preview) return form;
+  return <div className="stack" id="my-profile"><div className="duo top-al">{form}
+    <Card title="회원에게 보이는 모습" tone="feature"><div id="tp-preview"><ProfileBody name={f.nickname.trim() || srv.profile.display_name || "강사"} realName={srv.profile.display_name} tp={f} /></div></Card>
+  </div></div>;
 }
 
 /* ───────── 알림 ───────── */
+// 알림 종류: 서버의 kind에 일정 알림은 제목(새 … 일정 / 일정 변경 / 일정 취소)으로 예약·변경·취소를 나눔
+const NOTE_TYPES = { book: "예약", change: "일정 변경", cancel: "일정 취소", request: "일정 요청", task: "과제", link: "회원·강사 연결", billing: "구독", chat: "채팅", consult: "상담 요청", report: "신고", etc: "기타" };
+const noteType = (n) => (n.kind === "schedule" ? (n.title === "일정 취소" ? "cancel" : n.title === "일정 변경" ? "change" : "book")
+  : n.kind === "request" || n.kind === "decided" ? "request" : n.kind === "assignment" || n.kind === "submitted" ? "task" : n.kind === "link" || n.kind === "unlink" ? "link" : n.kind === "billing" || n.kind === "subreq" ? "billing" : n.kind === "chat" || n.kind === "consult" || n.kind === "report" ? n.kind : "etc");
+const NOTE_GO = { schedule: "일정 보기", decided: "일정 보기", request: "요청 보기", assignment: "과제 보기", submitted: "과제 보기", billing: "내 구독 보기", subreq: "강사 구독 보기", chat: "채팅 보기", consult: "상담 요청 보기", report: "신고 보기" };
+// 지운 일정은 목록에 없으므로 알림 글의 날짜(MM.DD, 바뀌었으면 뒤쪽)로 그날을 엶. 해가 바뀌는 때는 알림 받은 날과 가까운 해로
+const noteDay = (n) => {
+  const m = (n.body.match(/\d\d\.\d\d(?= \d\d:\d\d)/g) || []).pop(); if (!m) return null;
+  const c = new Date(n.created_at), y = c.getFullYear(), [mo, d] = m.split(".").map(Number);
+  return iso([y - 1, y, y + 1].map((x) => new Date(x, mo - 1, d)).sort((p, q) => Math.abs(p - c) - Math.abs(q - c))[0]);
+};
 function NotifySheet({ notes, onClose, onGo }) {
   useBack(onClose);
   const { srv } = useStore();
-  useEffect(() => { if (notes.some((n) => !n.read)) srv.sb.rpc("read_notifications", { upto: notes[0]?.id || null }).then(() => srv.markRead()); }, []);
-  const when = (t) => { const d = new Date(t); return `${mdText(dayOf(d))} ${hm(d)}`; };
+  const [type, setType] = useState(""), [busy, setBusy] = useState(false);
+  const types = Object.keys(NOTE_TYPES).filter((k) => notes.some((n) => noteType(n) === k));
+  const cur = types.includes(type) ? type : "", list = cur ? notes.filter((n) => noteType(n) === cur) : notes, fresh = list.filter((n) => !n.read);
+  const when = (t) => { const d = new Date(t), day = dayOf(d); return day === iso(new Date()) ? hm(d) : `${mdText(day)} ${hm(d)}`; };
+  const goText = (n) => NOTE_GO[n.kind] || (n.kind === "link" ? (srv.profile.role === "member" ? "강사 보기" : "회원 보기") : null);
+  const refresh = async () => { setBusy(true); await srv.flush(); await srv.reload(); setBusy(false); };
   return (
-    <div className="sheet" role="dialog" aria-modal="true" id="notify">
-      <div className="sheet-h"><b>알림</b><button className="btn ghost small" onClick={onClose}>닫기</button></div>
+    <div className="sheet" role="dialog" aria-modal="true" aria-label="알림" id="notify">
+      <div className="sheet-h"><b>알림</b><div className="row">
+        <button className="icon line" id="note-refresh" aria-label="알림 새로고침" disabled={busy} onClick={refresh}><Ic k="refresh" /></button>
+        <button className="btn ghost small" onClick={onClose}>닫기</button></div></div>
+      <div className="notebar">
+        <select id="note-type" aria-label="알림 종류" value={cur} onChange={(e) => setType(e.target.value)}>
+          <option value="">전체 알림</option>{types.map((k) => <option key={k} value={k}>{NOTE_TYPES[k]}</option>)}</select>
+        <button className="btn ghost small" id="note-all" disabled={!fresh.length} onClick={() => srv.markRead(cur ? fresh.map((n) => n.id) : null)}>모두 읽음</button>
+      </div>
       <div className="sheet-b">
-        {!notes.length && <p className="small muted">새 알림이 없어요.</p>}
-        <ul className="nlist">{notes.map((n) => <li key={n.id} className={n.read ? "" : "new"} data-kind={n.kind}>
-          <button type="button" onClick={() => onGo(n)}><b>{n.title}</b><span className="small">{n.body}</span><span className="small muted">{when(n.created_at)}</span></button>
+        {!list.length && <p className="small muted">새 알림이 없어요.</p>}
+        <ul className="nlist">{list.map((n) => <li key={n.id} className={n.read ? "" : "new"} data-kind={n.kind} data-type={noteType(n)}>
+          <div className="nhead"><b>{n.title}</b><span className="small muted">{when(n.created_at)}{!n.read && <i className="ndot" role="img" aria-label="안 읽음" />}</span></div>
+          <p>{n.body}</p>
+          {(goText(n) || !n.read) && <div className="nacts">{goText(n) && <button type="button" data-act="go" onClick={() => onGo(n)}>{goText(n)}</button>}{!n.read && <button type="button" data-act="read" onClick={() => srv.markRead([n.id])}>읽음</button>}</div>}
         </li>)}</ul>
       </div>
     </div>
   );
 }
 
+/* ───────── 상단 메뉴: 회원 찾기 · 내 메뉴 ───────── */
+const Ic = ({ k }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[k]} /></svg>;
+/* 회원 찾기. filter면 화면에 있는 회원 목록이 바로 걸러지고(검색어를 목록과 같이 씀), 아니면 찾은 회원을 아래에 보여 줌 */
+const FIND_MAX = 8;
+function MemberFind({ q, setQ, filter, onPick, onClose, autoFocus }) {
+  const { db, srv, staff } = useStore();
+  const [open, setOpen] = useState(true), [at, setAt] = useState(0);
+  const all = q.trim() ? sortMembers(db.members.filter((m) => matchMember(m, q))) : [], list = all.slice(0, FIND_MAX), show = open && !filter && !!q.trim(), i = Math.min(at, list.length - 1);
+  const pick = (m) => { if (m) onPick(m.id); };
+  const key = (e) => {
+    if (e.key === "Escape") { if (q) setQ(""); else if (onClose) onClose(); return; }
+    if (e.nativeEvent.isComposing || !show) return; // 한글 입력 중의 Enter는 글자 확정
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); setAt(Math.max(0, Math.min(list.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))); }
+    else if (e.key === "Enter") pick(list[i]);
+  };
+  return (
+    <div className="mfind" role="search">
+      <Ic k="search" />
+      <input id="top-q" type="search" autoComplete="off" autoFocus={autoFocus} placeholder="이름 또는 전화번호로 검색" aria-label="회원 이름 또는 전화번호로 검색" role="combobox" aria-expanded={show} aria-controls="find-list" aria-activedescendant={show && list[i] ? "find-" + i : undefined}
+        value={q} onChange={(e) => { setQ(e.target.value); setAt(0); setOpen(true); }} onKeyDown={key} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} />
+      {show && <div className="findpop" id="find-list" role="listbox" aria-label="찾은 회원" onMouseDown={(e) => e.preventDefault()}>
+        {list.map((m, n) => <button key={m.id} type="button" id={"find-" + n} role="option" aria-selected={n === i} tabIndex={-1} className={"mitem" + (n === i ? " on" : "")} data-find={m.name} onClick={() => pick(m)}>
+          <b>{m.name || "(이름 없음)"}</b><span className="small muted">{[m.phone, srv && (m.trainerIds || []).length ? "담당 " + staffNames(staff, m.trainerIds) : ""].filter(Boolean).join(" · ") || "전화번호 없음"}</span></button>)}
+        {!list.length && <p className="small muted">‘{q.trim()}’에 맞는 회원이 없어요.</p>}
+        {all.length > list.length && <p className="small muted">외 {all.length - list.length}명. 이름을 더 넣어 주세요.</p>}
+      </div>}
+    </div>
+  );
+}
+function MyMenu({ srv, onClose, onMy, onLogout, onLogin }) {
+  useBack(onClose);
+  const run = (f) => () => { onClose(); f(); };
+  return (
+    <>
+      <div className="mmenu-bg" onClick={onClose} />
+      <div className="mmenu" id="my-menu" role="menu">
+        <p className="small muted">{srv ? <><b className="fgc">{myName(srv)}</b> · {roleLabel(srv)}</> : "이 기기에만 저장 중"}</p>
+        <button role="menuitem" className="mitem" id="menu-my" onClick={run(onMy)}>마이페이지</button>
+        {srv ? <button role="menuitem" className="mitem" id="acct-logout" onClick={run(onLogout)}>로그아웃</button> : onLogin && <button role="menuitem" className="mitem" id="menu-login" onClick={run(onLogin)}>로그인</button>}
+      </div>
+    </>
+  );
+}
+
+
 /* ───────── 마스터: 전체 강사·회원, 구독 상태 ───────── */
 function MasterTab() {
   const { db, srv } = useStore();
-  const [busy, setBusy] = useState(false), [q, setQ] = useState("");
+  const [busy, setBusy] = useState(false), [q, setQ] = useState(""), [open, setOpen] = useState(null);
   const ppl = Object.entries(PEOPLE).map(([id, p]) => ({ id, ...p }));
   const trainers = sortMembers(ppl.filter((p) => p.role === "trainer"));
   const members = sortMembers(ppl.filter((p) => p.role === "member").map((p) => ({ ...p, name: p.realName || p.name }))).filter((p) => !q.trim() || p.name.includes(q.trim()));
@@ -3936,13 +5047,14 @@ function MasterTab() {
   return (
     <div className="stack">
       <Card title={`강사 · ${trainers.length}명`}>
-        <ul className="clist" id="ms-trainers">{trainers.map((t) => { const s = subState(t.subUntil); return <li key={t.id} data-user={t.name}>
-          <span><b>{t.name}</b> <span className="small muted">회원 {cnt(t.id)}명 · 이번 달 수업 {(db.schedules || []).filter((x) => x.trainerId === t.id && x.kind === "lesson" && x.status !== "canceled" && dayOf(x.at).startsWith(todayISO().slice(0, 7))).length}회</span>
-            {" "}{t.master ? <span className="small gold">마스터</span> : <span className={"small" + (s.on ? " gold" : " warnc")}>{planOf(t.plan) ? planOf(t.plan).name + " · " : ""}{s.on ? s.label : "잠김 · " + s.label}</span>}</span>
-          {!t.master && <span className="row nowrap"><select aria-label="등급" className="plansel" value={tplan[t.id] || t.plan || "standard"} onChange={(e) => setTplan({ ...tplan, [t.id]: e.target.value })}>{PLANS.map((p) => <option key={p.id} value={p.id}>{p.name} {p.limit == null ? "무제한" : p.limit + "명"}</option>)}</select>
-            <button className="btn small" disabled={busy} onClick={() => setSub(t.id, plusMonth(t.subUntil), tplan[t.id] || t.plan || "standard")}>+1개월</button>{t.subUntil && <button className="btn ghost small" disabled={busy} onClick={() => setSub(t.id, null)}>해제</button>}</span>}
+        <ul className="mlist" id="ms-trainers">{trainers.map((t) => { const s = subState(t.subUntil), on = open === t.id, plan = tplan[t.id] || t.plan || "standard"; return <li key={t.id} data-user={t.name}>
+          <button type="button" className="mrow prow" disabled={t.master} aria-expanded={t.master ? undefined : on} onClick={() => setOpen(on ? null : t.id)}>
+            <span className="mname">{t.name}</span><span className="mlast">{t.master ? <span className="gold">마스터</span> : <><span className={s.on ? "gold" : "warnc"}>{s.on ? (planOf(t.plan) || { name: "이용 중" }).name : "잠김"}</span><i className="chev" aria-hidden="true">⌄</i></>}</span>
+            <span className="muted small">회원 {cnt(t.id)}명 · 이번 달 수업 {(db.schedules || []).filter((x) => x.trainerId === t.id && x.kind === "lesson" && x.status !== "canceled" && dayOf(x.at).startsWith(todayISO().slice(0, 7))).length}회{!t.master && " · " + s.label}</span></button>
+          {on && !t.master && <div className="prowx row wrap"><select aria-label="등급" className="plansel" value={plan} onChange={(e) => setTplan({ ...tplan, [t.id]: e.target.value })}>{PLANS.map((p) => <option key={p.id} value={p.id}>{p.name} {p.limit == null ? "무제한" : p.limit + "명"}</option>)}</select>
+            <button className="btn small" disabled={busy} onClick={() => setSub(t.id, plusMonth(t.subUntil), plan)}>+1개월</button>{t.subUntil && <button className="btn ghost small" disabled={busy} onClick={() => setSub(t.id, null)}>해제</button>}</div>}
         </li>; })}</ul>
-        <p className="small muted">구독하지 않은 강사는 가입만 되고 강사 기능이 잠겨요. 등급을 고르고 +1개월을 누르면 바로 열려요.{STORE_APP ? "" : " 등급: 베이직 9,000원 15명 · 스탠다드 15,000원 30명 · 프로 23,800원 무제한."} 회원은 무료.</p>
+        <p className="small muted">구독하지 않은 강사는 가입만 되고 강사 기능이 잠겨요. 강사를 눌러 등급을 고르고 +1개월을 누르면 바로 열려요.{STORE_APP ? "" : " 등급: 베이직 4,500원 15명 · 스탠다드 7,500원 30명 · 프로 11,900원 무제한."} 회원은 무료.</p>
       </Card>
       <Card title={`회원 계정 · ${members.length}명`} right={<span className="muted small">무료</span>}>
         <input className="search" type="search" placeholder="이름 검색" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -3951,8 +5063,25 @@ function MasterTab() {
         </li>; })}</ul>
         <p className="small muted">회원은 구독료 없이 모든 기능을 무료로 써요.</p>
       </Card>
+      <UserReports />
+      <SharedFoodReports />
     </div>
   );
+}
+/* 마스터: 회원이 공유한 음식 중 신고된 것 (지우기·되살리기) */
+function SharedFoodReports() {
+  const { srv } = useStore();
+  const [rows, setRows] = useState(null), [busy, setBusy] = useState(false);
+  const load = () => srv.sb.rpc("reported_shared_foods").then(({ data, error }) => setRows(error ? [] : data || []), () => setRows([]));
+  useEffect(() => { load(); }, []);
+  const act = async (id, a) => { setBusy(true); const { error } = await srv.sb.rpc("moderate_shared_food", { fid: id, act: a }); setBusy(false); if (error) alertMsg(errMsg(error)); else load(); };
+  return <Card title={`신고된 회원 음식 · ${rows ? rows.length : 0}개`} right={<button className="btn ghost small" id="ms-foods-reload" onClick={load}>새로고침</button>}>
+    {rows && rows.length ? <ul className="clist" id="ms-foods">{rows.map((r) => <li key={r.id} data-food={r.name}>
+      <span><b>{r.name}</b> <span className="small muted">{r.unit} · {fmt(+r.kcal)}kcal · 탄{fmt(+r.carb)} 단{fmt(+r.protein)} 지{fmt(+r.fat)} · {r.users}명 씀 · 신고 {r.reports}</span>{r.hidden && <span className="small warnc"> · 숨김</span>}</span>
+      <span className="row nowrap"><button className="btn ghost small" disabled={busy} onClick={() => act(r.id, "restore")}>되살리기</button><button className="btn small" disabled={busy} onClick={() => act(r.id, "delete")}>지우기</button></span>
+    </li>)}</ul> : <p className="small muted">신고된 음식이 없어요.</p>}
+    <p className="small muted">회원이 직접 입력해 공유한 음식은 2명 이상 쓰면 다른 회원 검색에 나와요. 3명이 신고하면 자동으로 숨겨져요.</p>
+  </Card>;
 }
 
 /* 홈 맨 위: 오늘 일정 · 확인할 요청 · 남은 과제 */
@@ -3981,9 +5110,9 @@ function TodayCard({ go }) {
 
 /* 강사 구독 등급 (2026-11-26): 월 요금 · 연결 회원 수. 회원은 무료 */
 const PLANS = [
-  { id: "basic", name: "베이직", price: 9000, limit: 15, consult: 5 },
-  { id: "standard", name: "스탠다드", price: 15000, limit: 30, consult: 10 },
-  { id: "pro", name: "프로", price: 23800, limit: null, consult: null },
+  { id: "basic", name: "베이직", price: 4500, limit: 15, consult: 5 },
+  { id: "standard", name: "스탠다드", price: 7500, limit: 30, consult: 10 },
+  { id: "pro", name: "프로", price: 11900, limit: null, consult: null },
 ];
 const euro = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00; const j = c >= 0 && c < 11172 ? c % 28 : 0; return w + (j === 0 || j === 8 ? "로" : "으로"); };
 const planOf = (id) => PLANS.find((p) => p.id === id) || null;
@@ -4021,7 +5150,7 @@ const TOSS_CLIENT_KEY = "";
 const tossKey = () => (typeof window !== "undefined" && window.CG_TOSS_CK) || TOSS_CLIENT_KEY;
 const billingOn = () => !!tossKey();
 // 판매자 정보: 사업자등록·통신판매업 신고 뒤 채워 주세요 (빈칸이면 "등록 중"으로 보여요). 약관 페이지(docs/legal)도 같이
-const BIZ = { name: "", owner: "", regNo: "", mailOrder: "", addr: "", tel: "", email: "" };
+const BIZ = { name: "크랙짐(CrackGym)", owner: "신석환", regNo: "550-08-02926", mailOrder: "", addr: "서울특별시 용산구 효창원로 184, 5층 501호(청파동3가)", tel: "", email: "crackgym00@gmail.com" };
 const LEGAL = [["terms", "이용약관"], ["refund", "환불 정책"], ["privacy", "개인정보처리방침"]];
 const LegalLinks = ({ id, keys }) => <span className="legal" id={id}>{LEGAL.filter(([k]) => !keys || keys.includes(k)).map(([k, l], i) => <React.Fragment key={k}>{i > 0 && " · "}<DocLink path={`legal/${k}.html`} className="nw">{l}</DocLink></React.Fragment>)}</span>;
 function BizInfo() {
@@ -4143,7 +5272,7 @@ function TrainerLock() {
         </>}
         <button className="btn ghost small" id="lock-check" disabled={busy} onClick={check}>열렸는지 확인</button>
       </Card>
-      <p className="small muted center">강사 프로필은 지금도 오른쪽 위 사람 아이콘에서 쓸 수 있어요.</p>
+      <p className="small muted center">강사 프로필은 지금도 오른쪽 위 내 메뉴 › 마이페이지에서 쓸 수 있어요.</p>
     </div>
   );
 }
@@ -4168,7 +5297,7 @@ function StoreLock({ srv }) {
         <button className="btn ghost small" id="lock-check" disabled={busy} onClick={check}>열렸는지 확인</button>
         {msg && <p className="small" id="lock-msg" role="status">{msg}</p>}
       </Card>
-      <p className="small muted center">강사 프로필은 지금도 오른쪽 위 사람 아이콘에서 쓸 수 있어요.</p>
+      <p className="small muted center">강사 프로필은 지금도 오른쪽 위 내 메뉴 › 마이페이지에서 쓸 수 있어요.</p>
     </div>
   );
 }
@@ -4260,15 +5389,17 @@ function TrainerPlanCard() {
 
 /* ───────── 앱 셸 ───────── */
 // 탭: 강사·회원·이 기기 전용이 서로 다름 (마스터는 강사 탭 + 마스터)
-const TABS_LOCAL = [["home", "홈"], ["member", "회원"], ["workout", "운동"], ["nutrition", "영양"], ["stats", "분석"]];
-const TABS_TRAINER = [["home", "홈"], ["schedule", "일정"], ["member", "회원"], ["workout", "운동"], ["nutrition", "영양"], ["stats", "분석"]];
-const TABS_MEMBER = [["home", "홈"], ["schedule", "일정"], ["workout", "운동"], ["nutrition", "영양"], ["stats", "분석"], ["member", "내 정보"]];
+const TABS_LOCAL = [["home", "홈"], ["member", "회원 관리"]];
+const TABS_TRAINER = [["home", "홈"], ["schedule", "일정"], ["member", "회원 관리"], ["staff", "강사"]];
+const TABS_MEMBER = [["home", "홈"], ["schedule", "일정"], ["trainers", "강사"], ["workout", "운동"], ["nutrition", "영양"], ["stats", "분석"], ["member", "내 정보"]];
 const MASTER_TAB = ["master", "마스터"];
-// 한 탭 안에서 위쪽 버튼으로 나눠 보는 화면 (아래 탭 수 줄이기)
-const SUBTABS = { schedule: [["schedule", "캘린더"], ["assign", "과제"]], member: [["member", "내 정보"], ["trainers", "내 강사"]], memberT: [["member", "회원"], ["usage", "소진률"], ["inbox", "문의"]] };
-const PARENT = { assign: "schedule", trainers: "member", usage: "member", inbox: "member" };
+// 한 탭 안에서 위쪽 버튼으로 나눠 보는 화면 (아래 탭 수 줄이기). 회원 관리: 운동·영양·분석은 고른 회원의 기록, 소진률·문의는 회원 전체
+const RECORD_TABS = [["workout", "운동"], ["nutrition", "영양"], ["stats", "분석"]];
+const SUBTABS = { schedule: [["schedule", "캘린더"], ["assign", "과제"]], memberT: [["member", "회원"], ...RECORD_TABS, ["usage", "소진률"], ["inbox", "문의"]], memberL: [["member", "회원"], ...RECORD_TABS] };
+const PARENT = { assign: "schedule", workout: "member", nutrition: "member", stats: "member", usage: "member", inbox: "member" };
 const ANA = [["heart", "심박"], ["recovery", "회복"]];
-/* 처음 쓰는 사람용 사용법 (첫 로그인 때 한 번 물어봄). 탭을 하나씩 열어 보여 주고, 하든 안 하든 마지막에 안내서 위치를 알려 줌 */
+/* 처음 쓰는 사람용 사용법 (첫 로그인 때 한 번 물어봄). 탭을 하나씩 열어 보여 주고, 하든 안 하든 마지막에 안내서 위치를 알려 줌.
+   어느 단계에서든 X로 닫음. 닫은 것은 이 기기와 계정(user_metadata.tour)에 저장해 다른 기기에서도 다시 안 뜸 */
 const TOUR_KEY = KEY + ".tour";
 const tourDone = (id) => { const v = lsGet(TOUR_KEY) || ""; return v === "*" || v.split(",").includes(id); };
 const tourMark = (id) => { const v = lsGet(TOUR_KEY) || ""; if (v !== "*" && !v.split(",").includes(id)) lsSet(TOUR_KEY, (v ? v + "," : "") + id); };
@@ -4276,18 +5407,20 @@ const TOUR_STEPS = {
   member: [
     ["home", "홈", "오늘 수업·과제와 부위별 회복 상태, 최근 인바디를 한눈에 봐요."],
     ["schedule", "일정", "강사가 잡은 수업을 캘린더로 보고, 빈 시간에 수업을 요청하거나 취소를 요청해요. ‘과제’에서는 강사가 준 운동을 하고 도장을 받아요."],
+    ["trainers", "강사", "담당 강사의 프로필과 남은 세션을 봐요. 초대 코드 연결, 강사 찾기, 채팅도 여기 있어요."],
     ["workout", "운동", "‘기록하기’에서 헬스·필라테스·유산소를 적어요. 세트마다 무게·횟수와 RIR(몇 번 더 할 수 있었는지)을 적으면 1RM과 회복이 자동으로 계산돼요."],
     ["nutrition", "영양", "목표(다이어트·린매스업 등)에 맞는 하루 열량과 탄수화물·단백질·지방 양을 알려 줘요."],
     ["stats", "분석", "심박 존과 부위별 회복을 봐요. 회복은 신체 그림에 색으로 표시되고, 부위를 누르면 어디 근육인지 알려 줘요."],
-    ["member", "내 정보", "키·체중 같은 인바디 기록과 내 강사(연결·채팅·강사 찾기)를 관리해요."],
+    ["member", "내 정보", "키·체중 같은 인바디 기록을 관리해요."],
   ],
   trainer: [
     ["home", "홈", "오늘 수업, 재등록이 다가온 회원, 회원 기록 요약을 한눈에 봐요."],
-    ["schedule", "일정", "수업·보강을 잡고(빈 칸 누르기, 한 달 일괄 잡기), 회원 요청을 처리해요. ‘과제’에서 회원에게 운동 과제를 줘요."],
-    ["member", "회원", "회원을 추가하면 초대 코드가 생겨요. 수업 개설, 소진률·재등록 예정, 문의·채팅도 여기서 봐요."],
-    ["workout", "운동", "고른 회원의 운동을 기록해요. 세트마다 무게·횟수·RIR을 적으면 1RM과 회복이 자동으로 계산돼요."],
-    ["nutrition", "영양", "회원 목표에 맞는 하루 열량과 탄단지를 계산해요."],
-    ["stats", "분석", "회원의 심박 존과 부위별 회복(신체 그림)을 봐요."],
+    ["schedule", "일정", "수업·보강을 잡고(빈 칸이나 + 버튼, 여러 날 한꺼번에 잡기), 회원 요청을 처리해요. ‘과제’에서 회원에게 운동 과제를 줘요."],
+    ["member", "회원 관리", "회원을 추가하면 초대 코드가 생겨요. 여기서 회원을 고르면 위쪽 운동·영양·분석이 그 회원 기록으로 바뀌어요. 수업 개설, 소진률·재등록 예정, 문의·채팅도 여기 있어요."],
+    ["workout", "회원 관리 › 운동", "고른 회원의 운동을 기록해요. 세트마다 무게·횟수·RIR을 적으면 1RM과 회복이 자동으로 계산돼요."],
+    ["nutrition", "회원 관리 › 영양", "회원 목표에 맞는 하루 열량과 탄단지를 계산해요."],
+    ["stats", "회원 관리 › 분석", "회원의 심박 존과 부위별 회복(신체 그림)을 봐요."],
+    ["staff", "강사", "내 프로필과 강사 찾기에 보일 지역·서비스를 적어요. 담당 회원에게 보여요."],
   ],
 };
 function Tour({ role, go, onDone }) {
@@ -4299,17 +5432,18 @@ function Tour({ role, go, onDone }) {
   const guide = role === "member" ? "회원용 안내서" : "강사용 안내서";
   return (
     <div className={"tour" + (i < 0 ? " ask" : "")} id="tour" role="dialog" aria-label="앱 사용법">
+      <button type="button" className="tour-x" id="tour-x" aria-label="안내 닫기" onClick={onDone}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
       {i < 0 ? <>
         <b>Crack GYM에 오신 걸 환영해요</b>
         <p className="small">처음이라면 화면을 하나씩 짧게 둘러볼까요? 1분이면 끝나요.</p>
         <div className="row"><button className="btn" id="tour-yes" onClick={() => setI(0)}>둘러보기</button><button className="btn ghost" id="tour-no" onClick={() => setI(n)}>괜찮아요</button></div>
       </> : i < n ? <>
-        <div className="row between"><b>{steps[i][1]}</b><span className="small muted">{i + 1} / {n}</span></div>
+        <div className="row between tour-h"><b>{steps[i][1]}</b><span className="small muted">{i + 1} / {n}</span></div>
         <p className="small">{tx(steps[i][2])}</p>
         <div className="row nowrap"><button className="btn ghost small" id="tour-skip" onClick={() => setI(n)}>그만 보기</button><span className="grow" />{i > 0 && <button className="btn ghost small" onClick={() => setI(i - 1)}>이전</button>}<button className="btn small" id="tour-next" onClick={() => setI(i + 1)}>다음</button></div>
       </> : <>
         <b>사용법이 궁금할 땐 여기서</b>
-        <p className="small" id="tour-guide">오른쪽 위 <span className="tour-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d={ICONS.member} /></svg></span> 사람 아이콘을 누르면 아래쪽에 <b>{guide}</b>와 <b>용어집</b>이 있어요. 이 둘러보기도 거기서 다시 볼 수 있어요. 화면에서 밑줄 친 용어는 누르면 바로 설명이 나와요.</p>
+        <p className="small" id="tour-guide">오른쪽 위 <span className="tour-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d={ICONS.member} /></svg></span> 사람 아이콘을 누르고 <b>마이페이지</b>를 열면 <b>{guide}</b>와 <b>용어집</b>이 있어요. 이 둘러보기도 거기서 다시 볼 수 있어요. 화면에서 밑줄 친 용어는 누르면 바로 설명이 나와요.</p>
         <div className="row"><button className="btn" id="tour-done" onClick={onDone}>시작하기</button></div>
       </>}
     </div>
@@ -4324,7 +5458,16 @@ const ICONS = {
   trainers: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M17 7.5l1.2 2.3 2.5.4-1.8 1.8.4 2.5-2.3-1.2-2.3 1.2.4-2.5-1.8-1.8 2.5-.4z",
   stats: "M4 20V10M10 20V4M16 20v-7M22 20H2",
   nutrition: "M12 21c-4 0-7-3-7-7 0-3 2-6 7-7 5 1 7 4 7 7 0 4-3 7-7 7zM12 7c0-2 1-4 3-4",
+  staff: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M17 7.5l1.2 2.3 2.5.4-1.8 1.8.4 2.5-2.3-1.2-2.3 1.2.4-2.5-1.8-1.8 2.5-.4z",
   master: "M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6zM9 12l2 2 4-4",
+  mine: "M12 11.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.500a7.5 7.5 0 0 1 15 0",
+  find: "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.3 15.3L21 21",
+  chat: "M4 5h16v11H9l-5 4zM8 9.500h8M8 12.500h5",
+  inbox: "M4 5h16v11H9l-5 4zM8 9.500h8M8 12.500h5",
+  usage: "M12 3a9 9 0 1 0 9 9h-9zM16 3.5A9 9 0 0 1 20.500 8H16z",
+  search: "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.3 15.3L21 21",
+  addmember: "M10 11.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2.5 20.5a7.5 7.5 0 0 1 11.5-6.3M18 14v7M14.5 17.5h7",
+  refresh: "M20 12a8 8 0 1 1-2.4-5.7M20 3v4.5h-4.5",
   bell: "M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21h4",
 };
 // 일정 시각(Date)이 문자열로 바뀌지 않게 복사
@@ -4339,6 +5482,14 @@ function App() {
   const [smeta, setSmeta] = useState({ people: {}, master: false, extraEx: [] });
   const [notes, setNotes] = useState([]);
   const [bell, setBell] = useState(false);
+  const wide = useWide();
+  useEffect(() => { // 키보드 Esc로 옆 창 닫기 (.modal은 스스로 닫음)
+    const f = (e) => { if (e.key === "Escape" && BACK.length && document.querySelector(".sheet, #my-menu") && !document.querySelector(".modal-bg, .viewer")) BACK[BACK.length - 1](); };
+    window.addEventListener("keydown", f); return () => window.removeEventListener("keydown", f);
+  }, []);
+  const [menu, setMenu] = useState(""); // 상단에서 열린 메뉴: my(내 메뉴)
+  const [mq, setMq] = useState(""), [find, setFind] = useState(false); // 회원 찾기: 검색어, 휴대폰에서 검색줄이 열렸는지
+  useBack(() => setFind(false), find && !wide);
   const [toast, setToast] = useState("");
   useEffect(() => { // 숫자 범위·날짜(100–150, 2026-11-21)가 줄 끝에서 쪼개지지 않게
     const root = document.querySelector(".app"); if (!root) return;
@@ -4360,11 +5511,12 @@ function App() {
   const synced = useRef(null), dbRef = useRef(db), timer = useRef(null), flushing = useRef(false), again = useRef(false), meRef = useRef(null), lastLoad = useRef(0), notesRef = useRef(notes);
   dbRef.current = db; notesRef.current = notes;
 
+  const [recover, setRecover] = useState(MAIL_LINK === "recovery");
   const userId = session?.user?.id || null;
   const mode = !cfg || !sb || localOnly ? "local" : session === undefined ? "checking" : !session ? "auth" : !profile ? "loading" : "server";
   meRef.current = mode === "server" ? { sb, id: userId, role: profile.role } : null;
 
-  // 간편 로그인 결과: 로그인 실패는 로그인 화면에, 연결 결과는 계정 · 저장 창에 보여 줌
+  // 간편 로그인 결과: 로그인 실패는 로그인 화면에, 연결 결과는 마이페이지에 보여 줌
   const [authNote, setAuthNote] = useState(null), [loginNote, setLoginNote] = useState(null);
   const socialDone = (b, signedIn) => {
     if (!b) return;
@@ -4379,18 +5531,21 @@ function App() {
     }); } catch (e) { return; }
     return () => { Promise.resolve(hd).then((h) => h && h.remove && h.remove()).catch(() => {}); };
   }, [sb]);
+  const acctTour = !!(session?.user?.user_metadata || {}).tour; // 다른 기기에서 이미 닫은 둘러보기
+  const acctTheme = (session?.user?.user_metadata || {}).theme; // 계정에 저장한 화면 모드
+  useEffect(() => { if (userId && !localOnly && !themeSaving && acctTheme && acctTheme !== curTheme()) applyTheme(acctTheme); }, [userId, acctTheme, localOnly]);
   // 로그인 상태 구독
   useEffect(() => {
     if (!sb) { setSession(null); return; }
     let alive = true;
-    sb.auth.getSession().then(({ data }) => {
+    mailSession(sb).then(() => sb.auth.getSession()).then(({ data }) => {
       if (!alive) return;
       const b = social.back; social.back = null; // 웹: 간편 로그인 페이지에서 돌아온 결과
       if (b) socialDone(data.session || b.msg ? b : { ...b, ok: false, msg: socialMsg(b.key, "") }, !!data.session);
       setSession(data.session || null);
     }).catch(() => alive && setSession(null));
-    const { data } = sb.auth.onAuthStateChange((_e, s) => {
-      if (alive) setSession(s || null);
+    const { data } = sb.auth.onAuthStateChange((e, s) => {
+      if (alive) { if (e === "PASSWORD_RECOVERY") setRecover(true); setSession(s || null); }
       if (s && s.provider_refresh_token && social.key === "apple") { const t = s.provider_refresh_token; social.key = ""; setTimeout(() => appleCall(sb, { action: "save", refresh_token: t }), 0); }
     });
     return () => { alive = false; data?.subscription?.unsubscribe(); };
@@ -4478,7 +5633,7 @@ function App() {
   const update = (fn) => setDB((prev) => { const next = deepCopy(prev); fn(next); next.sample = false; return next; });
   setCatalog(db.exercises); setPeople(smeta.people);
   const d = useMemo(() => derive(db, db.activeId), [db]);
-  const [mview, setMview] = useState("list"); // 회원 탭: 목록 → 정보
+  const [mview, setMview] = useState("list"); // 회원 관리 탭: 목록 → 정보
   const role = mode === "server" ? profile.role : null;
   // 탭 이동 기록 (뒤로가기로 이전 탭·화면으로). 뒤로가기 중의 이동은 기록하지 않음
   const navHist = useRef([]), navNow = useRef(null), backing = useRef(false), lastBack = useRef(0);
@@ -4511,7 +5666,12 @@ function App() {
     }); } catch (e) { return; }
     return () => { Promise.resolve(hd).then((h) => h && h.remove && h.remove()).catch(() => {}); };
   }, []);
-  const [tour, setTour] = useState(false);
+  const [tour, setTour] = useState(false), [tourSeen, setTourSeen] = useState(null); // tourSeen: 방금 닫은 계정 (저장소만 바꾸면 화면이 다시 그려지지 않음)
+  const closeTour = () => {
+    setTour(false); if (!userId) return;
+    tourMark(userId); setTourSeen(userId);
+    if (!acctTour && sb) sb.auth.updateUser({ data: { tour: true } }).catch(() => {}); // 실패해도 이 기기에는 저장됨
+  };
   useEffect(() => { const f = () => setTour(true); window.addEventListener("crackgym-tour", f); return () => window.removeEventListener("crackgym-tour", f); }, []);
   // 안내서·용어집 창
   const [doc, setDoc] = useState(null);
@@ -4556,8 +5716,16 @@ function App() {
     });
     lsSet(UPLOADED_KEY, "1"); bump((n) => n + 1);
   };
-  const markRead = (kind, ref) => setNotes((L) => L.map((n) => (!kind || (n.kind === kind && n.ref === ref) ? { ...n, read: true } : n)));
-  const srv = mode === "server" ? { sb, user: session.user, profile, staff, reload, flush, markRead, ...smeta } : null;
+  // 알림 읽음: ids를 주면 그 알림만, 없으면 모두. 화면을 먼저 바꾸고, 저장이 안 되면 되돌림
+  const markRead = async (ids) => {
+    const before = notesRef.current, hit = before.filter((n) => !n.read && (!ids || ids.includes(n.id))).map((n) => n.id); if (!hit.length) return;
+    const put = (read) => setNotes((L) => L.map((n) => (hit.includes(n.id) ? { ...n, read } : n)));
+    put(true);
+    const { error } = await (ids ? sb.rpc("read_notes", { ids: hit }) : sb.rpc("read_notifications", { upto: before[0].id }));
+    if (error) { put(false); alertMsg("읽음으로 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요."); }
+  };
+  const noteSeen = (kind, ref) => setNotes((L) => L.map((n) => (n.kind === kind && n.ref === ref ? { ...n, read: true } : n))); // 채팅을 열면 서버가 읽음으로 바꾸므로 화면만 맞춤
+  const srv = mode === "server" ? { sb, user: session.user, profile, staff, reload, flush, markRead, noteSeen, ...smeta } : null;
   // 즐겨찾기 운동: 계정마다 (서버는 profiles.fav_exercises, 로컬은 이 기기)
   const favs = mode === "server" ? profile.fav_exercises || [] : favLocal;
   const setFavs = (ids) => {
@@ -4572,29 +5740,33 @@ function App() {
     if (favs.filter((x) => EX[x] && exCat(EX[x]) === exCat(e)).length >= FAV_MAX) return false;
     setFavs([...favs.filter((x) => EX[x]), e.id]); return true;
   };
-  const ctx = { db, setDB, update, srv, toast, sync, favs, toggleFav, openMember: (id) => { update((x) => { x.activeId = id; }); go("member"); }, openAdd: () => setAdding(true), staff: srv ? staff : [], openRefs: (ids) => setRefs({ ids }) };
+  const ctx = { mq, setMq, db, setDB, update, srv, toast, sync, favs, toggleFav, openMember: (id) => { update((x) => { x.activeId = id; }); go("member"); }, openAdd: () => setAdding(true), staff: srv ? staff : [], openRefs: (ids) => setRefs({ ids }) };
   const tabs = mode !== "server" ? TABS_LOCAL : role === "member" ? TABS_MEMBER : srv.master ? [...TABS_TRAINER, MASTER_TAB] : TABS_TRAINER;
-  const subOk = (k) => PARENT[k] && tabs.some(([t]) => t === PARENT[k]) && (k !== "trainers" || role === "member") && ((k !== "usage" && k !== "inbox") || (mode === "server" && role === "trainer"));
-  const cur = tabs.some(([k]) => k === tab) || subOk(tab) ? tab : "home";
-  const navOn = PARENT[cur] && subOk(cur) ? PARENT[cur] : cur;
+  const onNav = (k) => tabs.some(([t]) => t === k);
+  // 메뉴에 따로 있는 탭(회원의 운동·영양·분석)은 다른 탭 안에 넣지 않음
+  const subOk = (k) => PARENT[k] && !onNav(k) && onNav(PARENT[k]) && ((k !== "usage" && k !== "inbox") || (mode === "server" && role === "trainer"));
+  const cur = onNav(tab) || subOk(tab) ? tab : "home";
+  const navOn = subOk(cur) ? PARENT[cur] : cur;
   navNow.current = { tab: cur, mview, ana };
-  const subSeg = (parent) => <Seg value={cur} options={SUBTABS[parent === "member" && role !== "member" ? "memberT" : parent]} onChange={(k) => go(k, "list")} />;
+  useEffect(() => { setMq(""); setFind(false); }, [navOn]);
+  const subSeg = (parent) => parent === "member" && role === "member" ? null : <BigTabs value={cur} options={SUBTABS[parent !== "member" ? parent : srv ? "memberT" : "memberL"]} onChange={(k) => go(k, "list")} />;
   const unread = notes.filter((n) => !n.read).length;
   useBillingReturn(srv, alertMsg);
   const locked = !!srv && role === "trainer" && !srv.master && !subState(profile.sub_until).on;
-  const tourOn = !locked && (tour || (!!srv && !tourDone(userId)));
+  const tourOn = !locked && (tour || (!!srv && !acctTour && tourSeen !== userId && !tourDone(userId)));
   const quota = srv && role === "trainer" && !srv.master ? quotaOf(db, userId, profile.plan, false) : null;
   const openNote = (n) => {
-    setBell(false);
-    if (n.kind === "schedule" || n.kind === "decided" || n.kind === "request") { const s = n.ref && (db.schedules || []).find((x) => x.id === n.ref); tabCmd("crackgym-cal", s ? { date: dayOf(s.at), view: "day", open: { id: s.id } } : {}); go("schedule"); }
+    setBell(false); if (!n.read) markRead([n.id]);
+    if (n.kind === "schedule" || n.kind === "decided" || n.kind === "request") { const s = n.ref && (db.schedules || []).find((x) => x.id === n.ref); tabCmd("crackgym-cal", s ? { date: dayOf(s.at), view: "day", open: { id: s.id } } : n.kind === "request" ? {} : { date: noteDay(n) || todayISO(), view: "day" }); go("schedule"); }
     else if (n.kind === "assignment" || n.kind === "submitted") { tabCmd("crackgym-assign", n.ref && (db.assignments || []).some((a) => a.id === n.ref) ? { open: n.ref } : {}); go("assign"); }
-    else if (n.kind === "subreq") go("master");
+    else if (n.kind === "subreq" || n.kind === "report") go("master");
     else if (n.kind === "chat") { if (role === "member") { tabCmd("crackgym-trainers", { chat: n.ref }); go("trainers"); } else { tabCmd("crackgym-inbox", { chat: n.ref }); go("inbox"); } }
     else if (n.kind === "consult") { tabCmd("crackgym-inbox", {}); go("inbox"); }
     else if (n.kind === "billing") setAcct(true);
     else if (n.kind === "link") { if (role === "member") go("trainers"); else if (n.ref && db.members.some((m) => m.id === n.ref)) ctx.openMember(n.ref); else go("member", "list"); }
   };
 
+  if (recover && sb && session) return <NewPassword sb={sb} email={session.user.email} onDone={() => { setRecover(false); lsSet(LOCAL_ONLY_KEY, null); setLocalOnly(false); }} onCancel={() => setRecover(false)} />;
   if (mode === "checking" || mode === "loading") return (
     <div className="app"><main className="main"><div className="stack authwrap">
       <Card title={sync.state === "error" ? "불러오지 못했습니다" : "불러오는 중…"}>
@@ -4619,63 +5791,79 @@ function App() {
     // 회원 기록이 없어도 열리는 탭
     if (srv) {
       if (cur === "schedule" || cur === "assign") return <div className="stack" id="sub-schedule">{subSeg("schedule")}{cur === "assign" ? <AssignTab /> : <ScheduleTab />}</div>;
-      if (cur === "trainers") return <div className="stack" id="sub-member">{subSeg("member")}<TrainersTab /></div>;
+      if (cur === "trainers") return <TrainersTab />;
+      if (cur === "staff") return <TrainerProfileForm preview />;
       if (cur === "usage") return <div className="stack" id="sub-member">{subSeg("member")}<UsageTab /></div>;
       if (cur === "inbox") return <div className="stack" id="sub-member">{subSeg("member")}<InboxTab /></div>;
       if (cur === "master") return <MasterTab />;
     }
     if (!d) {
       if (role === "member") return <div className="stack" id={cur === "member" ? "sub-member" : undefined}>{cur === "home" && <TodayCard go={go} />}{cur === "member" && subSeg("member")}<MemberStart /></div>;
-      if (srv && cur === "member") return <div className="stack" id="sub-member">{subSeg("member")}<Card title="회원이 없습니다" right={<button className="btn small" aria-label="회원 추가" onClick={() => setAdding(true)}>+ 회원 추가</button>}><p className="muted">+ 회원 추가 버튼으로 회원을 등록하세요. 등록하면 초대 코드가 생기고, 회원이 그 코드를 넣으면 앱에서 연결돼요.</p></Card></div>;
-      return <div className="stack">{srv && cur === "home" && <TodayCard go={go} />}<Card title="회원이 없습니다" right={<button className="btn small" aria-label="회원 추가" onClick={() => setAdding(true)}>+ 회원 추가</button>}><p className="muted">+ 회원 추가 버튼으로 회원을 등록하세요.{role === "trainer" ? " 등록하면 초대 코드가 생기고, 회원이 그 코드를 넣으면 앱에서 연결돼요." : ""}</p></Card></div>;
+      if (navOn === "member") return <div className="stack" id="sub-member">{subSeg("member")}<Card title="회원이 없습니다" right={<AddText aria-label="회원 추가" onClick={() => setAdding(true)} />}><p className="muted">{"‘추가+’를 눌러 회원을 등록하세요."}{srv ? " 등록하면 초대 코드가 생기고, 회원이 그 코드를 넣으면 앱에서 연결돼요." : ""}</p></Card></div>;
+      return <div className="stack">{srv && cur === "home" && <TodayCard go={go} />}<Card title="회원이 없습니다" right={<AddText aria-label="회원 추가" onClick={() => setAdding(true)} />}><p className="muted">{"‘추가+’를 눌러 회원을 등록하세요."}{role === "trainer" ? " 등록하면 초대 코드가 생기고, 회원이 그 코드를 넣으면 앱에서 연결돼요." : ""}</p></Card></div>;
     }
     const multi = role !== "member" || db.members.length > 1;
     const curBar = multi ? <div className="curbar" id="cur-member"><span><b>{d.m.name || "(이름 없음)"}</b> 회원 기록</span><button className="linkbtn small" onClick={() => go("member", "list")}>회원 바꾸기</button></div> : null;
+    const hasList = multi, inMember = navOn === "member" && role !== "member"; // 강사·관리자·이 기기: 회원 관리 탭 안
+    const pickMember = (id) => { const nm = db.members.find((m) => m.id === id)?.name || "회원"; update((x) => { x.activeId = id; }); alertMsg(`${nm} 회원을 선택했어요. ${inMember ? "운동·영양·분석도" : "다른 탭도"} 이 회원 기준으로 바뀌어요.`); };
+    // 넓은 화면: 왼쪽 회원 목록은 그대로 두고 오른쪽만 회원 정보·운동·영양·분석으로 바뀜
+    const holds = !!srv && role === "trainer"; // 회원 화면의 목록에만 수업 현황
+    const beside = (el, hold) => <div className="stack" id="sub-member">{role !== "member" && subSeg("member")}<div className="mdsplit">
+      <div className="mdlist"><MemberListView onPick={pickMember} hold={hold} /></div><div className="mdbody">{el}</div></div></div>;
+    const record = (el) => (!inMember ? <>{curBar}{el}</> : wide ? beside(el) : <div className="stack" id="sub-member">{subSeg("member")}{curBar}{el}</div>);
     switch (cur) {
       case "member": {
-        const hasList = role !== "member" || db.members.length > 1;
-        const segT = srv && role !== "member" ? subSeg("member") : null;
-        if (hasList && mview === "list") return <div className="stack" id="sub-member">{segT}<MemberListView onPick={(id) => { const nm = db.members.find((m) => m.id === id)?.name || "회원"; update((x) => { x.activeId = id; }); alertMsg(`${nm} 회원을 선택했어요. 다른 탭도 이 회원 기준으로 바뀌어요.`); }} onEdit={(id) => { update((x) => { x.activeId = id; }); go("member"); }} onAdd={role !== "member" ? () => setAdding(true) : null} /></div>;
-        const mt = <MemberTab key={d.m.id} d={d} onBack={hasList ? () => go("member", "list") : null} />;
-        return role === "member" || segT ? <div className="stack" id="sub-member">{subSeg("member")}{mt}</div> : mt;
+        if (hasList && wide) return beside(<MemberTab key={d.m.id} d={d} />, holds);
+        if (hasList && mview === "list") return <div className="stack" id="sub-member">{subSeg("member")}<MemberListView onPick={pickMember} onEdit={(id) => { update((x) => { x.activeId = id; }); go("member"); }} onAdd={role !== "member" ? () => setAdding(true) : null} hold={holds} /></div>;
+        return <div className="stack" id="sub-member">{subSeg("member")}<MemberTab key={d.m.id} d={d} onBack={hasList ? () => go("member", "list") : null} /></div>;
       }
-      case "workout": return <>{curBar}<WorkoutTab key={d.m.id} d={d} sub={sub} setSub={setSub} /></>;
-      case "nutrition": return <>{curBar}<NutritionTab d={d} go={go} /></>;
-      case "stats": return <div className="stack">{curBar}<Seg value={ana} options={ANA} onChange={setAna} />
-        {ana === "recovery" ? <RecoveryTab d={d} /> : <HeartTab key={d.m.id} d={d} go={go} />}</div>;
-      default: return <div className="stack">{srv && <TodayCard go={go} />}{srv && role === "trainer" && <RenewHomeCard go={go} />}<Home d={d} go={go} /></div>;
+      case "workout": return record(<WorkoutTab key={d.m.id} d={d} sub={sub} setSub={setSub} />);
+      case "nutrition": return record(<NutritionTab d={d} go={go} />);
+      case "stats": return record(<div className="stack"><Seg value={ana} options={ANA} onChange={setAna} />
+        {ana === "recovery" ? <RecoveryTab d={d} /> : <HeartTab key={d.m.id} d={d} go={go} />}</div>);
+      default: return <div className="stack">{srv && <div className="duo"><TodayCard go={go} />{role === "trainer" && <RenewHomeCard go={go} />}</div>}<Home d={d} go={go} /></div>;
     }
   };
+  const hasNav = !locked;
+  const canFind = hasNav && role !== "member"; // 강사·마스터·이 기기에서만 쓸 때
+  const listOn = canFind && !!d && (wide ? navOn === "member" && !["usage", "inbox"].includes(cur) : cur === "member" && mview === "list"); // 화면에 회원 목록이 있으면 그 목록을 거름
+  const findPick = (id) => { setMq(""); setFind(false); ctx.openMember(id); };
+  const openFind = () => { const el = listOn && document.getElementById("ml-q"); if (el) { el.scrollIntoView({ block: "center" }); el.focus(); } else setFind(!find); };
+  const addBtn = <button className="icon line" id="top-add" aria-label="회원 추가" title="회원 추가" onClick={() => { setFind(false); setAdding(true); }}><Ic k="addmember" /></button>;
   const dot = mode === "local" ? "" : sync.state === "error" ? " bad" : sync.state === "saving" || sync.state === "loading" ? " busy" : " ok";
   return (
     <Store.Provider value={ctx}>
-      <div className="app">
+      <div className={"app" + (hasNav ? " shell" : "")}>
         <header className="top">
+          {hasNav && <b className="ptitle">{(tabs.find(([k]) => k === navOn) || [])[1]}</b>}
           <div className="brand"><img src={window.CRACKGYM_MARK} alt="" className="mark" /><div className="wm"><b>Crack</b><small>GYM</small></div></div>
           <div className="row nowrap">
+            {canFind && (wide ? <><MemberFind q={mq} setQ={setMq} filter={listOn} onPick={findPick} />{addBtn}</> : <button className="icon line" id="top-find" aria-label="회원 찾기" aria-expanded={find} onClick={openFind}><Ic k="search" /></button>)}
             {srv && <button className="icon bell" id="bell" aria-label={unread ? `알림 ${unread}개` : "알림"} onClick={() => setBell(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS.bell} /></svg>{unread > 0 && <i className="badge">{unread > 9 ? "9+" : unread}</i>}</button>}
-            <button className={"icon acct" + dot} aria-label="계정과 저장 상태" onClick={() => setAcct(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS.member} /></svg></button>
+            <button className="whobtn" id="my-btn" aria-label={"내 메뉴" + (srv ? " · " + myName(srv) : "")} aria-haspopup="menu" aria-expanded={menu === "my"} onClick={() => setMenu(menu === "my" ? "" : "my")}><span className={"icon acct" + dot}><Ic k="member" /></span>{srv && <span className="whoname"><b>{myName(srv)}</b> {roleLabel(srv)}</span>}<i aria-hidden="true">▾</i></button>
           </div>
+          {menu === "my" && <MyMenu srv={srv} onClose={() => setMenu("")} onMy={() => setAcct(true)} onLogout={logout} onLogin={cfg ? goLogin : null} />}
         </header>
+        {find && !wide && canFind && !listOn && <div className="addbar findbar"><MemberFind q={mq} setQ={setMq} onPick={findPick} onClose={() => setFind(false)} autoFocus />{addBtn}<button className="btn ghost small" onClick={() => { setMq(""); setFind(false); }}>닫기</button></div>}
         {adding && role !== "member" && !locked && <div className="addbar"><input id="new-name" placeholder="새 회원 이름" autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addMember()} /><button className="btn" onClick={addMember}>추가</button><button className="btn ghost small" onClick={() => { setAdding(false); setNewName(""); }}>취소</button></div>}
         {mode === "local" && <div className="notice">지금은 이 기기에만 저장됩니다. 일정·과제·강사 연결은 <button className="linkbtn" onClick={() => (cfg ? goLogin() : setAcct(true))}>{cfg ? "로그인" : "서버 연결"}</button>하면 쓸 수 있어요.{db.sample && <> 아래는 예시 회원 2명의 샘플입니다. <button className="linkbtn" onClick={() => setDB({ sample: false, activeId: null, members: [], measurements: [], sessions: [], exercises: db.exercises || DEFAULT_EXERCISES })}>모두 비우기</button></>}</div>}
         {mode === "server" && sync.state === "error" && <div className="notice bad">{sync.msg} <button className="linkbtn" onClick={flush}>다시 저장</button></div>}
         {toast && <div className="toast" role="status">{toast}</div>}
         {srv && billingOn() && !STORE_APP && !locked && profile.billing && profile.billing.fail_count > 0 && <div className="notice bad" id="bill-fail">구독 결제가 안 됐어요. {subState(profile.sub_until).on ? `${mdDot(profile.sub_until)}까지 카드를 바꾸지 않으면 강사 기능이 잠겨요.` : ""} <button className="linkbtn" onClick={() => setAcct(true)}>카드 바꾸기</button></div>}
         <main className="main">{body()}
-          <p className="foot">이 앱의 수치는 공인 공식에 따른 추정치이며 의료적 진단을 대신하지 않습니다. <button className="linkbtn" id="foot-refs" onClick={() => setRefs({ ids: null })}>{srv && srv.master ? "근거·데이터 구조 보기" : "근거 문헌 보기"}</button>{mode === "local" && <> <button className="linkbtn" onClick={() => { setDB(sampleDB()); }}>샘플 데이터 다시 불러오기</button></>}</p>
-          <p className="foot" id="foot-legal"><LegalLinks keys={STORE_APP ? ["terms", "privacy"] : null} /></p>
-          <BizInfo />
+          {(cur === "home" || RECORD_TABS.some(([k]) => k === cur) || locked) && <p className="foot">이 앱의 수치는 공인 공식에 따른 추정치이며 의료적 진단을 대신하지 않습니다. <button className="linkbtn" id="foot-refs" onClick={() => setRefs({ ids: null })}>{srv && srv.master ? "근거·데이터 구조 보기" : "근거 문헌 보기"}</button>{mode === "local" && <> <button className="linkbtn" onClick={() => { setDB(sampleDB()); }}>샘플 데이터 다시 불러오기</button></>}</p>}
+          {(cur === "home" || locked) && <><p className="foot" id="foot-legal"><LegalLinks keys={STORE_APP ? ["terms", "privacy"] : null} /></p>
+          <BizInfo /></>}
         </main>
-        {!locked && <nav className={"nav n" + tabs.length} style={{ gridTemplateColumns: `repeat(${tabs.length},1fr)` }}>
+        {hasNav && <nav className={"nav n" + tabs.length} style={{ gridTemplateColumns: `repeat(${tabs.length},1fr)` }}>
           {tabs.map(([k, l]) => <button key={k} data-tab={k} className={navOn === k ? "on" : ""} onClick={() => go(k, "list")} aria-current={navOn === k ? "page" : undefined}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[k]} /></svg><span>{l}</span></button>)}
         </nav>}
         {refs && <Sheet ids={refs.ids} onClose={() => setRefs(null)} />}
-        {tourOn && <Tour role={role} go={go} onDone={() => { if (userId) tourMark(userId); setTour(false); }} />}
+        {tourOn && <Tour role={role} go={go} onDone={closeTour} />}
         {doc && <DocViewer path={doc} onClose={() => setDoc(null)} />}
         {bell && srv && <NotifySheet notes={notes} onClose={() => setBell(false)} onGo={openNote} />}
-        {acct && <AccountSheet onClose={() => { setAcct(false); setLoginNote(null); }} loginNote={loginNote} cfg={cfg} saveCfg={saveCfg} srv={srv} sync={sync} flush={flush} local={mode === "local"} goLogin={goLogin} logout={logout} deleted={deleted} localData={localData} importLocal={importLocal} />}
+        {acct && <AccountSheet onClose={() => { setAcct(false); setLoginNote(null); }} loginNote={loginNote} cfg={cfg} saveCfg={saveCfg} srv={srv} sync={sync} flush={flush} local={mode === "local"} goLogin={goLogin} deleted={deleted} localData={localData} importLocal={importLocal} />}
       </div>
     </Store.Provider>
   );

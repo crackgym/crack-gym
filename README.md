@@ -17,7 +17,7 @@
    ```
 4. **Project Settings → API**에서 *Project URL*과 *anon public* 키를 복사합니다.
    - 앱에 넣는 키는 **anon public 키만**. `service_role` / `sb_secret_` 키는 앱·채팅·저장소 어디에도 넣지 않습니다.
-5. `app/app.jsx`의 `SUPABASE_URL`, `SUPABASE_ANON_KEY`에 넣고 빌드하거나, 비워 둔 채 앱의 **사람 아이콘 → 서버 설정**에서 넣습니다.
+5. `app/app.jsx`의 `SUPABASE_URL`, `SUPABASE_ANON_KEY`에 넣고 빌드하거나, 비워 둔 채 앱의 **사람 아이콘 → 마이페이지 → 서버 설정**에서 넣습니다.
 6. (선택) Authentication → URL Configuration의 Site URL을 GitHub Pages 주소로 바꾸면 인증 메일 링크가 앱으로 돌아옵니다.
 
 ## 2. 빌드 · 공개
@@ -36,7 +36,15 @@ GitHub 저장소 Settings → Pages → *Deploy from a branch* → `main` / `/do
 ```bash
 TZ=Asia/Seoul node tests/e2e-fit.js /tmp/fitshots
 ```
-강사·회원·두 번째 강사·마스터 계정으로 연결, 수업 개설, 일정(일간·주간·월간·일괄), 요청 승인, 노쇼, 세션 복구, 과제 도장, 알림, 구독, 서버 권한(RLS), 440px·320px 화면 넘침까지 확인합니다 (147개).
+강사·회원·두 번째 강사·마스터 계정으로 연결, 수업 개설, 일정(일간·주간·월간·일괄), 요청 승인, 노쇼, 세션 복구, 과제 도장, 알림, 구독, 서버 권한(RLS), 440px·320px 화면 넘침, 초대 코드로 기록 합치기(개설한 수업 유지)까지 확인합니다 (282개).
+```bash
+TZ=Asia/Seoul node tests/e2e-ui.js /tmp/uishots
+```
+일정(수업·보강·과제 탭, 날짜 고르기, 달력 설정, 끌어서 시간 변경·복사), 회원 목록 수업 현황, 강사 탭, PC 배치, 파스텔 모드(계정 저장, 화면마다 글자 대비 4.5 이상)를 확인합니다 (27개).
+```bash
+TZ=Asia/Seoul node tests/e2e-match.js /tmp/matchshots
+```
+템트(TEMPT PT)와 똑같이 맞춘 기본 화면(큰 탭, 한 줄 회원 목록, 추가+, 접는 카드, 상단 메뉴, 알림 창, 안내글 X)을 확인합니다 (49개). 다른 시험에서는 `tests/unfold.js`가 접힌 카드를 바로 펼칩니다.
 ```bash
 TZ=Asia/Seoul node tests/e2e-billing.js /tmp/billshots
 ```
@@ -45,7 +53,17 @@ TZ=Asia/Seoul node tests/e2e-billing.js /tmp/billshots
 ```bash
 TZ=Asia/Seoul node tests/e2e-social.js /tmp/socialshots
 ```
-가짜 로그인 서버로 간편 로그인 버튼·첫 로그인·계정 연결과 해제·앱 복귀·아이폰 애플 로그인·비밀번호 만들기·서버 함수를 확인합니다 (62개). 여러 테스트를 동시에 돌릴 때는 `E2E_DB=<DB 이름>`으로 DB를 나눕니다.
+가짜 로그인 서버로 간편 로그인 버튼·첫 로그인·계정 연결과 해제·앱 복귀·아이폰 애플 로그인·비밀번호 만들기·메일 링크·서버 함수를 확인합니다 (69개). 여러 테스트를 동시에 돌릴 때는 `E2E_DB=<DB 이름>`으로 DB를 나눕니다.
+
+```bash
+TZ=Asia/Seoul node tests/e2e-safety.js /tmp/safeshots
+```
+채팅·강사 프로필·상담 요청서의 신고와 차단, 부적절한 말 막기, 마스터의 이용 제한을 확인합니다 (30개, 애플 심사 1.2).
+
+```bash
+TZ=Asia/Seoul node tests/e2e-login.js /tmp/loginshots
+```
+이미 있는 이메일로 가입, 비밀번호 재설정, 만료된 메일 링크를 확인합니다 (13개).
 
 ## 4. 강사 구독 결제 켜기 (토스페이먼츠 자동결제)
 
@@ -90,8 +108,11 @@ TZ=Asia/Seoul node tests/e2e-social.js /tmp/socialshots
 
 - 권한은 화면과 서버(RLS) 둘 다에서 막습니다. 역할: 마스터 / 강사 / 회원.
 - 강사는 가입은 자유지만 구독(sub_until) 전에는 잠금 화면 + 서버에서 회원 등록·수업·일정·과제 불가. 구독 신청은 마스터에게 알림, 마스터가 +1개월로 엶.
-- 강사 구독 등급: 베이직 월 9,000원·15명 / 스탠다드 15,000원·30명 / 프로 23,800원·무제한. 회원은 무료. 인원 한도는 서버 트리거(members_limit)로도 막음. 등급·만료일은 결제 서버 함수(billing_*) 또는 마스터(set_subscription)만 바꿈.
+- 강사 구독 등급: 베이직 월 4,500원·15명 / 스탠다드 7,500원·30명 / 프로 11,900원·무제한. 회원은 무료. 인원 한도는 서버 트리거(members_limit)로도 막음. 등급·만료일은 결제 서버 함수(billing_*) 또는 마스터(set_subscription)만 바꿈.
 - 세션 소진·남은 세션·과제 도장은 저장하지 않고 일정에서 계산합니다 (삭제·취소하면 자동 복구).
 - "선생님"이 아니라 "강사".
 - 아이폰 17 Pro Max(440×956) 기준, 320px에서도 글자 넘침·쪼개짐 없음.
 - 회원 실명단·전화번호는 저장소에 올리지 않습니다. 안내서 화면은 예시 데이터만.
+- 기본 화면과 UI는 템트(tempt-fit/tempt-fit.github.io)와 똑같이 맞춥니다. 기능은 각 앱의 역할대로 다릅니다.
+- 화면 모드는 다크·골드(기본)와 파스텔 두 가지. 색은 `app/crackgym.html` 머리의 CSS 변수로만 쓰고 값을 직접 적지 않습니다. 새 화면은 두 모드 모두에서 봅니다.
+- 폭 1024px부터는 PC 배치(왼쪽 메뉴, 회원 목록과 기록 나란히)입니다.
