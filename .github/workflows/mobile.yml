@@ -45,6 +45,9 @@ jobs:
       - name: 실패 내용
         if: failure()
         run: python3 -c "import glob,re;[print(re.sub(r'(?m)^\s+at (?!com.crackgym).*\n','',open(f).read())[:9000]) for f in glob.glob('mobile/android/app/build/test-results/**/*Widget*.xml',recursive=True)]"
+      - name: 그림을 기록에 남기기
+        if: always()
+        run: cd mobile/android/app/build/widget-shots && echo PNGS-BEGIN && tar cz *.png | base64 -w 4000 && echo PNGS-END
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -63,6 +66,9 @@ jobs:
         run: |
           mkdir -p /tmp/ios-shots
           swiftc -swift-version 5 CrackWidgets/WidgetFeed.swift CrackWidgets/WidgetViews.swift CrackWidgetsPreview/main.swift -o /tmp/pv && /tmp/pv /tmp/ios-shots
+      - name: 그림을 기록에 남기기
+        if: always()
+        run: cd /tmp/ios-shots && echo PNGS-BEGIN && tar cz *.png | base64 -b 4000 && echo PNGS-END
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: check-ios, path: /tmp/ios-shots }
