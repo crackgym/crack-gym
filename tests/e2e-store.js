@@ -107,7 +107,7 @@ const deleteMe = async (p) => {
   const tid = (await q1("select id from profiles where display_name='삭제강사'"))[0].id;
   await q1("update profiles set sub_until = current_date + 30, plan = 'basic' where id=$1", [tid]);
   await q1("insert into members(id, name, trainer_id) values ('m-solo', '계정없는회원', $1), ('m-linked', '연결회원', $1), ('m-left', '나갈회원', $1)", [tid]);
-  await q1("insert into payments(trainer_id, order_id, kind, plan, amount, status) values ($1, 'ord-1', 'first', 'basic', 9000, 'done')", [tid]);
+  await q1("insert into payments(trainer_id, order_id, kind, plan, amount, status) values ($1, 'ord-1', 'first', 'basic', 4500, 'done')", [tid]);
   await q1("insert into subscriptions(trainer_id, auto_renew, paid_until) values ($1, true, current_date + 20)", [tid]);
   // 회원 A: 강사 기록과 연결 / 회원 B: 강사 없이 혼자 기록
   const A = await open(browser, "memberA");
@@ -154,7 +154,7 @@ const deleteMe = async (p) => {
   ok((await count("members where id='m-linked'")) === 1 && (await count("measurements where id='ms-lk'")) === 1, "강사 삭제: 회원 본인 계정이 있는 기록은 회원에게 남음");
   ok((await count(`notifications where user_id='${aid}' and kind='unlink'`)) === 1, "강사 삭제 → 연결된 회원에게 알림");
   ok((await count(`subscriptions where trainer_id='${tid}'`)) === 0, "강사 삭제: 구독(자동 결제) 멈춤");
-  ok((await count(`payments_archive where trainer_id='${tid}' and order_id='ord-1' and amount=9000`)) === 1, "강사 삭제: 결제 기록은 5년 보관용으로 따로 남김");
+  ok((await count(`payments_archive where trainer_id='${tid}' and order_id='ord-1' and amount=4500`)) === 1, "강사 삭제: 결제 기록은 5년 보관용으로 따로 남김");
   // 마스터는 못 지움 · 로그인 안 하면 못 부름
   await q1("insert into auth.users(id, email) values ('00000000-0000-0000-0000-00000000aaaa', 'boss@test.kr')");
   await q1("update profiles set is_master = true, role = 'trainer' where id='00000000-0000-0000-0000-00000000aaaa'");

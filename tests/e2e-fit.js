@@ -118,7 +118,7 @@ async function overflowCheck(p, tag) {
   await overflowCheck(T, "440px 강사 잠금 화면"); await shot(T, "t-lock");
   ok((await T.$$("#plan-pick .plan")).length === 3, "잠금 화면: 등급 3개 (5명·10명·무제한)");
   await T.click('#plan-pick [data-plan="basic"]');
-  ok((await T.textContent("#lock-sub")).includes("베이직 · 월 9,000원"), "등급 고르면 신청 버튼에 요금");
+  ok((await T.textContent("#lock-sub")).includes("베이직 · 월 4,500원"), "등급 고르면 신청 버튼에 요금");
   await T.click("#lock-sub"); await T.waitForSelector("#lock-msg");
   ok((await T.textContent("#lock-msg")).includes("구독 신청을 보냈어요"), "구독 신청하기 버튼");
   await T.click("#lock-check"); await wait(500);
