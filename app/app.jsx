@@ -1139,12 +1139,216 @@ const authStore = {
   setItem: (k, v) => { try { const on = rememberOn(); (on ? localStorage : sessionStorage).setItem(k, v); (on ? sessionStorage : localStorage).removeItem(k); } catch (e) {} },
   removeItem: (k) => { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch (e) {} },
 };
+/* ── 간편 로그인 (카카오·네이버·구글·애플) ──
+   SOCIAL_LOGINS에 넣은 것만 버튼이 보임. 비어 있으면 이메일 로그인만 (켜는 순서: README 5번).
+   웹은 로그인 페이지로 갔다가 돌아오고, 스토어 앱은 휴대폰의 안전한 브라우저 창을 열었다가 APP_LOGIN_URL로 돌아옴. 아이폰 앱의 애플 로그인만 아이폰 기본 창(AppleSignIn 플러그인) */
+const SOCIAL_LOGINS = []; // 공개할 때: ["kakao", "naver", "google", "apple"]
+const SOCIAL = { kakao: { id: "kakao", name: "카카오" }, naver: { id: "custom:naver", name: "네이버" }, google: { id: "google", name: "Google" }, apple: { id: "apple", name: "Apple" } };
+const APP_LOGIN_URL = "com.crackgym.app://login";
+const OAUTH_KEY = KEY + ".oauth";
+const IOS_APP = STORE_APP && !!window.Capacitor.getPlatform && window.Capacitor.getPlatform() === "ios";
+const socialOn = () => {
+  const c = serverCfg(), L = ((c && Array.isArray(c.social) && c.social) || SOCIAL_LOGINS).filter((k) => SOCIAL[k]);
+  const rest = L.filter((k) => k !== "apple");
+  return IOS_APP && L.includes("apple") ? ["apple", ...rest] : rest; // 애플은 아이폰 앱에만(심사 규정 4.8), 웹·안드로이드에는 안 보임
+};
+const socialKeyOf = (id) => Object.keys(SOCIAL).find((k) => SOCIAL[k].id === id || k === id);
+const appPlugin = (name) => (STORE_APP && window.Capacitor.registerPlugin ? (appPlugin[name] = appPlugin[name] || window.Capacitor.registerPlugin(name)) : null);
+const social = { back: null, name: "", key: "" }; // back: 로그인 페이지에서 돌아온 결과 { key, link, ok, msg }, name: 애플이 처음 한 번만 주는 이름, key: 방금 로그인한 서비스
+function socialMsg(key, text) {
+  const nm = SOCIAL[key] ? SOCIAL[key].name : "간편";
+  if (/access_denied|cancel/i.test(text)) return `${nm} 로그인을 취소했어요.`;
+  if (/identity_already_exists|already linked/i.test(text)) return `이 ${nm} 로그인은 이미 다른 Crack GYM 계정에 쓰고 있어요. 그 계정으로 로그인해 연결을 해제하거나 계정을 삭제한 뒤 다시 연결해 주세요.`;
+  if (/email/i.test(text)) return `${nm}에서 이메일을 받지 못했어요. 이메일 제공에 동의하고 다시 시도해 주세요.`;
+  return `${nm} 로그인을 마치지 못했어요. 잠시 뒤 다시 시도해 주세요.`;
+}
+// 돌아온 주소에서 결과 읽기. 이 기기에서 시작한 로그인이 아니면 null
+function socialRead(href) {
+  let w = null; try { w = JSON.parse(lsGet(OAUTH_KEY) || "null"); } catch (e) {}
+  lsSet(OAUTH_KEY, null);
+  if (!w || !SOCIAL[w.key]) return null;
+  const u = new URL(href), h = new URLSearchParams(u.hash.slice(1)), get = (k) => u.searchParams.get(k) || h.get(k) || "";
+  if (get("error") || get("error_code")) return { ...w, ok: false, msg: socialMsg(w.key, [get("error"), get("error_code"), get("error_description")].join(" ")) };
+  return get("code") ? { ...w, ok: true, code: get("code") } : null;
+}
+if (typeof window !== "undefined" && !STORE_APP) try {
+  social.back = socialRead(window.location.href);
+  if (social.back) social.key = social.back.key;
+  if (social.back && !social.back.ok) window.history.replaceState(null, "", window.location.pathname);
+} catch (e) {}
+async function socialStart(sb, key, link) {
+  if (key === "apple" && !link && IOS_APP) { await appleNative(sb); return; }
+  const arg = { provider: SOCIAL[key].id, options: { redirectTo: STORE_APP ? APP_LOGIN_URL : window.location.origin + window.location.pathname, skipBrowserRedirect: true, ...(key === "google" ? { queryParams: { prompt: "select_account" } } : {}) } };
+  const { data, error } = link ? await sb.auth.linkIdentity(arg) : await sb.auth.signInWithOAuth(arg);
+  if (error) throw error;
+  lsSet(OAUTH_KEY, JSON.stringify({ key, link: !!link }));
+  if (STORE_APP) await appPlugin("Browser").open({ url: data.url }); else window.location.assign(data.url);
+}
+async function appleNative(sb) {
+  let r; try { r = await appPlugin("AppleSignIn").authorize(); } catch (e) { throw new Error(socialMsg("apple", String((e && (e.code || e.message)) || ""))); }
+  social.name = r.name || ""; social.key = "";
+  const { error } = await sb.auth.signInWithIdToken({ provider: "apple", token: r.identityToken, nonce: r.nonce });
+  if (error) throw error;
+  appleCall(sb, { action: "save", code: r.authorizationCode });
+}
+// 스토어 앱: 브라우저 창에서 앱으로 돌아왔을 때
+async function socialReturn(sb, url) {
+  if (!String(url || "").startsWith(APP_LOGIN_URL)) return null;
+  const b = socialRead(url);
+  try { await appPlugin("Browser").close(); } catch (e) {}
+  if (!b || !b.ok) return b;
+  social.key = b.key;
+  const { error } = await sb.auth.exchangeCodeForSession(b.code);
+  return error ? { ...b, ok: false, msg: socialMsg(b.key, "") } : b;
+}
+// 애플 연결 보관·해제 (Edge Function apple). 실패해도 로그인·삭제는 계속
+async function appleCall(sb, body) { try { const { data, error } = await sb.functions.invoke("apple", { body }); return error ? null : data; } catch (e) { return null; } }
+const usesApple = (user) => (((user && user.app_metadata) || {}).providers || []).includes("apple");
+const loginLabel = (user) => user.email || ((((user.app_metadata || {}).providers || []).map(socialKeyOf).filter(Boolean).map((k) => SOCIAL[k].name + " 로그인"))[0] || "간편 로그인");
+const SOCIAL_ICON = {
+  kakao: <path fill="#000" d="M12 3C6.5 3 2 6.5 2 10.8c0 2.8 1.9 5.2 4.7 6.6l-1 3.6c-.1.4.3.6.6.4l4.2-2.8c.5.1 1 .1 1.5.1 5.5 0 10-3.5 10-7.9S17.5 3 12 3z" />,
+  naver: <path fill="#fff" transform="translate(4 4) scale(.667)" d="M16.273 12.845 7.376 0H0v24h7.726V11.156L16.624 24H24V0h-7.727v12.845Z" />,
+  google: <g transform="scale(.5)"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" /><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" /><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" /><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" /></g>,
+  apple: <path fill="#000" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701" />,
+};
+const SocialIcon = ({ k, size = 20 }) => <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">{SOCIAL_ICON[k]}</svg>;
+function SocialButtons({ sb, onMsg, remember }) {
+  const [busy, setBusy] = useState("");
+  const list = socialOn();
+  useEffect(() => { // 로그인 페이지에서 그냥 돌아오거나 창을 닫으면 버튼을 다시 켬
+    const f = () => setBusy(""); window.addEventListener("pageshow", f);
+    const B = appPlugin("Browser"); let hd; try { hd = B && B.addListener && B.addListener("browserFinished", f); } catch (e) {}
+    return () => { window.removeEventListener("pageshow", f); Promise.resolve(hd).then((h) => h && h.remove && h.remove()).catch(() => {}); };
+  }, []);
+  if (!list.length) return null;
+  const go = async (k) => {
+    setBusy(k); onMsg(null); setRemember(remember);
+    try { await socialStart(sb, k); if (k === "apple" && IOS_APP) setBusy(""); } catch (e) { setBusy(""); onMsg({ err: true, t: errMsg(e) }); }
+  };
+  return (
+    <div className="social" id="a-social">
+      {list.map((k) => <button key={k} type="button" className={"sbtn " + k} data-social={k} disabled={!!busy} onClick={() => go(k)}><SocialIcon k={k} /><span>{busy === k ? "잠시만요…" : `${SOCIAL[k].name}로 계속하기`}</span></button>)}
+      <p className="small muted center">이미 이메일로 가입했다면 이메일로 로그인한 뒤 마이페이지에서 연결하세요.</p>
+      <div className="ordiv"><span>또는 이메일로</span></div>
+    </div>
+  );
+}
+/* 간편 로그인으로 처음 들어온 사람: 회원·강사와 이름을 한 번만 정함 (서버 finish_signup) */
+function FinishSignup({ sb, user, profile, onDone, onLogout, onRemoved }) {
+  const [role, setRole] = useState(""), [name, setName] = useState(profile.display_name || social.name || "");
+  const [busy, setBusy] = useState(false), [msg, setMsg] = useState(""), [old, setOld] = useState(false);
+  const save = async (e) => {
+    e.preventDefault(); setMsg("");
+    if (!role) { setMsg("회원인지 강사인지 골라 주세요."); return; }
+    if (!name.trim()) { setMsg("이름을 입력하세요."); return; }
+    setBusy(true);
+    const { error } = await sb.rpc("finish_signup", { r: role, nm: name.trim() });
+    if (error && !/already_setup/.test(error.message || "")) { setMsg(errMsg(error)); setBusy(false); return; }
+    await onDone(); setBusy(false);
+  };
+  // 이미 이메일 계정이 있는 사람: 방금 생긴 빈 계정을 지우고 이메일로 로그인하게
+  const drop = async () => {
+    setBusy(true); setMsg("");
+    if (usesApple(user)) await appleCall(sb, { action: "revoke" });
+    const { error } = await sb.rpc("delete_my_account");
+    if (error) { setMsg(errMsg(error)); setBusy(false); return; }
+    onRemoved();
+  };
+  return (
+    <div className="app">
+      <header className="top"><div className="brand"><img src={window.CRACKGYM_MARK} alt="" className="mark" /><div className="wm"><b>Crack</b><small>GYM</small></div></div></header>
+      <main className="main"><div className="stack authwrap">
+        <Card title="처음 오셨네요">
+          <form className="form" onSubmit={save} noValidate id="finish">
+            <Field label="나는"><Seg value={role} options={[["member", "회원"], ["trainer", "강사"]]} onChange={setRole} small /></Field>
+            <p className="small muted" id="fin-hint">{role === "member" ? "다음 화면에서 강사에게 받은 초대 코드를 넣으면 연결돼요. 코드가 없어도 혼자 기록할 수 있어요." : role === "trainer" ? "회원을 등록하고 초대 코드를 보내 연결해요." : "한 번 정하면 바꿀 수 없어요."}</p>
+            <Field label="이름"><input id="fin-name" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} autoComplete="name" /></Field>
+            {msg && <p className="small errtxt" id="fin-msg" role="status">{msg}</p>}
+            <button className="btn" type="submit" id="fin-go" disabled={busy}>{busy ? "잠시만요…" : "시작하기"}</button>
+            <p className="small muted center">시작하면 <LegalLinks keys={["terms", "privacy"]} />에 동의하게 돼요. 욕설, 괴롭힘, 성적인 내용은 허용하지 않으며, 신고가 확인되면 이용이 제한돼요.</p>
+          </form>
+        </Card>
+        <Card title="이미 이메일로 가입했나요?">
+          {!old ? <><p className="small muted">새로 시작하지 않고 쓰던 계정에 이 로그인을 연결할 수 있어요.</p><button className="btn ghost small" id="fin-old" onClick={() => setOld(true)}>쓰던 계정에 연결하기</button></> :
+          <><p className="small">방금 만들어진 빈 계정을 지우고 로그인 화면으로 가요. 이메일로 로그인한 뒤 마이페이지의 로그인 방법에서 연결하세요.</p>
+            <div className="row wrap"><button className="btn small" id="fin-old-ok" disabled={busy} onClick={drop}>이메일로 로그인하기</button><button className="btn ghost small" disabled={busy} onClick={() => setOld(false)}>취소</button></div></>}
+        </Card>
+        <div className="row center"><button className="linkbtn" onClick={onLogout}>로그아웃</button></div>
+      </div></main>
+    </div>
+  );
+}
+/* 간편 로그인으로 가입한 사람이 이메일·비밀번호로도 로그인할 수 있게.
+   이메일이 없는 계정(네이버)은 이메일도 넣고, 메일의 링크를 눌러야 그 이메일로 로그인됨. 비밀번호를 만들었는지는 user_metadata.pw로 표시(화면 안내용) */
+function PasswordForm({ sb, user, onDone, onCancel }) {
+  const [email, setEmail] = useState(user.new_email || ""), [pw, setPw] = useState(""), [pw2, setPw2] = useState("");
+  const [busy, setBusy] = useState(false), [err, setErr] = useState("");
+  const save = async (e) => {
+    e.preventDefault(); setErr("");
+    const m = email.replace(/\s+/g, "");
+    if (!user.email && !/^[^@]+@[^@]+\.[^@]+$/.test(m)) { setErr("이메일 주소를 정확히 입력하세요. 예: name@gmail.com"); return; }
+    if (pw.length < 6) { setErr("비밀번호는 6자 이상으로 입력하세요."); return; }
+    if (pw !== pw2) { setErr("두 비밀번호가 서로 달라요."); return; }
+    setBusy(true);
+    const { data, error } = await sb.auth.updateUser({ password: pw, data: { pw: true }, ...(user.email ? {} : { email: m }) });
+    setBusy(false);
+    if (error) { setErr(/already.*registered/i.test(error.message || "") ? "이 이메일은 다른 Crack GYM 계정에서 쓰고 있어요. 다른 이메일을 넣어 주세요." : errMsg(error)); return; }
+    onDone(data.user, user.email ? "비밀번호를 저장했어요. 이제 이메일과 비밀번호로도 로그인할 수 있어요." : `${m}로 보낸 메일의 링크를 누르면 이메일로도 로그인할 수 있어요. 메일이 안 보이면 스팸함도 확인해 주세요.`);
+  };
+  return (
+    <form className="form" onSubmit={save} noValidate id="pw-form">
+      {user.email ? <p className="small muted">로그인할 이메일: {user.email}</p> : <Field label="이메일"><input id="pw-email" type="email" inputMode="email" autoCapitalize="off" autoCorrect="off" spellCheck="false" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" /></Field>}
+      <Field label="새 비밀번호" hint="6자 이상"><input id="pw-new" type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" /></Field>
+      <Field label="한 번 더 입력"><input id="pw-again" type="password" value={pw2} onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" /></Field>
+      {err && <p className="small errtxt" id="pw-msg" role="status">{err}</p>}
+      <div className="row"><button className="btn small" type="submit" id="pw-save" disabled={busy}>{busy ? "잠시만요…" : "저장"}</button><button className="btn ghost small" type="button" disabled={busy} onClick={onCancel}>취소</button></div>
+    </form>
+  );
+}
+/* 마이페이지: 로그인 방법 보기 · 연결 · 해제 (모든 계정 유형) */
+function LoginMethodsCard({ srv, note }) {
+  const [me, setMe] = useState(null), [pwOpen, setPwOpen] = useState(false), [busy, setBusy] = useState(""), [ask, setAsk] = useState(""), [msg, setMsg] = useState(note || null);
+  const on = socialOn(), { sb } = srv;
+  const load = async () => { const { data, error } = await sb.auth.getUser(); if (error) setMsg({ err: true, t: errMsg(error) }); else setMe(data.user); };
+  const ids = me && (me.identities || []);
+  useEffect(() => { if (on.length) load(); }, []);
+  useEffect(() => { if (note) { setMsg(note); setBusy(""); load(); } }, [note]);
+  useEffect(() => { const f = () => setBusy(""); window.addEventListener("pageshow", f); window.addEventListener("focus", f); return () => { window.removeEventListener("pageshow", f); window.removeEventListener("focus", f); }; }, []);
+  if (!on.length) return null;
+  const mail = (ids || []).find((x) => x.provider === "email"), of = (k) => (ids || []).find((x) => socialKeyOf(x.provider) === k);
+  const hasPw = !!(me && (me.user_metadata || {}).pw);
+  const list = on.includes("apple") || !of("apple") ? on : [...on, "apple"]; // 아이폰에서 연결한 애플은 웹·안드로이드에서도 보고 해제할 수 있음
+  const link = async (k) => { setBusy(k); setMsg(null); try { await srv.flush(); await socialStart(sb, k, true); } catch (e) { setBusy(""); setMsg({ err: true, t: /manual linking/i.test(e.message || "") ? "지금은 연결할 수 없어요. 잠시 뒤 다시 시도해 주세요." : errMsg(e) }); } };
+  const unlink = async (k) => {
+    setBusy(k); setMsg(null);
+    const { error } = await sb.auth.unlinkIdentity(of(k));
+    if (error) setMsg({ err: true, t: errMsg(error) });
+    else { if (k === "apple") await appleCall(sb, { action: "revoke" }); await load(); setMsg({ t: `${SOCIAL[k].name} 로그인 연결을 해제했어요.` }); }
+    setAsk(""); setBusy("");
+  };
+  return (
+    <Card title="로그인 방법">
+      <ul className="loginlist" id="acct-logins">
+        {me && (mail ? <li data-login="email"><span className="grow">이메일<small className="muted">{me.email}</small></span><span className="pill ok">사용 중</span></li> :
+          <li data-login="email"><span className="grow">이메일<small className="muted">{!hasPw ? "만들어 두면 이메일로도 로그인돼요" : me.email || `${me.new_email || "이메일"} · 메일 인증 기다리는 중`}</small></span>
+            {!pwOpen && <button className={"btn small" + (hasPw ? " ghost" : "")} id="pw-open" disabled={!!busy} onClick={() => { setMsg(null); setPwOpen(true); }}>{!hasPw ? "비밀번호 만들기" : me.email ? "비밀번호 바꾸기" : "메일 다시 받기"}</button>}</li>)}
+        {list.map((k) => <li key={k} data-login={k}><span className={"sico " + k}><SocialIcon k={k} size={16} /></span><span className="grow">{SOCIAL[k].name}</span>
+          {!ids ? <span className="muted small">확인 중…</span> : !of(k) ? <button className="btn small" disabled={!!busy} onClick={() => link(k)}>{busy === k ? "여는 중…" : "연결"}</button> :
+            ids.length < 2 ? <span className="pill ok">사용 중</span> : ask === k ? <><button className="btn danger small" disabled={!!busy} onClick={() => unlink(k)}>해제하기</button><button className="btn ghost small" disabled={!!busy} onClick={() => setAsk("")}>취소</button></> :
+            <button className="btn ghost small" disabled={!!busy} onClick={() => setAsk(k)}>연결 해제</button>}</li>)}
+      </ul>
+      {pwOpen && <PasswordForm sb={sb} user={me} onCancel={() => setPwOpen(false)} onDone={(u, t) => { setPwOpen(false); if (u) setMe(u); setMsg({ t }); }} />}
+      {msg && <p className={"small" + (msg.err ? " errtxt" : "")} id="acct-login-msg" role="status">{msg.t}</p>}
+      <p className="small muted">연결해 두면 어느 쪽으로 로그인해도 같은 계정이 열려요.</p>
+    </Card>
+  );
+}
 let sbCache = null;
 function getSB(cfg) {
   if (!cfg || !window.supabase) return null;
   if (!sbCache || sbCache.url !== cfg.url || sbCache.key !== cfg.key) {
     let client = null;
-    try { client = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: KEY + ".auth", storage: authStore } }); } catch (e) {}
+    try { client = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: KEY + ".auth", storage: authStore, ...(socialOn().length ? { flowType: "pkce" } : {}) } }); } catch (e) {}
     sbCache = { url: cfg.url, key: cfg.key, client };
   }
   return sbCache.client;
@@ -1155,13 +1359,14 @@ function errMsg(e) {
   if (/fetch|network|load failed/i.test(s)) return "서버에 연결할 수 없습니다. 인터넷 연결과 서버 주소를 확인하세요.";
   if (/does not exist|PGRST20[25]|schema cache/i.test(s) || (e && (e.code === "42P01" || e.code === "PGRST205"))) return "서버에 표가 아직 없습니다. 안내서대로 schema.sql을 SQL Editor에서 실행하세요.";
   if (/Invalid login credentials/i.test(s)) return "이메일 또는 비밀번호가 맞지 않습니다.";
-  if (/Email not confirmed/i.test(s)) return "메일 인증이 아직 안 됐습니다. 메일함의 인증 링크를 누른 뒤 다시 로그인하세요.";
+  if (/Email not confirmed/i.test(s)) return "메일 인증이 아직 안 됐습니다. 메일함이나 스팸함의 인증 링크를 누른 뒤 다시 로그인하세요.";
   if (/already registered|already been registered/i.test(s)) return USED_EMAIL;
   if (/rate limit|too many/i.test(s)) return "잠시 뒤에 다시 시도해 주세요. 짧은 시간에 요청이 너무 많았습니다.";
   if (/Email address .* is invalid|invalid format|validate email/i.test(s)) return "이 이메일 주소는 쓸 수 없습니다. 다른 주소로 가입해 주세요.";
   if (/Signups not allowed/i.test(s)) return "지금은 새 가입이 막혀 있습니다. 잠시 뒤 다시 시도하세요.";
   if (/different from the old password/i.test(s)) return "지금 쓰는 비밀번호와 달라야 해요.";
   if (/session.{0,12}missing|session_not_found/i.test(s)) return "링크의 기한이 지났어요. 재설정 메일을 다시 받아 주세요.";
+  if (/not authorized|Error sending/i.test(s)) return "인증 메일을 보내지 못했어요. 잠시 뒤 다시 시도해 주세요.";
   if (/Password should be/i.test(s)) return "비밀번호는 6자 이상이어야 합니다.";
   if (/master_only/.test(s)) return "마스터만 할 수 있는 작업이에요.";
   if (/not_billable/.test(s)) return "결제할 수 있는 강사 계정이 아니에요.";
@@ -1169,6 +1374,8 @@ function errMsg(e) {
   if (/not_paid/.test(s)) return "결제된 구독이 없어요. 먼저 구독해 주세요.";
   if (/use_upgrade|not_upgrade/.test(s)) return "높은 등급으로는 바로 올리기를 눌러 주세요.";
   if (/Database error saving new user/i.test(s)) return "가입 정보를 저장하지 못했어요. 잠시 뒤 다시 시도하세요.";
+  if (/name_required/.test(s)) return "이름을 입력하세요.";
+  if (/bad_role/.test(s)) return "회원인지 강사인지 골라 주세요.";
   if (/not_allowed/.test(s)) return "이 작업을 할 권한이 없어요.";
   if (/noshow_future/.test(s)) return "노쇼는 수업 시작 시간이 지난 뒤에 체크할 수 있어요.";
   if (/past_cancel/.test(s)) return "이미 지난 일정은 취소할 수 없어요. 지우려면 삭제를 누르세요.";
@@ -1203,7 +1410,7 @@ function errMsg(e) {
 // 앱 객체 ↔ DB 행
 const SERVER_ONLY = ["inviteCode", "linked", "trainerId", "trainerIds", "mine", "userId"];
 const ROLE_NAME = { trainer: "강사", member: "회원" };
-const myName = (srv) => srv.profile.display_name || srv.user.email;
+const myName = (srv) => srv.profile.display_name || loginLabel(srv.user);
 const roleLabel = (srv) => (srv.master ? "마스터 · 강사" : ROLE_NAME[srv.profile.role] || "회원");
 const BUCKET = "session-media";
 const memberRow = (m) => { const data = { ...m }; delete data.id; delete data.name; SERVER_ONLY.forEach((k) => delete data[k]); return { id: m.id, name: m.name || "", data }; };
@@ -1312,6 +1519,25 @@ const APP_URL = "https://crackgym.github.io/crack-gym/";
 const MAIL_LINK = (() => { const h = (typeof location !== "undefined" && location.hash) || ""; return /type=recovery/.test(h) ? "recovery" : /error_code=otp_expired|error=access_denied/.test(h) ? "expired" : ""; })();
 if (MAIL_LINK === "expired") { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} }
 
+/* 간편 로그인을 켜면 로그인 방식이 PKCE라, 메일 링크가 메일을 보낸 기기·브라우저에서만 열림.
+   가입·재설정 메일은 다른 기기나 앱 밖 브라우저에서도 열리게 예전 방식으로 보내고, 돌아온 로그인 값은 직접 넣음 */
+const pkceOn = () => socialOn().length > 0;
+let mailCache = null;
+function mailSB(sb) {
+  const c = serverCfg();
+  if (!pkceOn() || !c) return sb;
+  if (!mailCache || mailCache.url !== c.url || mailCache.key !== c.key) mailCache = { url: c.url, key: c.key, client: window.supabase.createClient(c.url, c.key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: KEY + ".mail" } }) };
+  return mailCache.client;
+}
+let MAIL_TOKENS = (() => {
+  if (typeof location === "undefined" || !pkceOn()) return null;
+  const h = new URLSearchParams(location.hash.slice(1)), access_token = h.get("access_token"), refresh_token = h.get("refresh_token");
+  if (!access_token || !refresh_token) return null;
+  try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+  return { access_token, refresh_token };
+})();
+async function mailSession(sb) { const t = MAIL_TOKENS; MAIL_TOKENS = null; if (t) { try { await sb.auth.setSession(t); } catch (e) {} } }
+
 /* 새 비밀번호 정하기 (재설정 메일의 링크로 들어왔을 때) */
 function NewPassword({ sb, email, onDone, onCancel }) {
   const [a, setA] = useState(""), [b, setB] = useState(""), [busy, setBusy] = useState(false), [err, setErr] = useState("");
@@ -1320,7 +1546,7 @@ function NewPassword({ sb, email, onDone, onCancel }) {
     if (a.length < 6) { setErr("비밀번호는 6자 이상으로 입력하세요."); return; }
     if (a !== b) { setErr("두 비밀번호가 서로 달라요."); return; }
     setBusy(true);
-    let error; try { ({ error } = await sb.auth.updateUser({ password: a })); } catch (x) { error = x; }
+    let error; try { ({ error } = await sb.auth.updateUser({ password: a, data: { pw: true } })); } catch (x) { error = x; }
     setBusy(false);
     if (error) setErr(errMsg(error)); else onDone();
   };
@@ -1342,10 +1568,11 @@ function NewPassword({ sb, email, onDone, onCancel }) {
 }
 
 /* 로그인 · 가입 화면 */
-function AuthScreen({ sb, onLocal, onSettings }) {
+function AuthScreen({ sb, note, onLocal, onSettings }) {
   const [tab, setTab] = useState("in");
   const [f, setF] = useState({ email: "", pw: "", name: "", role: "member" });
-  const [busy, setBusy] = useState(false), [msg, setMsg] = useState(MAIL_LINK === "expired" ? { err: true, t: "이미 썼거나 기한이 지난 메일 링크예요. 인증을 마쳤다면 그대로 로그인하고, 비밀번호를 바꾸려면 메일을 다시 받아 주세요." } : null);
+  const [busy, setBusy] = useState(false), [msg, setMsg] = useState(note || (MAIL_LINK === "expired" ? { err: true, t: "이미 썼거나 기한이 지난 메일 링크예요. 인증을 마쳤다면 그대로 로그인하고, 비밀번호를 바꾸려면 메일을 다시 받아 주세요." } : null));
+  useEffect(() => { if (note) setMsg(note); }, [note]);
   const set = (k, v) => setF({ ...f, [k]: v });
   useEffect(() => { const el = msg && document.getElementById("a-msg"); if (el) el.scrollIntoView({ block: "center", behavior: "smooth" }); }, [msg]);
   const [remember, setRememberS] = useState(rememberOn);
@@ -1355,7 +1582,7 @@ function AuthScreen({ sb, onLocal, onSettings }) {
     if (!email || !/^[^@]+@[^@]+\.[^@]+$/.test(email)) { setMsg({ err: true, t: "이메일 주소를 정확히 입력하세요. 예: name@gmail.com" }); return; }
     if (tab === "forgot") {
       setBusy(true);
-      let error; try { ({ error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: APP_URL })); } catch (x) { error = x; }
+      let error; try { ({ error } = await mailSB(sb).auth.resetPasswordForEmail(email, { redirectTo: APP_URL })); } catch (x) { error = x; }
       setBusy(false);
       setMsg(error ? { err: true, t: errMsg(error) } : { t: "가입된 이메일이면 재설정 메일이 가요. 메일의 링크를 누르고 새 비밀번호를 정한 뒤 로그인하세요. 안 보이면 스팸함도 확인해 주세요." });
       return;
@@ -1370,11 +1597,12 @@ function AuthScreen({ sb, onLocal, onSettings }) {
         if (error) throw error;
       } else {
         const data0 = { role: f.role, display_name: f.name.trim() };
-        const { data, error } = await sb.auth.signUp({ email, password: f.pw, options: { data: data0, emailRedirectTo: APP_URL } });
+        const { data, error } = await mailSB(sb).auth.signUp({ email, password: f.pw, options: { data: data0, emailRedirectTo: APP_URL } });
         if (error) throw error;
+        if (data.session && mailSB(sb) !== sb) await sb.auth.setSession(data.session);
         // 이미 있는 이메일이면 서버가 오류 대신 빈 계정을 돌려주고 메일은 보내지 않음
         if (!data.session && data.user && data.user.identities && !data.user.identities.length) { setMsg({ err: true, t: USED_EMAIL }); setTab("in"); }
-        else if (!data.session) { setMsg({ t: "가입 완료! 메일함에 온 인증 링크를 누른 뒤 여기서 로그인하세요." }); setTab("in"); }
+        else if (!data.session) { setMsg({ t: "가입 완료! 메일함에 온 인증 링크를 누른 뒤 여기서 로그인하세요. 메일이 안 보이면 스팸함도 확인해 주세요." }); setTab("in"); }
       }
     } catch (err) { setMsg({ err: true, t: errMsg(err) }); }
     setBusy(false);
@@ -1385,6 +1613,7 @@ function AuthScreen({ sb, onLocal, onSettings }) {
       <main className="main">
         <div className="stack authwrap">
           <Card title={tab === "in" ? "로그인" : tab === "up" ? "회원가입" : "비밀번호 재설정"} right={<Seg value={tab} options={[["in", "로그인"], ["up", "가입"]]} onChange={(v) => { setTab(v); setMsg(null); }} small />}>
+            {tab !== "forgot" && <SocialButtons sb={sb} onMsg={setMsg} remember={remember} />}
             <form className="form" onSubmit={submit} noValidate>
               {tab === "up" && <Field label="나는"><Seg value={f.role} options={[["member", "회원"], ["trainer", "강사"]]} onChange={(v) => set("role", v)} small /></Field>}
               {tab === "up" && f.role === "member" && <p className="small muted" id="a-member-hint">회원은 가입한 뒤 강사에게 받은 초대 코드를 넣으면 강사와 연결돼요. 코드가 없어도 혼자 기록할 수 있어요.</p>}
@@ -1586,7 +1815,7 @@ function ServerSettings({ cfg, onSave }) {
 }
 function atobSafe(s) { try { return atob((s || "").replace(/-/g, "+").replace(/_/g, "/")); } catch (e) { return ""; } }
 
-function AccountSheet({ onClose, cfg, saveCfg, srv, sync, flush, local, goLogin, deleted, localData, importLocal }) {
+function AccountSheet({ onClose, cfg, saveCfg, srv, sync, flush, local, goLogin, deleted, localData, importLocal, loginNote }) {
   useBack(onClose);
   const [showCfg, setShowCfg] = useState(!cfg);
   return (
@@ -1594,7 +1823,7 @@ function AccountSheet({ onClose, cfg, saveCfg, srv, sync, flush, local, goLogin,
       <div className="sheet-h"><b>{srv ? "마이페이지 · 계정 · 저장" : "계정 · 저장"}</b><button className="btn ghost small" onClick={onClose}>닫기</button></div>
       <div className="sheet-b"><div className="stack">
         {srv ? <Card title={myName(srv)} right={<SyncBadge sync={sync} />}>
-          <p className="small muted">{srv.user.email} · {roleLabel(srv)}</p>
+          <p className="small muted">{loginLabel(srv.user)} · {roleLabel(srv)}</p>
           {sync.state === "error" && <p className="small errtxt">{sync.msg} 바뀐 내용은 이 화면이 열려 있는 동안 기억하고 있다가 다시 보냅니다.</p>}
           <div className="row">
             {sync.state === "error" && <button className="btn small" onClick={flush}>다시 저장</button>}
@@ -1604,6 +1833,7 @@ function AccountSheet({ onClose, cfg, saveCfg, srv, sync, flush, local, goLogin,
           <p className="small">지금은 기록이 이 브라우저 안에만 있습니다. 서버에 연결하고 로그인하면 PC·휴대폰 어디서든 같은 기록을 보고, 회원도 자기 계정으로 볼 수 있습니다.</p>
           {cfg && <button className="btn" onClick={goLogin}>로그인하기</button>}
         </Card>}
+        {srv && <LoginMethodsCard srv={srv} note={loginNote} />}
         <ThemeCard srv={srv} />
         {srv && <Card title="사용법 안내서">
           <div className="row wrap" id="acct-guide">
@@ -1639,6 +1869,7 @@ function DeleteAccountCard({ srv, deleted }) {
   if (srv.master) return null;
   const go = async () => {
     setBusy(true); setMsg("");
+    if (usesApple(srv.user)) await appleCall(srv.sb, { action: "revoke" });
     const { error } = await srv.sb.rpc("delete_my_account");
     setBusy(false);
     if (error) { setMsg(errMsg(error)); return; }
@@ -1659,6 +1890,7 @@ function DeleteAccountCard({ srv, deleted }) {
             <li>연결된 강사가 없으면 인바디·운동 기록이 모두 지워져요.</li>
             <li>연결된 강사가 있으면 그 강사의 회원 기록으로만 남고, 내 계정과는 끊어져요.</li>
           </>}
+          {usesApple(srv.user) && <li>Apple 로그인 연결도 함께 끊어요. 아이폰 설정의 ‘Apple로 로그인’ 목록에 남아 있으면 거기서 지워 주세요.</li>}
           <li>지운 계정은 되살릴 수 없어요.</li>
         </ul>
         <label className="small" htmlFor="acct-del-word">계속하려면 <b>삭제</b>라고 적어 주세요.</label>
@@ -5284,6 +5516,21 @@ function App() {
   const mode = !cfg || !sb || localOnly ? "local" : session === undefined ? "checking" : !session ? "auth" : !profile ? "loading" : "server";
   meRef.current = mode === "server" ? { sb, id: userId, role: profile.role } : null;
 
+  // 간편 로그인 결과: 로그인 실패는 로그인 화면에, 연결 결과는 마이페이지에 보여 줌
+  const [authNote, setAuthNote] = useState(null), [loginNote, setLoginNote] = useState(null);
+  const socialDone = (b, signedIn) => {
+    if (!b) return;
+    if (b.link && signedIn) { setLoginNote(b.ok ? { t: `${SOCIAL[b.key].name} 로그인을 연결했어요.` } : { err: true, t: b.msg }); setAcct(true); }
+    else if (!b.ok) setAuthNote({ err: true, t: b.msg });
+  };
+  useEffect(() => { // 스토어 앱: 브라우저 창에서 돌아오는 주소(com.crackgym.app://login)
+    const A = appPlugin("App"); if (!A || !sb || typeof A.addListener !== "function" || !socialOn().length) return;
+    let hd; try { hd = A.addListener("appUrlOpen", async (e) => {
+      const b = await socialReturn(sb, e && e.url); if (!b) return;
+      const { data } = await sb.auth.getSession(); socialDone(b, !!data.session);
+    }); } catch (e) { return; }
+    return () => { Promise.resolve(hd).then((h) => h && h.remove && h.remove()).catch(() => {}); };
+  }, [sb]);
   const acctTour = !!(session?.user?.user_metadata || {}).tour; // 다른 기기에서 이미 닫은 둘러보기
   const acctTheme = (session?.user?.user_metadata || {}).theme; // 계정에 저장한 화면 모드
   useEffect(() => { if (userId && !localOnly && !themeSaving && acctTheme && acctTheme !== curTheme()) applyTheme(acctTheme); }, [userId, acctTheme, localOnly]);
@@ -5291,8 +5538,16 @@ function App() {
   useEffect(() => {
     if (!sb) { setSession(null); return; }
     let alive = true;
-    sb.auth.getSession().then(({ data }) => { if (alive) setSession(data.session || null); }).catch(() => alive && setSession(null));
-    const { data } = sb.auth.onAuthStateChange((e, s) => { if (alive) { if (e === "PASSWORD_RECOVERY") setRecover(true); setSession(s || null); } });
+    mailSession(sb).then(() => sb.auth.getSession()).then(({ data }) => {
+      if (!alive) return;
+      const b = social.back; social.back = null; // 웹: 간편 로그인 페이지에서 돌아온 결과
+      if (b) socialDone(data.session || b.msg ? b : { ...b, ok: false, msg: socialMsg(b.key, "") }, !!data.session);
+      setSession(data.session || null);
+    }).catch(() => alive && setSession(null));
+    const { data } = sb.auth.onAuthStateChange((e, s) => {
+      if (alive) { if (e === "PASSWORD_RECOVERY") setRecover(true); setSession(s || null); }
+      if (s && s.provider_refresh_token && social.key === "apple") { const t = s.provider_refresh_token; social.key = ""; setTimeout(() => appleCall(sb, { action: "save", refresh_token: t }), 0); }
+    });
     return () => { alive = false; data?.subscription?.unsubscribe(); };
   }, [sb]);
 
@@ -5307,6 +5562,7 @@ function App() {
   };
   // 로그인/로그아웃 시 서버 기록 ↔ 이 기기 기록 전환
   useEffect(() => {
+    if (userId) setAuthNote(null);
     if (userId && !localOnly && sb) { reload(); return; }
     synced.current = null; setProfile(null); setNotes([]);
     setDB((cur) => (cur.server ? loadDB() : cur));
@@ -5370,9 +5626,9 @@ function App() {
   }, [mode, sb]);
   // 푸시 알림 켜기 (스토어 앱, 로그인한 사람마다 한 번). 알림을 누르면 알림 창, 앱이 켜진 채 받으면 바로 새로고침
   useEffect(() => {
-    if (mode !== "server" || !userId || !STORE_APP) return;
+    if (mode !== "server" || !userId || !STORE_APP || profile.setup_done === false) return;
     pushOn(sb, () => { reload(); setBell(true); }, () => { if (idle()) reload(); });
-  }, [mode, userId]);
+  }, [mode, userId, profile && profile.setup_done]);
 
   const update = (fn) => setDB((prev) => { const next = deepCopy(prev); fn(next); next.sample = false; return next; });
   setCatalog(db.exercises); setPeople(smeta.people);
@@ -5519,8 +5775,14 @@ function App() {
     </div></main></div>
   );
   if (mode === "auth") return <>
-    <AuthScreen sb={sb} onLocal={useLocal} onSettings={() => setAcct(true)} />
+    <AuthScreen sb={sb} note={authNote} onLocal={useLocal} onSettings={() => setAcct(true)} />
     {acct && <AccountSheet onClose={() => setAcct(false)} cfg={cfg} saveCfg={saveCfg} sync={sync} />}
+    {doc && <DocViewer path={doc} onClose={() => setDoc(null)} />}
+  </>;
+  if (mode === "server" && profile.setup_done === false) return <>
+    <FinishSignup sb={sb} user={session.user} profile={profile} onDone={reload} onLogout={logout} onRemoved={async () => {
+      setAuthNote({ t: "이메일로 로그인한 뒤 사람 아이콘 › 로그인 방법에서 연결하세요." });
+      try { await sb.auth.signOut({ scope: "local" }); } catch (e) {} setSession(null); }} />
     {doc && <DocViewer path={doc} onClose={() => setDoc(null)} />}
   </>;
 
@@ -5601,7 +5863,7 @@ function App() {
         {tourOn && <Tour role={role} go={go} onDone={closeTour} />}
         {doc && <DocViewer path={doc} onClose={() => setDoc(null)} />}
         {bell && srv && <NotifySheet notes={notes} onClose={() => setBell(false)} onGo={openNote} />}
-        {acct && <AccountSheet onClose={() => setAcct(false)} cfg={cfg} saveCfg={saveCfg} srv={srv} sync={sync} flush={flush} local={mode === "local"} goLogin={goLogin} deleted={deleted} localData={localData} importLocal={importLocal} />}
+        {acct && <AccountSheet onClose={() => { setAcct(false); setLoginNote(null); }} loginNote={loginNote} cfg={cfg} saveCfg={saveCfg} srv={srv} sync={sync} flush={flush} local={mode === "local"} goLogin={goLogin} deleted={deleted} localData={localData} importLocal={importLocal} />}
       </div>
     </Store.Provider>
   );

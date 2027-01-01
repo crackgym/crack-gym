@@ -5,7 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const { handle, pool, ANON, log } = require("./fake");
 const ROOT = path.resolve(__dirname, "..");
-const FILE = "file://" + ROOT + "/app/crackgym.html";
+const FILE = "https://app.test/crack-gym/", HTML = fs.readFileSync(ROOT + "/app/crackgym.html"); // file://은 새로고침 때 저장 값이 가끔 비워짐
 const SHOTS = process.argv[2] || "/tmp/loginshots";
 fs.mkdirSync(SHOTS, { recursive: true });
 const NM = ROOT + "/node_modules/";
@@ -41,8 +41,9 @@ async function open(browser, tag, native, hash) {
   const ctx = await browser.newContext(PHONE);
   await ctx.route("**/*", async (route) => {
     const req = route.request(); const url = req.url();
-    if (url.startsWith("file://")) return route.continue();
+    if (url.startsWith("https://app.test/")) return route.fulfill({ status: 200, contentType: "text/html", body: HTML });
     if (url.startsWith("https://test.supabase.co/")) {
+      if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" } });
       const buf = req.postDataBuffer();
       const [status, body] = await handle(req.method(), url, req.headers(), buf ? buf.toString("utf8") : null, buf);
       return route.fulfill({ status, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: body == null ? "" : JSON.stringify(body) });

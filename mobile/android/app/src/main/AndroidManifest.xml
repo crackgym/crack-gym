@@ -18,6 +18,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- 간편 로그인을 마치고 브라우저 창에서 앱으로 돌아오는 주소: com.crackgym.app://login -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="com.crackgym.app" android:host="login" />
+            </intent-filter>
         </activity>
 
         <!-- 푸시 알림 작은 아이콘(흰색 하트)과 금색 -->
