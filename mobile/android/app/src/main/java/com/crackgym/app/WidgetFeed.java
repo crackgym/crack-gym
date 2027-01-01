@@ -111,4 +111,6 @@ final class WidgetFeed {
         for (Lesson l : lessons) { if (l.start > now && l.start < t) t = l.start; if (l.end > now && l.end < t) t = l.end; }
         return t;
     }
+    /** 좁은 주간 칸에 넣을 이름 */
+    static String shortName(String who) { return who.endsWith(" 강사") ? who.substring(0, who.length() - 3) : who; }
 }

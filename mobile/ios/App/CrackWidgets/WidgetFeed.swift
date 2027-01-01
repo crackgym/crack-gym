@@ -44,6 +44,8 @@ struct WidgetFeed {
     func next(_ now: Date) -> Lesson? { lessons.first { $0.end > now } }
     func tasksOn(_ d: Date) -> Int { let k = Self.iso(d); return tasks.filter { $0.due == k }.count }
     func name(_ l: Lesson) -> String { member ? (l.bonus ? "보강 · " : "수업 · ") + l.who : l.who + (l.bonus ? " · 보강" : "") }
+    /// 좁은 주간 칸에 넣을 이름
+    static func shortName(_ who: String) -> String { who.hasSuffix(" 강사") ? String(who.dropLast(3)) : who }
     static func until(_ l: Lesson, _ now: Date) -> String {
         let d = l.start.timeIntervalSince(now)
         if d <= 0 { return "지금 수업 중" }

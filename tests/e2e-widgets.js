@@ -70,7 +70,7 @@ const feed = async (tok) => { const [s, b] = await handle("POST", "https://test.
 
   // 회원
   await reload(M); await until(async () => !!(await last(M)), "로그인하면 위젯에 열쇠를 넘김");
-  let w = await last(M); ok(/^[0-9a-f]{64}$/.test(w.token) && w.url === "https://test.supabase.co" && w.theme === "dark", "주소·열쇠·화면 모드를 넘김");
+  let w = await last(M); ok(/^[0-9a-f]{64}$/.test(w.token) && w.url === "https://test.supabase.co" && w.theme === "dark" && w.week === "time", "주소·열쇠·화면 모드를 넘김");
   ok(!(await q1("select hash from widget_tokens")).some((r) => r.hash === w.token), "서버에는 열쇠 대신 해시만 저장");
   let f = await feed(w.token);
   ok(f.role === "member" && f.sch.filter((s) => s.s > Date.now()).map((s) => s.id).join() === "a,b" && f.sch.some((s) => s.id === "old"), "회원: 내 일정만, 취소와 먼 일정 제외");
@@ -91,10 +91,12 @@ const feed = async (tok) => { const [s, b] = await handle("POST", "https://test.
   await reload(T); await until(async () => !!(await last(T)), "강사도 열쇠를 넘김"); w = await last(T); f = await feed(w.token);
   ok(f.role === "trainer" && !f.lock && f.sch.filter((s) => s.s > Date.now()).map((s) => s.who).join() === "박회원,이회원,박회원", "강사: 내 수업과 회원 이름");
   ok(f.asg.map((a) => a.id).join() === "h3,h1" && f.pk === null && f.low.length === 1 && f.low[0].who === "이회원" && f.low[0].left === 2, "강사: 내가 준 과제, 곧 끝나는 회원");
+  ok(w.week === "name", "강사 주간 위젯은 회원 이름이 기본");
   const openGear = async () => { await T.click("nav [data-tab=schedule]"); if (!(await T.$("#cal-set"))) await T.click("#cal-gear"); await T.waitForSelector("#wid-hide"); };
   await openGear(); await T.locator("#wid-set").scrollIntoViewIfNeeded(); await T.screenshot({ path: SHOTS + "/setting.png" });
   let n = await count(T); await T.click("#wid-hide"); await until(async () => (await count(T)) > n, "이름 가리기를 켜면 위젯을 바로 새로고침"); f = await feed(w.token);
   ok(f.sch.every((s) => /^[가-힣]○○$/.test(s.who)) && f.asg[0].who === "박○○" && f.low[0].who === "이○○" && !/박회원|이회원/.test(JSON.stringify(f)), "이름을 가리면 서버가 보내는 내용에도 이름이 없음");
+  await T.click('#wid-week [data-v=time]'); await until(async () => (await last(T)).week === "time", "주간 위젯을 시간으로 바꾸면 바로 새로고침");
   n = await count(T); await q1("update schedules set status='canceled' where id='c'"); ok(!(await feed(w.token)).sch.some((s) => s.id === "c"), "앱을 열지 않아도 취소가 위젯 내용에 바로 반영"); await reload(T);
   await q1("update profiles set sub_until = current_date - 2 where id=$1", [tid]); f = await feed(w.token); ok(f.lock && !f.sch.length && !f.low.length, "구독이 끝난 강사는 내용을 보내지 않음"); await q1("update profiles set sub_until = current_date + 30 where id=$1", [tid]);
   await q1("update widget_tokens set updated_at = now() - interval '61 days'"); ok((await feed(w.token)) === null, "60일 동안 앱을 안 열면 열쇠가 끊김");

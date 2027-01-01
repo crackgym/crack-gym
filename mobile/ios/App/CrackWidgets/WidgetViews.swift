@@ -19,6 +19,7 @@ var widgetPreview = false
 
 struct WidgetScreen: View {
     let kind: WidgetKind, mode: String, feed: WidgetFeed?, signed: Bool, pastel: Bool, now: Date
+    var weekTime = false // 주간에 이름 대신 시간
     typealias F = WidgetFeed
     var c: WidgetColors { pastel ? .pastel : .dark }
 
@@ -142,7 +143,7 @@ struct WidgetScreen: View {
                 Tap(url: Self.url("cal?date=" + F.iso(d))) {
                     VStack(spacing: 0) {
                         chip(F.wd[k], k == k0 ? c.ink : c.muted); chip("\(F.dom(d))", k == k0 ? c.ink : c.muted)
-                        ForEach(0..<show, id: \.self) { i in chip(F.hm(L[i].start), L[i].end <= now ? c.muted : c.accent) }
+                        ForEach(0..<show, id: \.self) { i in chip(weekTime ? F.hm(L[i].start) : F.shortName(L[i].who), L[i].end <= now ? c.muted : c.accent) }
                         if show < L.count { chip(show == 0 ? "\(L.count)개" : "+\(L.count - show)", c.muted) }
                         Spacer(minLength: 0)
                     }.padding(.top, 2).background(RoundedRectangle(cornerRadius: 8).fill(k == k0 ? c.soft : .clear))

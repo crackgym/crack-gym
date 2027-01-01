@@ -12,7 +12,7 @@ public class CrackWidgetsPlugin extends Plugin {
     @PluginMethod
     public void update(PluginCall call) {
         try {
-            WidgetStore.config(getContext(), new JSONObject().put("url", call.getString("url")).put("key", call.getString("key")).put("token", call.getString("token")).put("theme", call.getString("theme", "dark")));
+            WidgetStore.config(getContext(), new JSONObject().put("url", call.getString("url")).put("key", call.getString("key")).put("token", call.getString("token")).put("theme", call.getString("theme", "dark")).put("week", call.getString("week", "name")));
         } catch (Exception e) { call.reject(e.getMessage()); return; }
         call.resolve();
         if (CrackWidget.placed(getContext())) new Thread(() -> { WidgetStore.fetch(getContext()); CrackWidget.renderAll(getContext()); }).start();

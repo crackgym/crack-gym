@@ -45,7 +45,7 @@ public abstract class CrackWidget extends AppWidgetProvider {
             any = true;
             Bundle o = m.getAppWidgetOptions(id);
             int w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT); // 세로 화면 기준
-            WidgetRender r = new WidgetRender(c, f, cf != null, cf != null && "pastel".equals(cf.optString("theme")), now, w > 0 ? w : 160, h > 0 ? h : 160);
+            WidgetRender r = new WidgetRender(c, f, cf != null, cf != null && "pastel".equals(cf.optString("theme")), now, w > 0 ? w : 160, h > 0 ? h : 160); r.weekTime = cf != null && "time".equals(cf.optString("week"));
             m.updateAppWidget(id, k == Cal.class ? r.calendar(c.getSharedPreferences(PREFS, 0).getString("v" + id, "day"), id) : k == Next.class ? r.next() : k == Tasks.class ? r.tasks() : r.left());
         }
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);

@@ -14,6 +14,7 @@ final class WidgetRender {
     private final Context c; private final WidgetFeed f; private final boolean signed, pastel; private final long now; private final int w, h;
     private final int ink, muted, accent, onAccent, warn;
 
+    boolean weekTime; // 주간에 이름 대신 시간
     WidgetRender(Context c, WidgetFeed f, boolean signed, boolean pastel, long now, int w, int h) {
         this.c = c; this.f = f; this.signed = signed; this.pastel = pastel; this.now = now; this.w = w; this.h = h;
         ink = pastel ? 0xFF2D2A3A : 0xFFF2EEE4; muted = pastel ? 0xFF6A657C : 0xFF9A968C; accent = pastel ? 0xFF6A59AE : 0xFFD4AF5F; onAccent = pastel ? 0xFFFFFFFF : 0xFF161A1D; warn = pastel ? 0xFFB3402F : 0xFFF08A76;
@@ -152,7 +153,7 @@ final class WidgetRender {
             col.addView(R.id.w_col, chip(WidgetFeed.WD[k], k == k0 ? ink : muted));
             col.addView(R.id.w_col, chip(String.valueOf(WidgetFeed.cal(d).get(java.util.Calendar.DAY_OF_MONTH)), k == k0 ? ink : muted));
             int show = L.size() > n ? n - 1 : L.size();
-            for (int i = 0; i < show; i++) col.addView(R.id.w_col, chip(WidgetFeed.hm(L.get(i).start), L.get(i).end <= now ? muted : accent));
+            for (int i = 0; i < show; i++) col.addView(R.id.w_col, chip(weekTime ? WidgetFeed.hm(L.get(i).start) : WidgetFeed.shortName(L.get(i).who), L.get(i).end <= now ? muted : accent));
             if (show < L.size()) col.addView(R.id.w_col, chip(show == 0 ? L.size() + "개" : "+" + (L.size() - show), muted));
             col.setOnClickPendingIntent(R.id.w_col, open("cal?date=" + WidgetFeed.iso(d)));
             row.addView(R.id.w_cols, col);

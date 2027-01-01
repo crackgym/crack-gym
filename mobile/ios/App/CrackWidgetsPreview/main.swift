@@ -27,8 +27,8 @@ ok(member.left(now)! == (20, 7, "2027-03-12") && member.left(at(8, 0))!.left == 
 ok(trainer.todo(now).map { $0.text } == ["김민수 · 하체", "이서연 · 하체"] && trainer.changes(now).contains(at(6, 11, 50)) && trainer.changes(now).contains(at(7, 0)), "강사 과제, 바뀌는 시각")
 ok(WidgetFeed(Data("null".utf8)) == nil, "빈 답")
 
-@MainActor func shot(_ name: String, _ k: WidgetKind, _ f: WidgetFeed?, _ w: CGFloat, _ h: CGFloat, mode: String = "day", pastel: Bool = false, signed: Bool = true) {
-    let s = WidgetScreen(kind: k, mode: mode, feed: f, signed: signed, pastel: pastel, now: now)
+@MainActor func shot(_ name: String, _ k: WidgetKind, _ f: WidgetFeed?, _ w: CGFloat, _ h: CGFloat, mode: String = "day", pastel: Bool = false, signed: Bool = true, time: Bool = false) {
+    let s = WidgetScreen(kind: k, mode: mode, feed: f, signed: signed, pastel: pastel, now: now, weekTime: time)
     let r = ImageRenderer(content: s.padding(14).frame(width: w, height: h).background(s.c.bg).clipShape(RoundedRectangle(cornerRadius: 22))); r.scale = 2
     guard let t = r.nsImage?.tiffRepresentation, let b = NSBitmapImageRep(data: t)?.representation(using: .png, properties: [:]) else { ok(false, name); return }
     try! b.write(to: URL(fileURLWithPath: dir + "/" + name + ".png"))
@@ -38,7 +38,7 @@ MainActor.assumeIsolated {
     shot("m-next", .next, member, a, a); shot("m-tasks", .tasks, member, a, a); shot("m-left", .left, member, a, a)
     shot("m-day", .calendar, member, W, a); shot("m-month", .calendar, member, W, H, mode: "month", pastel: true); shot("m-week", .calendar, member, W, a, mode: "week")
     shot("t-next", .next, trainer, a, a, pastel: true); shot("t-tasks", .tasks, trainer, a, a, pastel: true); shot("t-left", .left, trainer, a, a, pastel: true)
-    shot("t-day", .calendar, trainer, W, a); shot("t-day-big", .calendar, trainer, W, H); shot("t-week", .calendar, trainer, W, a, mode: "week", pastel: true); shot("t-week-big", .calendar, trainer, W, H, mode: "week")
+    shot("t-day", .calendar, trainer, W, a); shot("t-day-big", .calendar, trainer, W, H); shot("t-week", .calendar, trainer, W, a, mode: "week", pastel: true); shot("t-week-big", .calendar, trainer, W, H, mode: "week"); shot("t-week-time", .calendar, trainer, W, a, mode: "week", time: true)
     shot("t-month", .calendar, trainer, W, a, mode: "month"); shot("t-month-big", .calendar, trainer, W, H, mode: "month")
     shot("x-out", .next, nil, a, a, signed: false); shot("x-small", .next, member, 141, 141)
 }

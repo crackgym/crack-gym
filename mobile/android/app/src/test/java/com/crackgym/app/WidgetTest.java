@@ -87,7 +87,10 @@ public class WidgetTest {
         s = shot("t-next", r(f, true, 170, 170).next(), 170, 170); assertTrue(s, s.contains("오늘 11:00|이서연|지금 수업 중"));
         s = shot("t-day", r(f, false, 350, 260).calendar("day", 1), 350, 260); assertTrue(s, s.contains("09:00|김민수") && s.contains("이서연 · 지금") && s.contains("정하늘 · 보강") && s.contains("20:00"));
         s = shot("t-day-small", r(f, false, 250, 110).calendar("day", 1), 250, 110); assertTrue(s, !s.contains("09:00") && s.contains("이서연 · 지금") && s.contains("외"));
-        s = shot("t-week", r(f, false, 350, 260).calendar("week", 1), 350, 260); assertTrue(s, s.contains("1.4–1.10") && s.contains("19:00"));
+        s = shot("t-week", r(f, false, 350, 260).calendar("week", 1), 350, 260); assertTrue(s, s.contains("1.4–1.10") && s.contains("이서연") && !s.contains("19:00"));
+        WidgetRender wt = r(f, false, 350, 260); wt.weekTime = true; s = shot("t-week-time", wt.calendar("week", 1), 350, 260); assertTrue(s, s.contains("19:00") && !s.contains("이서연"));
+        s = shot("t-week-mid", r(f, false, 350, 170).calendar("week", 1), 350, 170); assertTrue(s, s.contains("+"));
+        assertEquals("박지훈", WidgetFeed.shortName("박지훈 강사"));
         s = shot("t-week-small", r(f, true, 250, 110).calendar("week", 1), 250, 110); assertTrue(s, s.contains("개"));
         shot("t-month", r(f, false, 350, 260).calendar("month", 1), 350, 260); shot("t-month-big", r(f, false, 350, 400).calendar("month", 1), 350, 400); shot("t-month-small", r(f, false, 250, 170).calendar("month", 1), 250, 170);
         s = shot("t-tasks", r(f, true, 170, 170).tasks(), 170, 170); assertTrue(s, s.contains("회원 과제 2개") && s.contains("김민수 · 하체|지남"));

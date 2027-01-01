@@ -2078,7 +2078,7 @@ async function pushOff(sb) {
   }
   lsSet(PUSH_KEY, null);
 }
-const WID_KEY = KEY + ".widget", WID_HIDE = WID_KEY + ".hide";
+const WID_KEY = KEY + ".widget", WID_HIDE = WID_KEY + ".hide", WID_WEEK = WID_KEY + ".week";
 const widSaved = () => {
   try {
     return JSON.parse(lsGet(WID_KEY) || "null");
@@ -2095,7 +2095,7 @@ const widRun = (fn) => {
   return r;
 };
 const widKey = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, "0")).join("");
-async function widSync({ sb, cfg, uid: uid2, hide }) {
+async function widSync({ sb, cfg, uid: uid2, hide, week }) {
   let w = widSaved();
   if (!w || w.uid !== uid2) w = { uid: uid2, tok: widKey() };
   if (w.day !== todayISO() || w.hide !== hide) {
@@ -2104,7 +2104,7 @@ async function widSync({ sb, cfg, uid: uid2, hide }) {
     w = { ...w, hide, day: todayISO() };
     lsSet(WID_KEY, JSON.stringify(w));
   }
-  await wid().update({ url: cfg.url, key: cfg.key, token: w.tok, theme: curTheme() });
+  await wid().update({ url: cfg.url, key: cfg.key, token: w.tok, theme: curTheme(), week });
 }
 const widgetOff = (sb) => widRun(async () => {
   const w = widSaved();
@@ -2119,10 +2119,11 @@ const widgetOff = (sb) => widRun(async () => {
   } catch (e) {
   }
 });
-function useWidgets({ sb, cfg, session, uid: uid2, ready, db }) {
-  const [hide, setHideS] = useState(() => lsGet(WID_HIDE) === "1"), [theme, setTheme] = useState(curTheme);
+function useWidgets({ sb, cfg, session, uid: uid2, ready, db, isMem }) {
+  const [hide, setHideS] = useState(() => lsGet(WID_HIDE) === "1"), [theme, setTheme] = useState(curTheme), [weekSet, setWeekS] = useState(() => lsGet(WID_WEEK));
+  const week = ["name", "time"].includes(weekSet) ? weekSet : isMem ? "time" : "name";
   const live = useRef({});
-  live.current = { sb, cfg, uid: uid2, hide, ready };
+  live.current = { sb, cfg, uid: uid2, hide, ready, week };
   useEffect(() => {
     const f = () => setTheme(curTheme());
     window.addEventListener("crackgym-theme", f);
@@ -2136,7 +2137,7 @@ function useWidgets({ sb, cfg, session, uid: uid2, ready, db }) {
     }).catch(() => {
     }), 600);
     return () => clearTimeout(t);
-  }, [ready, uid2, hide, theme, db.schedules, db.assignments, db.packages, db.members]);
+  }, [ready, uid2, hide, theme, week, db.schedules, db.assignments, db.packages, db.members]);
   useEffect(() => {
     const w = wid() && widSaved();
     if (!w || !sb || session === void 0 || uid2 === w.uid) return;
@@ -2146,6 +2147,9 @@ function useWidgets({ sb, cfg, session, uid: uid2, ready, db }) {
   return wid() ? { hide, setHide: (v) => {
     lsSet(WID_HIDE, v ? "1" : null);
     setHideS(v);
+  }, week, setWeek: (v) => {
+    lsSet(WID_WEEK, v);
+    setWeekS(v);
   } } : null;
 }
 const widLink = (u) => {
@@ -4160,7 +4164,7 @@ function CalSettings({ pref, onChange, err, widgets, isMem }) {
     [o[i], o[i + n]] = [o[i + n], o[i]];
     onChange({ first, order: o });
   };
-  return /* @__PURE__ */ React.createElement("div", { className: "calset", id: "cal-set" }, /* @__PURE__ */ React.createElement("div", { className: "calset-b" }, /* @__PURE__ */ React.createElement("b", { className: "small" }, "\uC77C\uC815\uC744 \uC5F4 \uB54C \uBA3C\uC800 \uBCFC \uD654\uBA74"), /* @__PURE__ */ React.createElement("div", { className: "chips", id: "cal-first", role: "radiogroup", "aria-label": "\uC77C\uC815\uC744 \uC5F4 \uB54C \uBA3C\uC800 \uBCFC \uD654\uBA74" }, [...order, "last"].map((v) => /* @__PURE__ */ React.createElement("button", { key: v, type: "button", role: "radio", "aria-checked": first === v, "data-v": v, className: "chip tog" + (first === v ? " on" : ""), onClick: () => onChange({ first: v, order }) }, CAL_VIEWS[v] || "\uB9C8\uC9C0\uB9C9\uC5D0 \uBCF8 \uD654\uBA74")))), /* @__PURE__ */ React.createElement("div", { className: "calset-b" }, /* @__PURE__ */ React.createElement("b", { className: "small" }, "\uC704\uCABD \uBC84\uD2BC \uC21C\uC11C"), /* @__PURE__ */ React.createElement("ol", { id: "cal-order" }, order.map((v, i) => /* @__PURE__ */ React.createElement("li", { key: v, "data-v": v }, /* @__PURE__ */ React.createElement("span", null, i + 1, ". ", CAL_VIEWS[v]), /* @__PURE__ */ React.createElement("span", { className: "row nowrap" }, /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn ghost small", "aria-label": CAL_VIEWS[v] + " \uC55E\uC73C\uB85C", disabled: i === 0, onClick: () => move(i, -1) }, "\u2191"), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn ghost small", "aria-label": CAL_VIEWS[v] + " \uB4A4\uB85C", disabled: i === 2, onClick: () => move(i, 1) }, "\u2193")))))), err ? /* @__PURE__ */ React.createElement("p", { className: "small errtxt", id: "cal-set-err" }, err) : /* @__PURE__ */ React.createElement("p", { className: "small muted" }, "\uBC14\uAFB8\uBA74 \uBC14\uB85C \uC800\uC7A5\uB418\uACE0, \uAC19\uC740 \uACC4\uC815\uC73C\uB85C \uB85C\uADF8\uC778\uD55C \uB2E4\uB978 \uAE30\uAE30\uC5D0\uB3C4 \uC801\uC6A9\uB3FC\uC694."), widgets && /* @__PURE__ */ React.createElement("div", { className: "calset-b", id: "wid-set" }, /* @__PURE__ */ React.createElement("b", { className: "small" }, "\uD648 \uD654\uBA74 \uC704\uC82F"), !isMem && /* @__PURE__ */ React.createElement("label", { className: "check" }, /* @__PURE__ */ React.createElement("input", { type: "checkbox", id: "wid-hide", checked: widgets.hide, onChange: (e) => widgets.setHide(e.target.checked) }), /* @__PURE__ */ React.createElement("span", null, "\uC704\uC82F\uC5D0\uC11C \uD68C\uC6D0 \uC774\uB984 \uAC00\uB9AC\uAE30")), /* @__PURE__ */ React.createElement("p", { className: "small muted" }, "\uD734\uB300\uD3F0 \uD648 \uD654\uBA74\uC758 \uBE48 \uACF3\uC744 \uAE38\uAC8C \uB20C\uB7EC \uC704\uC82F \uCD94\uAC00\uC5D0\uC11C Crack GYM\uC744 \uACE0\uB974\uC138\uC694. \uCE98\uB9B0\uB354, \uB2E4\uC74C \uC218\uC5C5, \uACFC\uC81C, \uB0A8\uC740 \uC218\uC5C5\uC744 \uBCFC \uC218 \uC788\uC5B4\uC694.")));
+  return /* @__PURE__ */ React.createElement("div", { className: "calset", id: "cal-set" }, /* @__PURE__ */ React.createElement("div", { className: "calset-b" }, /* @__PURE__ */ React.createElement("b", { className: "small" }, "\uC77C\uC815\uC744 \uC5F4 \uB54C \uBA3C\uC800 \uBCFC \uD654\uBA74"), /* @__PURE__ */ React.createElement("div", { className: "chips", id: "cal-first", role: "radiogroup", "aria-label": "\uC77C\uC815\uC744 \uC5F4 \uB54C \uBA3C\uC800 \uBCFC \uD654\uBA74" }, [...order, "last"].map((v) => /* @__PURE__ */ React.createElement("button", { key: v, type: "button", role: "radio", "aria-checked": first === v, "data-v": v, className: "chip tog" + (first === v ? " on" : ""), onClick: () => onChange({ first: v, order }) }, CAL_VIEWS[v] || "\uB9C8\uC9C0\uB9C9\uC5D0 \uBCF8 \uD654\uBA74")))), /* @__PURE__ */ React.createElement("div", { className: "calset-b" }, /* @__PURE__ */ React.createElement("b", { className: "small" }, "\uC704\uCABD \uBC84\uD2BC \uC21C\uC11C"), /* @__PURE__ */ React.createElement("ol", { id: "cal-order" }, order.map((v, i) => /* @__PURE__ */ React.createElement("li", { key: v, "data-v": v }, /* @__PURE__ */ React.createElement("span", null, i + 1, ". ", CAL_VIEWS[v]), /* @__PURE__ */ React.createElement("span", { className: "row nowrap" }, /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn ghost small", "aria-label": CAL_VIEWS[v] + " \uC55E\uC73C\uB85C", disabled: i === 0, onClick: () => move(i, -1) }, "\u2191"), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn ghost small", "aria-label": CAL_VIEWS[v] + " \uB4A4\uB85C", disabled: i === 2, onClick: () => move(i, 1) }, "\u2193")))))), err ? /* @__PURE__ */ React.createElement("p", { className: "small errtxt", id: "cal-set-err" }, err) : /* @__PURE__ */ React.createElement("p", { className: "small muted" }, "\uBC14\uAFB8\uBA74 \uBC14\uB85C \uC800\uC7A5\uB418\uACE0, \uAC19\uC740 \uACC4\uC815\uC73C\uB85C \uB85C\uADF8\uC778\uD55C \uB2E4\uB978 \uAE30\uAE30\uC5D0\uB3C4 \uC801\uC6A9\uB3FC\uC694."), widgets && /* @__PURE__ */ React.createElement("div", { className: "calset-b", id: "wid-set" }, /* @__PURE__ */ React.createElement("b", { className: "small" }, "\uD648 \uD654\uBA74 \uC704\uC82F"), !isMem && /* @__PURE__ */ React.createElement("label", { className: "check" }, /* @__PURE__ */ React.createElement("input", { type: "checkbox", id: "wid-hide", checked: widgets.hide, onChange: (e) => widgets.setHide(e.target.checked) }), /* @__PURE__ */ React.createElement("span", null, "\uC704\uC82F\uC5D0\uC11C \uD68C\uC6D0 \uC774\uB984 \uAC00\uB9AC\uAE30")), /* @__PURE__ */ React.createElement("div", { className: "row" }, /* @__PURE__ */ React.createElement("span", { className: "small" }, "\uC8FC\uAC04 \uCE98\uB9B0\uB354\uC5D0 \uBCF4\uC77C \uAC83"), /* @__PURE__ */ React.createElement("div", { className: "chips", id: "wid-week", role: "radiogroup", "aria-label": "\uC8FC\uAC04 \uCE98\uB9B0\uB354 \uC704\uC82F\uC5D0 \uBCF4\uC77C \uAC83" }, [["name", isMem ? "\uAC15\uC0AC \uC774\uB984" : "\uD68C\uC6D0 \uC774\uB984"], ["time", "\uC2DC\uAC04"]].map(([v, t]) => /* @__PURE__ */ React.createElement("button", { key: v, type: "button", role: "radio", "aria-checked": widgets.week === v, "data-v": v, className: "chip tog" + (widgets.week === v ? " on" : ""), onClick: () => widgets.setWeek(v) }, t)))), /* @__PURE__ */ React.createElement("p", { className: "small muted" }, "\uD734\uB300\uD3F0 \uD648 \uD654\uBA74\uC758 \uBE48 \uACF3\uC744 \uAE38\uAC8C \uB20C\uB7EC \uC704\uC82F \uCD94\uAC00\uC5D0\uC11C Crack GYM\uC744 \uACE0\uB974\uC138\uC694. \uCE98\uB9B0\uB354, \uB2E4\uC74C \uC218\uC5C5, \uACFC\uC81C, \uB0A8\uC740 \uC218\uC5C5\uC744 \uBCFC \uC218 \uC788\uC5B4\uC694.")));
 }
 const CAL_KINDS = [["lesson", "\uC218\uC5C5"], ["bonus", "\uBCF4\uAC15"], ["task", "\uACFC\uC81C"]];
 function useCalTrainers(own) {
@@ -6258,7 +6262,7 @@ function App() {
     }
   };
   const noteSeen = (kind, ref) => setNotes((L) => L.map((n) => n.kind === kind && n.ref === ref ? { ...n, read: true } : n));
-  const widgets = useWidgets({ sb, cfg, session, uid: userId, ready: mode === "server" && !!db.server, db });
+  const widgets = useWidgets({ sb, cfg, session, uid: userId, ready: mode === "server" && !!db.server, db, isMem: role === "member" });
   const srv = mode === "server" ? { sb, user: session.user, profile, staff, reload, flush, markRead, noteSeen, widgets, ...smeta } : null;
   const favs = mode === "server" ? profile.fav_exercises || [] : favLocal;
   const setFavs = (ids) => {

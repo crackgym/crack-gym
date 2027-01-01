@@ -1128,19 +1128,19 @@ async function pushOn(sb, onTap, onArrive) {
 async function pushOff(sb) { const t = lsGet(PUSH_KEY); if (!t || !sb || !STORE_APP) return; try { await sb.rpc("drop_push_token", { tok: t }); } catch (e) {} lsSet(PUSH_KEY, null); }
 /* 휴대폰 홈 화면 위젯 (스토어 앱만). 위젯은 '위젯 열쇠'로 서버의 widget_feed에서 자기 일정만 직접 읽음(앱이 꺼져 있어도 새로고침). 여기서는 열쇠를 만들어 넘기고, 일정이 바뀌면 바로 새로고침하게 함.
    WID_KEY = { uid, tok, hide, day }: 이 기기 위젯이 쓰는 계정. 누르면 crackgym://… 주소로 앱이 열림 */
-const WID_KEY = KEY + ".widget", WID_HIDE = WID_KEY + ".hide";
+const WID_KEY = KEY + ".widget", WID_HIDE = WID_KEY + ".hide", WID_WEEK = WID_KEY + ".week"; // week: 주간 위젯에 "name" 또는 "time"
 const widSaved = () => { try { return JSON.parse(lsGet(WID_KEY) || "null"); } catch (e) { return null; } };
 let widPlugin = null, widQueue = Promise.resolve();
 const wid = () => (STORE_APP && window.Capacitor.registerPlugin ? (widPlugin = widPlugin || window.Capacitor.registerPlugin("CrackWidgets")) : null);
 const widRun = (fn) => { const r = widQueue.then(fn); widQueue = r.catch(() => {}); return r; }; // 겹치지 않게 차례대로
 const widKey = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, "0")).join("");
-async function widSync({ sb, cfg, uid, hide }) {
+async function widSync({ sb, cfg, uid, hide, week }) {
   let w = widSaved(); if (!w || w.uid !== uid) w = { uid, tok: widKey() };
   if (w.day !== todayISO() || w.hide !== hide) {
     const { error } = await sb.rpc("save_widget_token", { tok: w.tok, p_hide: hide }); if (error) return;
     w = { ...w, hide, day: todayISO() }; lsSet(WID_KEY, JSON.stringify(w));
   }
-  await wid().update({ url: cfg.url, key: cfg.key, token: w.tok, theme: curTheme() });
+  await wid().update({ url: cfg.url, key: cfg.key, token: w.tok, theme: curTheme(), week });
 }
 // 로그아웃: 위젯 내용을 지우고 서버의 열쇠도 없앰
 const widgetOff = (sb) => widRun(async () => {
@@ -1149,22 +1149,23 @@ const widgetOff = (sb) => widRun(async () => {
   lsSet(WID_KEY, null);
   if (sb) try { await sb.rpc("drop_widget_token", { tok: w.tok }); } catch (e) {}
 });
-function useWidgets({ sb, cfg, session, uid, ready, db }) {
-  const [hide, setHideS] = useState(() => lsGet(WID_HIDE) === "1"), [theme, setTheme] = useState(curTheme);
-  const live = useRef({}); live.current = { sb, cfg, uid, hide, ready };
+function useWidgets({ sb, cfg, session, uid, ready, db, isMem }) {
+  const [hide, setHideS] = useState(() => lsGet(WID_HIDE) === "1"), [theme, setTheme] = useState(curTheme), [weekSet, setWeekS] = useState(() => lsGet(WID_WEEK));
+  const week = ["name", "time"].includes(weekSet) ? weekSet : isMem ? "time" : "name"; // 회원은 이름이 늘 같은 강사라 시간이 기본
+  const live = useRef({}); live.current = { sb, cfg, uid, hide, ready, week };
   useEffect(() => { const f = () => setTheme(curTheme()); window.addEventListener("crackgym-theme", f); return () => window.removeEventListener("crackgym-theme", f); }, []);
   useEffect(() => {
     if (!wid() || !ready || !uid) return;
     const t = setTimeout(() => widRun(async () => { const c = live.current; if (c.ready && c.uid === uid) await widSync(c); }).catch(() => {}), 600);
     return () => clearTimeout(t);
-  }, [ready, uid, hide, theme, db.schedules, db.assignments, db.packages, db.members]);
+  }, [ready, uid, hide, theme, week, db.schedules, db.assignments, db.packages, db.members]);
   // 로그인이 풀렸거나 다른 계정이면 지움. 인터넷이 없어 로그인 확인만 못 한 때(저장된 로그인이 남아 있음)는 그대로 둠
   useEffect(() => {
     const w = wid() && widSaved(); if (!w || !sb || session === undefined || uid === w.uid) return;
     if (!uid && authStore.getItem(KEY + ".auth")) return;
     widgetOff(null);
   }, [sb, session, uid]);
-  return wid() ? { hide, setHide: (v) => { lsSet(WID_HIDE, v ? "1" : null); setHideS(v); } } : null;
+  return wid() ? { hide, setHide: (v) => { lsSet(WID_HIDE, v ? "1" : null); setHideS(v); }, week, setWeek: (v) => { lsSet(WID_WEEK, v); setWeekS(v); } } : null;
 }
 // 위젯에서 연 주소: crackgym://cal?date=…&id=… · crackgym://assign?id=… · crackgym://left
 const widLink = (u) => { const m = /^crackgym:\/\/(cal|assign|left)\/?(?:\?(.*))?$/.exec(u || ""); return m ? { to: m[1], ...Object.fromEntries(new URLSearchParams(m[2] || "")) } : null; };
@@ -3459,6 +3460,10 @@ function CalSettings({ pref, onChange, err, widgets, isMem }) {
       {err ? <p className="small errtxt" id="cal-set-err">{err}</p> : <p className="small muted">바꾸면 바로 저장되고, 같은 계정으로 로그인한 다른 기기에도 적용돼요.</p>}
       {widgets && <div className="calset-b" id="wid-set"><b className="small">홈 화면 위젯</b>
         {!isMem && <label className="check"><input type="checkbox" id="wid-hide" checked={widgets.hide} onChange={(e) => widgets.setHide(e.target.checked)} /><span>위젯에서 회원 이름 가리기</span></label>}
+        <div className="row"><span className="small">주간 캘린더에 보일 것</span>
+          <div className="chips" id="wid-week" role="radiogroup" aria-label="주간 캘린더 위젯에 보일 것">
+            {[["name", isMem ? "강사 이름" : "회원 이름"], ["time", "시간"]].map(([v, t]) => <button key={v} type="button" role="radio" aria-checked={widgets.week === v} data-v={v} className={"chip tog" + (widgets.week === v ? " on" : "")} onClick={() => widgets.setWeek(v)}>{t}</button>)}
+          </div></div>
         <p className="small muted">휴대폰 홈 화면의 빈 곳을 길게 눌러 위젯 추가에서 Crack GYM을 고르세요. 캘린더, 다음 수업, 과제, 남은 수업을 볼 수 있어요.</p></div>}
     </div>
   );
@@ -5530,7 +5535,7 @@ function App() {
     if (error) { put(false); alertMsg("읽음으로 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요."); }
   };
   const noteSeen = (kind, ref) => setNotes((L) => L.map((n) => (n.kind === kind && n.ref === ref ? { ...n, read: true } : n))); // 채팅을 열면 서버가 읽음으로 바꾸므로 화면만 맞춤
-  const widgets = useWidgets({ sb, cfg, session, uid: userId, ready: mode === "server" && !!db.server, db });
+  const widgets = useWidgets({ sb, cfg, session, uid: userId, ready: mode === "server" && !!db.server, db, isMem: role === "member" });
   const srv = mode === "server" ? { sb, user: session.user, profile, staff, reload, flush, markRead, noteSeen, widgets, ...smeta } : null;
   // 즐겨찾기 운동: 계정마다 (서버는 profiles.fav_exercises, 로컬은 이 기기)
   const favs = mode === "server" ? profile.fav_exercises || [] : favLocal;

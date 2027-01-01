@@ -6,10 +6,10 @@ import WidgetKit
 struct WidgetConfig {
     static let group = "group.com.crackgym.app"
     static var box: UserDefaults? { UserDefaults(suiteName: group) }
-    let url, key, token: String, pastel: Bool
+    let url, key, token: String, pastel, weekTime: Bool
     init?() {
         guard let d = Self.box?.dictionary(forKey: "config") as? [String: String], let u = d["url"], let k = d["key"], let t = d["token"] else { return nil }
-        url = u; key = k; token = t; pastel = d["theme"] == "pastel"
+        url = u; key = k; token = t; pastel = d["theme"] == "pastel"; weekTime = d["week"] == "time"
     }
     static var saved: WidgetFeed? { box?.data(forKey: "feed").flatMap { WidgetFeed($0) } }
     /// 서버에서 새로 받음. 인터넷이 안 되면 가지고 있던 내용을 그대로 씀
@@ -70,7 +70,7 @@ struct CalendarProvider: AppIntentTimelineProvider {
 }
 
 func screen(_ kind: WidgetKind, _ e: FeedEntry) -> some View {
-    let s = WidgetScreen(kind: kind, mode: e.mode, feed: e.feed, signed: e.signed, pastel: e.pastel, now: e.date)
+    let s = WidgetScreen(kind: kind, mode: e.mode, feed: e.feed, signed: e.signed, pastel: e.pastel, now: e.date, weekTime: WidgetConfig()?.weekTime ?? false)
     return s.padding(14).widgetURL(s.link).containerBackground(s.c.bg, for: .widget)
 }
 struct CalendarWidget: Widget {

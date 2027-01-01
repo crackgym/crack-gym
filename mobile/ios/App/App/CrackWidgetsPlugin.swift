@@ -13,7 +13,7 @@ class CrackWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func update(_ call: CAPPluginCall) {
         guard let url = call.getString("url"), let key = call.getString("key"), let token = call.getString("token") else { call.reject("bad args"); return }
         if (box?.dictionary(forKey: "config") as? [String: String])?["token"] != token { box?.removeObject(forKey: "feed") } // 다른 계정의 내용이 남지 않게
-        box?.set(["url": url, "key": key, "token": token, "theme": call.getString("theme") ?? "dark"], forKey: "config")
+        box?.set(["url": url, "key": key, "token": token, "theme": call.getString("theme") ?? "dark", "week": call.getString("week") ?? "name"], forKey: "config")
         WidgetCenter.shared.reloadAllTimelines(); call.resolve()
     }
     @objc func clear(_ call: CAPPluginCall) {
