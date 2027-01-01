@@ -5,7 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const { handle, pool, ANON, log } = require("./fake");
 const ROOT = path.resolve(__dirname, "..");
-const FILE = "file://" + ROOT + "/app/crackgym.html";
+const FILE = "http://app.test/crackgym.html"; // file://는 새로고침하면 저장소가 가끔 비워져서 http로
 const SHOTS = process.argv[2] || "/tmp/loginshots";
 fs.mkdirSync(SHOTS, { recursive: true });
 const NM = ROOT + "/node_modules/";
@@ -41,7 +41,7 @@ async function open(browser, tag, native, hash) {
   const ctx = await browser.newContext(PHONE);
   await ctx.route("**/*", async (route) => {
     const req = route.request(); const url = req.url();
-    if (url.startsWith("file://")) return route.continue();
+    if (url.split("#")[0] === FILE) return route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: fs.readFileSync(ROOT + "/app/crackgym.html") });
     if (url.startsWith("https://test.supabase.co/")) {
       const buf = req.postDataBuffer();
       const [status, body] = await handle(req.method(), url, req.headers(), buf ? buf.toString("utf8") : null, buf);

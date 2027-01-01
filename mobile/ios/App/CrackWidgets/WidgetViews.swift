@@ -10,6 +10,13 @@ struct WidgetColors {
     static let pastel = WidgetColors(bg: .white, ink: hex(0x2D2A3A), muted: hex(0x6A657C), accent: hex(0x6A59AE), onAccent: .white, soft: hex(0xF0EBFC), track: hex(0xE6E1F2), warn: hex(0xB3402F))
 }
 
+/// 누르면 앱의 그 날짜·일정으로. 미리보기 그림은 Link를 그리지 못해 내용만 그림
+struct Tap<V: View>: View {
+    let url: URL; @ViewBuilder let content: () -> V
+    var body: some View { if widgetPreview { content() } else { Link(destination: url, label: content) } }
+}
+var widgetPreview = false
+
 struct WidgetScreen: View {
     let kind: WidgetKind, mode: String, feed: WidgetFeed?, signed: Bool, pastel: Bool, now: Date
     typealias F = WidgetFeed
@@ -116,7 +123,7 @@ struct WidgetScreen: View {
         }
         ForEach(L[from..<(from + show)]) { l in
             let done = l.end <= now, live = !done && l.start <= now
-            Link(destination: Self.url("cal?id=" + Self.q(l.id))) {
+            Tap(url: Self.url("cal?id=" + Self.q(l.id))) {
                 HStack(spacing: 0) {
                     Text(F.hm(l.start)).font(.system(size: 13)).monospacedDigit().foregroundColor(live ? c.accent : c.muted).frame(width: 46, alignment: .leading)
                     Text(f.name(l) + (live ? " · 지금" : "")).font(.system(size: 14)).strikethrough(done).foregroundColor(live ? c.accent : done ? c.muted : c.ink)
@@ -132,7 +139,7 @@ struct WidgetScreen: View {
         return HStack(spacing: 2) {
             ForEach(0..<7, id: \.self) { k in
                 let d = F.day(now, k - k0), L = f.on(d), show = L.count > n ? n - 1 : L.count
-                Link(destination: Self.url("cal?date=" + F.iso(d))) {
+                Tap(url: Self.url("cal?date=" + F.iso(d))) {
                     VStack(spacing: 0) {
                         chip(F.wd[k], k == k0 ? c.ink : c.muted); chip("\(F.dom(d))", k == k0 ? c.ink : c.muted)
                         ForEach(0..<show, id: \.self) { i in chip(F.hm(L[i].start), L[i].end <= now ? c.muted : c.accent) }
@@ -154,7 +161,7 @@ struct WidgetScreen: View {
                     let n = r * 7 + k - lead + 1
                     if n < 1 || n > days { Color.clear } else {
                         let d = F.day(first, n - 1), les = !f.on(d).isEmpty, task = f.tasksOn(d) > 0, today = F.iso(d) == F.iso(now)
-                        Link(destination: Self.url("cal?date=" + F.iso(d))) {
+                        Tap(url: Self.url("cal?date=" + F.iso(d))) {
                             VStack(spacing: 2) { // 낮은 위젯에서는 점 대신 숫자 색으로
                                 Text("\(n)").font(.system(size: dots ? 12 : 11, weight: !dots && les ? .bold : .regular)).foregroundColor(!dots && les ? c.accent : today ? c.ink : c.muted)
                                 if dots { Circle().fill(les ? c.accent : task ? c.muted : .clear).frame(width: 4, height: 4) }

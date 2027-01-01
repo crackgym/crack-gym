@@ -3,6 +3,7 @@
 import AppKit
 import SwiftUI
 
+widgetPreview = true
 NSTimeZone.default = TimeZone(identifier: "Asia/Seoul")!
 func at(_ d: Int, _ h: Int, _ m: Int = 0) -> Date { WidgetFeed.cal.date(from: DateComponents(year: 2027, month: 1, day: d, hour: h, minute: m))! }
 func ms(_ d: Date) -> Int { Int(d.timeIntervalSince1970 * 1000) }
