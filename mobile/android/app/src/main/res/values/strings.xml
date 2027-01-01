@@ -4,4 +4,12 @@
     <string name="title_activity_main">Crack GYM</string>
     <string name="package_name">com.crackgym.app</string>
     <string name="custom_url_scheme">com.crackgym.app</string>
+    <string name="widget_cal">캘린더</string>
+    <string name="widget_cal_desc">내 일정을 일간·주간·월간으로 봐요</string>
+    <string name="widget_next">다음 수업</string>
+    <string name="widget_next_desc">다음 수업 시간을 봐요</string>
+    <string name="widget_tasks">오늘 과제</string>
+    <string name="widget_tasks_desc">오늘까지 할 과제를 봐요</string>
+    <string name="widget_left">남은 수업</string>
+    <string name="widget_left_desc">남은 수업 횟수를 봐요</string>
 </resources>

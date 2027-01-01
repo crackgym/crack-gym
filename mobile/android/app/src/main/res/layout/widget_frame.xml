@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="12dp" android:background="@drawable/widget_bg_dark">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="24dp" android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:id="@+id/w_title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:textColor="#9A968C" android:text="Crack GYM" />
+        <TextView android:id="@+id/w_stamp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:textSize="10sp" android:maxLines="1" android:includeFontPadding="false" android:visibility="gone" />
+        <LinearLayout android:id="@+id/w_tabs" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:orientation="horizontal" android:visibility="gone">
+            <TextView android:id="@+id/w_day" android:layout_width="wrap_content" android:layout_height="24dp" android:minWidth="30dp" android:gravity="center" android:paddingStart="7dp" android:paddingEnd="7dp" android:textSize="12sp" android:includeFontPadding="false" android:text="일" />
+            <TextView android:id="@+id/w_week" android:layout_width="wrap_content" android:layout_height="24dp" android:minWidth="30dp" android:gravity="center" android:paddingStart="7dp" android:paddingEnd="7dp" android:textSize="12sp" android:includeFontPadding="false" android:text="주" />
+            <TextView android:id="@+id/w_month" android:layout_width="wrap_content" android:layout_height="24dp" android:minWidth="30dp" android:gravity="center" android:paddingStart="7dp" android:paddingEnd="7dp" android:textSize="12sp" android:includeFontPadding="false" android:text="월" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:id="@+id/w_body" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" />
+</LinearLayout>

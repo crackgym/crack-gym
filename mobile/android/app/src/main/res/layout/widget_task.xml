@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="25dp" android:orientation="horizontal" android:gravity="center_vertical">
+    <TextView android:id="@+id/w_mark" android:layout_width="18dp" android:layout_height="wrap_content" android:textSize="12sp" android:includeFontPadding="false" android:text="○" android:importantForAccessibility="no" />
+    <TextView android:id="@+id/w_text" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:textSize="14sp" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" />
+    <TextView android:id="@+id/w_tag" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:textSize="11sp" android:includeFontPadding="false" android:text="지남" />
+</LinearLayout>
