@@ -34,3 +34,10 @@ npx cap open android   # 또는 ios (Mac)
 ## 테스트
 
 `TZ=Asia/Seoul node tests/e2e-store.js` (계정 삭제 · 스토어 앱 화면 · 푸시 토큰)
+
+## 홈 화면 위젯
+캘린더(일간·주간·월간), 다음 수업, 오늘 과제, 남은 수업. 앱이 '위젯 열쇠'를 만들어 넘기면 위젯이 서버의 `widget_feed`에서 직접 읽습니다(서버에는 열쇠의 해시만 저장, 로그아웃하면 삭제).
+- 공개 순서: ① 실서버에 `supabase/17-widgets.sql` ② 애플 계정에 확장 `com.crackgym.app.widgets`와 App Group `group.com.crackgym.app` 등록(앱과 확장 둘 다) ③ main.
+- 글 규칙은 `WidgetFeed.java`(안드로이드)와 `WidgetFeed.swift`(아이폰)가 같아야 합니다. 한쪽을 고치면 다른 쪽도 고칩니다.
+- 스토어에 올리지 않고 시험만: Actions › mobile › Run workflow에서 `check`에 `both`. 서명과 업로드 없이 빌드하고 위젯 그림을 남깁니다.
+- 시험: `TZ=Asia/Seoul node tests/e2e-widgets.js`
