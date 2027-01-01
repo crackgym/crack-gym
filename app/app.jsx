@@ -4822,7 +4822,7 @@ function MasterTab() {
           {on && !t.master && <div className="prowx row wrap"><select aria-label="등급" className="plansel" value={plan} onChange={(e) => setTplan({ ...tplan, [t.id]: e.target.value })}>{PLANS.map((p) => <option key={p.id} value={p.id}>{p.name} {p.limit == null ? "무제한" : p.limit + "명"}</option>)}</select>
             <button className="btn small" disabled={busy} onClick={() => setSub(t.id, plusMonth(t.subUntil), plan)}>+1개월</button>{t.subUntil && <button className="btn ghost small" disabled={busy} onClick={() => setSub(t.id, null)}>해제</button>}</div>}
         </li>; })}</ul>
-        <p className="small muted">구독하지 않은 강사는 가입만 되고 강사 기능이 잠겨요. 강사를 눌러 등급을 고르고 +1개월을 누르면 바로 열려요.{STORE_APP ? "" : " 등급: 베이직 9,000원 15명 · 스탠다드 15,000원 30명 · 프로 23,800원 무제한."} 회원은 무료.</p>
+        <p className="small muted">구독하지 않은 강사는 가입만 되고 강사 기능이 잠겨요. 강사를 눌러 등급을 고르고 +1개월을 누르면 바로 열려요.{STORE_APP ? "" : " 등급: 베이직 4,500원 15명 · 스탠다드 7,500원 30명 · 프로 11,900원 무제한."} 회원은 무료.</p>
       </Card>
       <Card title={`회원 계정 · ${members.length}명`} right={<span className="muted small">무료</span>}>
         <input className="search" type="search" placeholder="이름 검색" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -4878,9 +4878,9 @@ function TodayCard({ go }) {
 
 /* 강사 구독 등급 (2026-11-26): 월 요금 · 연결 회원 수. 회원은 무료 */
 const PLANS = [
-  { id: "basic", name: "베이직", price: 9000, limit: 15, consult: 5 },
-  { id: "standard", name: "스탠다드", price: 15000, limit: 30, consult: 10 },
-  { id: "pro", name: "프로", price: 23800, limit: null, consult: null },
+  { id: "basic", name: "베이직", price: 4500, limit: 15, consult: 5 },
+  { id: "standard", name: "스탠다드", price: 7500, limit: 30, consult: 10 },
+  { id: "pro", name: "프로", price: 11900, limit: null, consult: null },
 ];
 const euro = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00; const j = c >= 0 && c < 11172 ? c % 28 : 0; return w + (j === 0 || j === 8 ? "로" : "으로"); };
 const planOf = (id) => PLANS.find((p) => p.id === id) || null;

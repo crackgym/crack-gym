@@ -22,7 +22,7 @@ create table if not exists public.profiles (
   sub_until date,                                 -- 강사 구독 만료일 (결제 연동 전에는 마스터가 지정). 회원은 무료라 쓰지 않음
   created_at timestamptz not null default now()
 );
--- 강사 구독 등급 (2026-11-26): basic 9,000원 회원 15명 / standard 15,000원 30명 / pro 23,800원 무제한. 회원은 무료
+-- 강사 구독 등급 (2026-11-26, 요금 2027-01-01): basic 4,500원 회원 15명 / standard 7,500원 30명 / pro 11,900원 무제한. 회원은 무료
 alter table public.profiles add column if not exists plan text;
 do $$ declare c text; begin
   for c in select conname from pg_constraint where conrelid = 'public.profiles'::regclass and contype = 'c' and pg_get_constraintdef(oid) like '%plan%' loop
@@ -1538,7 +1538,7 @@ revoke insert, update, delete on public.subscriptions, public.payments from anon
 
 create or replace function public.kst_today() returns date language sql stable as $$ select (now() at time zone 'Asia/Seoul')::date $$;
 create or replace function public.plan_price(p text) returns int language sql immutable as $$
-  select case p when 'basic' then 9000 when 'standard' then 15000 when 'pro' then 23800 end;
+  select case p when 'basic' then 4500 when 'standard' then 7500 when 'pro' then 11900 end;
 $$;
 create or replace function public.plan_name(p text) returns text language sql immutable as $$
   select case p when 'basic' then '베이직' when 'standard' then '스탠다드' when 'pro' then '프로' else '' end;
