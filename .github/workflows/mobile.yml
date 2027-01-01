@@ -53,6 +53,30 @@ jobs:
             mobile/android/app/build/widget-shots/*.png
             mobile/android/app/build/outputs/apk/debug/*.apk
 
+  check-ios:
+    if: inputs.check == 'ios' || inputs.check == 'both'
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: 위젯 글과 화면
+        working-directory: mobile/ios/App
+        run: |
+          mkdir -p /tmp/ios-shots
+          swiftc -swift-version 5 CrackWidgets/WidgetFeed.swift CrackWidgets/WidgetViews.swift CrackWidgetsPreview/main.swift -o /tmp/pv && /tmp/pv /tmp/ios-shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: check-ios, path: /tmp/ios-shots }
+      - uses: actions/setup-node@v4
+        if: always()
+        with: { node-version: 22 }
+      - name: 앱과 위젯 빌드 (시뮬레이터, 서명 없음)
+        if: always()
+        run: |
+          set -o pipefail
+          npm ci && node build/build.mjs app/ && cd mobile && npm ci && node prepare.mjs && npx cap sync ios
+          cd ios/App && xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -derivedDataPath /tmp/dd build > /tmp/x.log 2>&1 || { grep -E "error|BUILD" /tmp/x.log | head -40; exit 1; }
+          ls /tmp/dd/Build/Products/Debug-iphonesimulator/App.app/PlugIns; tail -2 /tmp/x.log
+
   android:
     if: ${{ !inputs.check }}
     runs-on: ubuntu-latest
